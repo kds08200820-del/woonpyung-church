@@ -104,6 +104,8 @@
     links.push(["ministry", "활동과 동향"]);
     if ((S.rep && S.rep.doc) || canBook()) links.push(["finance", "회계 보고"]);
     links.push(["partners", "후원하는 곳"], ["bylaws", "회칙"]);
+    // 임원 자료방 — 그 회기 임원 · 관리자에게만 메뉴가 보인다 (js/mission-offdocs.js)
+    if (window.MissionOffDocs && window.MissionOffDocs.canSee()) links.push(["offdocs", "임원 자료방"]);
     boxSide.innerHTML = `<nav class="ms-side-in" aria-label="회기와 차례">
       <p class="ms-side-h">회기</p>
       <ul class="ms-side-years">${years().map((y) => `<li><button type="button" class="${y === S.year ? "on" : ""}" data-y="${y}">${y}년도${y === S.fy ? ` <small>지금</small>` : y > S.fy ? ` <small>준비</small>` : isClosed(y) ? ` <small>마감</small>` : ""}</button></li>`).join("")}</ul>
@@ -1009,7 +1011,7 @@
     if (S.home) S.fy = S.home.current;
   }
   async function loadYear() { await Promise.all([loadMember(), loadOfficers(), loadEvents()]); }
-  function renderAll() { renderSide(); renderMember(); renderReport(); renderOfficers(); renderEvents(); renderBoard(); renderPartners(); }
+  function renderAll() { renderSide(); if (window.MissionOffDocs) window.MissionOffDocs.render(); renderMember(); renderReport(); renderOfficers(); renderEvents(); renderBoard(); renderPartners(); }
   async function refresh() {
     _admin = null;
     const r = await Promise.all([isAdmin(), loadHome(), loadPosts(), loadPartners()]);
