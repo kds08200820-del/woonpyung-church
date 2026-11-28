@@ -314,7 +314,7 @@
 
     if (m && Array.isArray(m.detail)) {
       h += `<div class="ms-names"><h4>회원 명단 <small class="ms-names-who">(${m.visibility === "members" ? "회원과 관리자·재정 담당에게 보입니다" : m.visibility === "names" ? "교적에 연결된 성도와 관리자·재정 담당에게 보입니다" : "관리자·재정 담당에게만 보입니다"})</small></h4>
-        <p class="ms-names-note">점선 테두리는 교적에 연결되지 않아 헌금자 이름으로 센 분입니다.</p>
+        <p class="ms-names-note">점선 테두리는 교적에 연결되지 않아 헌금자 이름으로 센 분입니다.${m.detail.length ? ` <button type="button" class="btn btn-line ms-btn-s" id="msRoll">총회 출석부 인쇄</button>` : ""}</p>
         ${m.detail.length ? `<ul class="ms-name-list">${m.detail.map((d) => `<li class="${d.linked ? "" : "unlinked"}">${esc(d.name)}</li>`).join("")}</ul>` : `<p class="ms-empty">이 회기에 선교헌금을 드린 분이 아직 없습니다.</p>`}
       </div>`;
     } else if (m && Array.isArray(m.names)) {
@@ -328,12 +328,46 @@
         <span class="ms-vis-status" id="msVisSt"></span></div>`;
     }
     boxMember.innerHTML = h;
+    const rb = $("msRoll"); if (rb) rb.addEventListener("click", () => printRoll(m));
     const sel = $("msVis");
     if (sel) sel.addEventListener("change", async () => {
       const st = $("msVisSt"); sel.disabled = true; st.textContent = "저장 중…";
       try { await api("POST", "rpc/mission_set_visibility", { p_visibility: sel.value }); await loadMember(); renderMember(); const s2 = $("msVisSt"); if (s2) s2.textContent = "저장했습니다."; }
       catch (e) { sel.disabled = false; st.textContent = "저장하지 못했습니다: " + e.message; }
     });
+  }
+  // 총회 출석부 — 이 회기 선교헌금을 드린 분(회원 명단) 그대로. 명단을 보는 사람(관리자·재정 담당)의 화면에서만 만든다 (2026-11-29 담임목사 지시)
+  function printRoll(m) {
+    const list = (m.detail || []).map((d) => d.name);
+    if (!list.length) return;
+    const half = Math.ceil(list.length / 2);
+    const col = (arr, start) => `<table><thead><tr><th class="n">번호</th><th>이름</th><th class="c">출석</th><th class="s">비고</th></tr></thead><tbody>${
+      arr.map((nm, i) => `<tr><td class="n">${start + i}</td><td>${esc(nm)}</td><td class="c">☐</td><td class="s"></td></tr>`).join("")}</tbody></table>`;
+    const w = window.open("", "_blank");
+    if (!w) { alert("팝업이 막혀 출석부 창을 열지 못했습니다. 팝업을 허용해 주세요."); return; }
+    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(m.year)}년도 구제선교위원회 총회 출석부</title>
+      <style>
+        @page { size: A4; margin: 14mm; }
+        body { font-family: "맑은 고딕", "Malgun Gothic", "Noto Sans KR", sans-serif; color: #111; margin: 0; }
+        h1 { font-size: 18pt; text-align: center; margin: 0 0 4px; }
+        .sub { text-align: center; font-size: 10pt; color: #555; margin: 0 0 12px; }
+        .head { display: flex; justify-content: space-between; font-size: 10pt; margin-bottom: 8px; }
+        .cols { display: flex; gap: 10px; align-items: flex-start; }
+        table { border-collapse: collapse; width: 100%; font-size: 10.5pt; }
+        th, td { border: 1px solid #888; padding: 4px 6px; height: 20px; }
+        th { background: #eee; font-weight: 600; }
+        .n { width: 34px; text-align: center; } .c { width: 40px; text-align: center; font-size: 13pt; } .s { width: 70px; }
+        .foot { margin-top: 12px; font-size: 10pt; display: flex; justify-content: space-between; }
+        .bar { margin: 10px 0; text-align: center; } @media print { .bar { display: none; } }
+      </style></head><body>
+      <div class="bar"><button onclick="window.print()">인쇄</button></div>
+      <h1>${esc(m.year)}년도 구제선교위원회 총회 출석부</h1>
+      <p class="sub">회원(${esc(dot(m.from))} ~ ${esc(dot(m.to))} 회기 안에 선교헌금을 드린 성도) ${list.length}명 · 가나다순</p>
+      <div class="head"><span>일시: 2026년      월      일(주일)</span><span>장소: 운평장로교회</span></div>
+      <div class="cols">${col(list.slice(0, half), 1)}${list.length > half ? col(list.slice(half), half + 1) : ""}</div>
+      <div class="foot"><span>재적 ${list.length}명 · 출석 (      )명</span><span>서기 확인 (서명)</span></div>
+      </body></html>`);
+    w.document.close();
   }
   async function loadMember() {
     if (!ready()) { S.mem = null; S.rep = null; return; }
