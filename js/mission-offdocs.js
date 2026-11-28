@@ -66,9 +66,13 @@
     const isAdmin = !!(S.admin || (S.home.my || {}).admin);
     box.innerHTML = `<p class="ms-form-hint">${esc(year)}년도 회기 임원(위원장 · 부위원장 · 서기 · 회계)과 관리자만 보는 곳입니다. 임원회 회의록, 결산 자료, 공문 등을 올려 두십시오.</p>
       <form class="od-form" id="odForm">
-        <label class="nt-f"><span>제목</span><input type="text" name="title" required maxlength="200" placeholder="예: 12월 임원회 회의록" /></label>
+        <label class="nt-f"><span>제목 <small>(비우면 파일 이름)</small></span><input type="text" name="title" maxlength="200" placeholder="예: 12월 임원회 회의록" /></label>
         <label class="nt-f"><span>날짜</span><input type="date" name="date" /></label>
-        <label class="nt-f od-file"><span>파일</span><input type="file" name="file" required /></label>
+        <div class="od-drop" id="odDrop" tabindex="0" role="button" aria-label="파일을 끌어다 놓거나 눌러서 고르기">
+          <input type="file" name="file" multiple hidden />
+          <b>파일을 여기에 끌어다 놓으세요</b><span>또는 눌러서 고르기 · 여러 개도 됩니다</span>
+          <em class="od-picked"></em>
+        </div>
         <button type="submit" class="btn btn-solid ms-btn-s">올리기</button>
         <p class="od-msg" aria-live="polite"></p>
       </form>
@@ -99,28 +103,49 @@
         } catch (err) { del.disabled = false; alert("지우지 못했습니다: " + err.message); }
       };
     });
-    const f = box.querySelector("#odForm");
+    const f = box.querySelector("#odForm"), drop = box.querySelector("#odDrop"), inp = f.elements.file;
+    let picked = [];
+    const showPicked = () => { drop.querySelector(".od-picked").textContent = picked.length ? picked.map((x) => x.name).join(", ") : ""; drop.classList.toggle("has", picked.length > 0); };
+    const take = (list) => { picked = Array.from(list || []); showPicked(); };
+    drop.onclick = () => inp.click();
+    drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inp.click(); } };
+    inp.onchange = () => take(inp.files);
+    ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "dragend"].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove("over")));
+    drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer && e.dataTransfer.files.length) take(e.dataTransfer.files); });
+    // 칸 밖에 잘못 놓아 브라우저가 파일을 열어 버리지 않게
+    if (!window.__odGuard) { window.__odGuard = true; ["dragover", "drop"].forEach((ev) => window.addEventListener(ev, (e) => { if (!(e.target.closest && e.target.closest(".od-drop"))) e.preventDefault(); })); }
+
+    async function uploadOne(file, title, date) {
+      const ext = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const key = `${year}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}${ext ? "." + ext : ""}`;
+      await api(`/storage/v1/object/${BUCKET}/${encPath(key)}`, { method: "POST", headers: headers({ "Content-Type": file.type || "application/octet-stream" }), body: file }, 180000);
+      try {
+        const u = me.user_metadata || {};
+        await api("/rest/v1/mission_officer_docs", { method: "POST", headers: headers({ "Content-Type": "application/json", Prefer: "return=minimal" }),
+          body: JSON.stringify({ fy_year: year, title, doc_date: date || null, file_name: file.name, path: key, size: file.size, uploaded_by: me.id, author_name: u.name || u.full_name || "" }) });
+      } catch (err) {
+        try { await api(`/storage/v1/object/${BUCKET}/${encPath(key)}`, { method: "DELETE", headers: headers() }); } catch (x) { }
+        throw err;
+      }
+    }
     f.onsubmit = async (e) => {
       e.preventDefault();
       if (busy) return;
-      const file = f.elements.file.files[0], title = f.elements.title.value.trim(), msg = f.querySelector(".od-msg");
-      if (!file || !title) return;
+      const msg = f.querySelector(".od-msg"), typed = f.elements.title.value.trim(), date = f.elements.date.value;
+      if (!picked.length) { msg.textContent = "올릴 파일을 끌어다 놓거나 골라 주세요."; return; }
       busy = true; const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
-      msg.textContent = `‘${file.name}’ 올리는 중…`;
-      const ext = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const key = `${year}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}${ext ? "." + ext : ""}`;
-      try {
-        await api(`/storage/v1/object/${BUCKET}/${encPath(key)}`, { method: "POST", headers: headers({ "Content-Type": file.type || "application/octet-stream" }), body: file }, 180000);
-        try {
-          const u = me.user_metadata || {};
-          await api("/rest/v1/mission_officer_docs", { method: "POST", headers: headers({ "Content-Type": "application/json", Prefer: "return=minimal" }),
-            body: JSON.stringify({ fy_year: year, title, doc_date: f.elements.date.value || null, file_name: file.name, path: key, size: file.size, uploaded_by: me.id, author_name: u.name || u.full_name || "" }) });
-        } catch (err) {
-          try { await api(`/storage/v1/object/${BUCKET}/${encPath(key)}`, { method: "DELETE", headers: headers() }); } catch (x) { }
-          throw err;
-        }
-        rows = null; busy = false; render();
-      } catch (err) { busy = false; btn.disabled = false; msg.textContent = "올리지 못했습니다: " + err.message; }
+      const fails = [];
+      for (let i = 0; i < picked.length; i++) {
+        const file = picked[i];
+        const base = file.name.replace(/\.[^.]+$/, "");
+        const title = typed ? (picked.length > 1 ? `${typed} (${i + 1})` : typed) : base;
+        msg.textContent = `‘${file.name}’ 올리는 중… (${i + 1}/${picked.length})`;
+        try { await uploadOne(file, title.slice(0, 200), date); } catch (err) { fails.push(file.name + ": " + err.message); }
+      }
+      busy = false; rows = null;
+      if (fails.length) { btn.disabled = false; msg.textContent = "올리지 못한 파일 — " + fails.join(" / "); return; }
+      render();
     };
   }
   window.MissionOffDocs = { render, canSee, reset: () => { rows = null; } };

@@ -260,7 +260,13 @@ rect.ms-ch-out, i.ms-ch-out { fill: #B9B7B2; background: #B9B7B2; }
 .mj-voter-list small { color: var(--muted); font-size: .72rem; }
 
 /* ── 임원 자료방 (2026-11-29) ── */
-.od-form { display: grid; grid-template-columns: 2fr 1fr 2fr auto; gap: 10px; align-items: end; margin: 12px 0 18px; }
+.od-form { display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; align-items: end; margin: 12px 0 18px; }
+.od-drop { grid-column: 1 / -1; grid-row: 2; border: 1.5px dashed #BDBDBD; border-radius: 2px; padding: 22px 16px; text-align: center; cursor: pointer; background: #FAFAF8; display: grid; gap: 4px; }
+.od-drop b { font-size: .95rem; font-weight: 600; }
+.od-drop span { font-size: .82rem; color: var(--muted); }
+.od-drop em { font-style: normal; font-size: .85rem; color: var(--accent); word-break: break-all; }
+.od-drop.over { border-color: var(--accent); background: #F1F1EE; }
+.od-drop.has { border-style: solid; border-color: var(--accent); }
 .od-form .nt-f span { display: block; font-size: .84rem; margin-bottom: 4px; }
 .od-form input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; font: inherit; background: #fff; }
 .od-msg { grid-column: 1 / -1; margin: 0; font-size: .86rem; color: var(--muted); }
