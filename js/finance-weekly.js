@@ -119,6 +119,7 @@ window.FinWeekly = (function () {
       '.wk-form .wk-exf .wk-t td{height:var(--rh,4.25mm);font-size:8.5pt;padding-top:0;padding-bottom:0}',
       '.wk-form .wk-exf .wk-t td.g{background:#F2F2F2;font-weight:700}',
       '.wk-form .wk-exf .wk-t td.it{padding-left:4.5mm}',
+      '.wk-form .wk-exf .wk-t td.exv{text-align:right;padding-right:2mm;font-variant-numeric:tabular-nums}',
       '.wk-form .wk-extotf{justify-content:flex-end;gap:3mm}',
       '.wk-form .wk-extotf small{font-weight:700;font-size:9.5pt}',
       '.wk-form .wk-extotf .box{display:inline-block;width:30mm;height:100%;border-left:.5pt solid #BDBDBD;margin-right:-3mm}',
@@ -348,7 +349,7 @@ window.FinWeekly = (function () {
     X.load().then(function () { return loadOnline(X, state.sunday); }).then(function (online) {
       var badge = panel.querySelector('#wkBadge');
       if (badge && online.pending && online.pending.length) { badge.hidden = false; badge.textContent = online.pending.length; }
-      var rep = state.fill ? build(X, fyR) : buildForm(X, fyR);
+      var rep = state.fill ? build(X, fyR) : buildForm(X, fyR, petRows(X, online));
       var docEl = null;
       function fit() {
         if (!scaler.isConnected) { window.removeEventListener('resize', fit); return; }
@@ -361,6 +362,7 @@ window.FinWeekly = (function () {
       // 미리보기: 화면마다 자기 쪽만 보이고, 나머지 쪽은 숨긴 채 두어 「일괄 출력」이 함께 찍는다
       function preview() {
         var rows = petRows(X, online);
+        if (!state.fill) rep = buildForm(X, fyR, rows);   // 결의서를 고치면 재정보고서 지출 칸도 따라 바뀐다
         scaler.innerHTML = '<div class="wk-doc">' +
           '<div class="' + (view === 'report' ? '' : 'wk-hide') + '"><div class="wk-sec">주간 재정보고서 (가로 A4' + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + rep.html + '</div>' +
           '<div class="' + (view === 'petition' ? '' : 'wk-hide') + '"><div class="wk-sec">지출결의서 (세로 A4)</div>' + petitionPages(X, fyR, rows) + receiptPages(X, rows) + '</div>' +
@@ -498,7 +500,9 @@ window.FinWeekly = (function () {
   //  2026-11-25 담임목사: 재정보고서는 A4 양면 2장(4쪽)으로
   // =====================================================================
   var ROWS_F = 23;   // 빈 양식 헌금 내역서 한 단의 줄 수(2쪽 × 4단)
-  function buildForm(X, fyR) {
+  // rows: 이 주 지출결의서 줄(petRows). 2026-11-29 담임목사: "지출결의서에 있는 내용이 재정보고서에도 표기되도록"
+  //   → 2쪽 지출의 항 칸에 결의서 금액(같은 관 · 항끼리 더함)을 채운다. "지출 합계는 넣지 마세요" → 지출 합계 · 소계 칸은 손으로.
+  function buildForm(X, fyR, rows) {
     var won = X.won, esc = X.esc, M = X.M;
     var sun = state.sunday, from = sun;   // 한 주 = 주일 ~ 토요일
     var opening = X.balanceBefore(from);
@@ -557,11 +561,21 @@ window.FinWeekly = (function () {
     exTree.forEach(function (g, i) { if (cur < 2 && acc + sizes[i] / 2 > total / 3 * (cur + 1)) cur++; cols[cur].push(g); acc += sizes[i]; });
     var nrows = Math.max.apply(null, cols.map(function (c) { return c.reduce(function (s, g) { return s + 1 + g.items.length; }, 0); }));
     var exH = nrows > 36 ? Math.max(3.4, Math.floor(150 / nrows * 10) / 10) : 4.25;
+    // 결의서 금액 → 관 · 항 칸. 관이 맞지 않으면 그 항 이름이 하나뿐인 곳에. 맞는 칸이 없는 줄은 안내에 적는다.
+    function nk(x) { return String(x || '').replace(/\s+/g, ''); }
+    var exAmt = {}, hangAt = {}, unmatched = [];
+    exTree.forEach(function (g) { g.items.forEach(function (nm) { (hangAt[nk(nm)] = hangAt[nk(nm)] || []).push(nk(g.name) + '|' + nk(nm)); }); });
+    (rows || []).forEach(function (r) {
+      var a = Number(r.amount) || 0; if (!a) return;
+      var k = nk(r.gwan) + '|' + nk(r.hang), hs = hangAt[nk(r.hang)] || [];
+      if (hs.indexOf(k) < 0) k = hs.length === 1 ? hs[0] : null;
+      if (k) exAmt[k] = (exAmt[k] || 0) + a; else unmatched.push((r.gwan ? r.gwan + ' · ' : '') + (r.hang || '(항 없음)') + ' ' + won(a) + '원');
+    });
     function exCol(list) {
       var rows = '', n = 0;
       list.forEach(function (g) {
         rows += '<tr><td class="g">' + esc(g.name) + '</td><td class="g"></td></tr>'; n++;
-        g.items.forEach(function (nm) { rows += '<tr><td class="it">' + esc(nm) + '</td><td></td></tr>'; n++; });
+        g.items.forEach(function (nm) { var v = exAmt[nk(g.name) + '|' + nk(nm)]; rows += '<tr><td class="it">' + esc(nm) + '</td><td class="exv">' + (v ? won(v) : '') + '</td></tr>'; n++; });
       });
       for (; n < nrows; n++) rows += '<tr><td></td><td></td></tr>';
       return '<table class="wk-t"><colgroup><col><col style="width:30mm"></colgroup><thead><tr><th>계정</th><th>금액</th></tr></thead><tbody>' + rows + '</tbody></table>';
@@ -582,7 +596,8 @@ window.FinWeekly = (function () {
         '<div class="wk-ofhint">항목이 바뀌는 곳은 이름 칸에 ( 십일조 ) 처럼 항목을 적고, 그 아래 줄부터 이름과 금액을 적습니다.</div><div class="wk-of wk-off">' + blocks + '</div>');
     }
     var note = year + '년 ' + wname + '(' + md(from) + ' ~ ' + md(addDays(sun, 6)) + ') 수기 작성용 양식입니다. 전주 이월금 <b>' + won(opening) + '원</b>은 장부로 자동 계산해 채웠습니다' +
-      '(회계연도 시작 이월금 + ' + md(fyR.from) + '부터 이번 주 직전까지의 수입·지출). 나머지 금액 칸은 비워 둡니다. 「재정보고서 인쇄」 = 가로 A4 4쪽(양면 2장, 헌금 내역서 2쪽).';
+      '(회계연도 시작 이월금 + ' + md(fyR.from) + '부터 이번 주 직전까지의 수입·지출). 2쪽 지출의 항 칸에는 이 주 지출결의서 금액을 채웠습니다(지출 합계 · 소계는 손으로). 나머지 금액 칸은 비워 둡니다.' +
+      (unmatched.length ? ' <b style="color:#C62828">재정보고서 계정에 없어 채우지 못한 결의서 줄: ' + esc(unmatched.join(', ')) + '</b>' : '') + ' 「재정보고서 인쇄」 = 가로 A4 4쪽(양면 2장, 헌금 내역서 2쪽).';
     return { html: html, note: note };
   }
 
