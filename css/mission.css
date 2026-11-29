@@ -280,3 +280,24 @@ rect.ms-ch-out, i.ms-ch-out { fill: #B9B7B2; background: #B9B7B2; }
   .od-form { grid-template-columns: 1fr; }
   .od-list li { grid-template-columns: 1fr; gap: 4px; }
 }
+/* 임원회 회의록 (2026-11-29) */
+.od-h { font-size: 1rem; margin: 22px 0 8px; }
+.od-h small { font-weight: 400; color: var(--muted); font-size: .8rem; margin-left: 4px; }
+.om-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.om-form { border: 1px solid var(--line); padding: 14px; margin: 8px 0 14px; background: #fff; }
+.om-seq { font-weight: 600; margin: 0 0 10px; color: #C8102E; }
+.om-seq small { font-weight: 400; color: var(--muted); font-size: .78rem; }
+.om-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.om-grid .nt-f span { display: block; font-size: .82rem; margin-bottom: 4px; }
+.om-grid input, .om-grid textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; font: inherit; }
+.om-attendees, .om-agenda, .om-decisions { grid-column: 1 / -1; }
+.om-btns { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+.om-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.om-list > li { border-bottom: 1px solid var(--line); padding: 10px 4px; }
+.om-list summary { cursor: pointer; }
+.om-list summary span { color: var(--muted); font-size: .86rem; margin-left: 6px; }
+.om-body { padding: 8px 4px 2px 18px; font-size: .92rem; line-height: 1.7; }
+.om-body em { display: block; font-style: normal; font-size: .78rem; color: var(--muted); }
+.om-acts { display: flex; gap: 12px; }
+@media (max-width: 720px) { .om-grid { grid-template-columns: 1fr 1fr; } }
+.od-date small { display: block; font-size: .72rem; color: var(--muted); }

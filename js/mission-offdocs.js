@@ -42,7 +42,7 @@
   function canSee() {
     const c = CM(); if (!c || !c.state || !c.state.home) return false;
     const S = c.state, my = S.home.my || {};
-    return !!(S.admin || my.admin || (my.roles || []).some((r) => r.year === S.year && ["위원장", "부위원장", "서기", "회계"].indexOf(r.role) >= 0));
+    return !!(S.admin || my.admin || (my.roles || []).some((r) => r.year >= S.fy && ["위원장", "부위원장", "서기", "회계"].indexOf(r.role) >= 0));
   }
 
   let rows = null, year = null, busy = false;
@@ -50,11 +50,10 @@
     if (!canSee()) { sec.hidden = true; box.innerHTML = ""; return; }
     sec.hidden = false;
     const S = CM().state;
-    document.querySelectorAll("#offdocs .ms-y").forEach((el) => { el.textContent = S.year + "년도"; });
-    if (year !== S.year || rows === null) {
-      year = S.year; rows = null;
+    year = S.fy;                                   // 새로 올리는 자료 · 회의록이 속할 회기 = 지금 회기
+    if (rows === null) {
       box.innerHTML = '<p class="ms-empty">불러오는 중…</p>';
-      try { rows = await api(`/rest/v1/mission_officer_docs?select=id,title,doc_date,note,file_name,path,size,author_name,uploaded_by,created_at&fy_year=eq.${year}&order=doc_date.desc.nullslast,created_at.desc`, { headers: headers() }) || []; }
+      try { rows = await api(`/rest/v1/mission_officer_docs?select=id,fy_year,title,doc_date,note,file_name,path,size,author_name,uploaded_by,created_at&order=doc_date.desc.nullslast,created_at.desc`, { headers: headers() }) || []; }
       catch (e) {
         rows = null;
         const notReady = e.status === 404 || /PGRST205|42P01/.test((e.code || "") + e.message);
@@ -64,7 +63,9 @@
     }
     const me = (sess() || {}).user || {};
     const isAdmin = !!(S.admin || (S.home.my || {}).admin);
-    box.innerHTML = `<p class="ms-form-hint">${esc(year)}년도 회기 임원(위원장 · 부위원장 · 서기 · 회계)과 관리자만 보는 곳입니다. 임원회 회의록, 결산 자료, 공문 등을 올려 두십시오.</p>
+    box.innerHTML = `<p class="ms-form-hint">임원(위원장 · 부위원장 · 서기 · 회계)과 관리자만 보는 곳입니다. 회기와 상관없이 지난 모든 자료와 회의록이 여기 쌓입니다.</p>
+      <div id="odMinutes"></div>
+      <h3 class="od-h">자료 파일</h3>
       <form class="od-form" id="odForm">
         <label class="nt-f"><span>제목 <small>(비우면 파일 이름)</small></span><input type="text" name="title" maxlength="200" placeholder="예: 12월 임원회 회의록" /></label>
         <label class="nt-f"><span>날짜</span><input type="date" name="date" /></label>
@@ -77,7 +78,7 @@
         <p class="od-msg" aria-live="polite"></p>
       </form>
       ${rows.length ? `<ul class="od-list">${rows.map((r) => `<li data-id="${r.id}">
-          <span class="od-date">${esc(dot(r.doc_date || r.created_at))}</span>
+          <span class="od-date">${esc(dot(r.doc_date || r.created_at))}<small>${esc(r.fy_year)}년도</small></span>
           <span class="od-title">${esc(r.title)}<small>${esc(r.file_name)}${r.size ? " · " + fmtSize(r.size) : ""}${r.author_name ? " · " + esc(r.author_name) : ""}</small></span>
           <span class="od-acts"><button type="button" class="btn btn-line ms-btn-s od-dl">내려받기</button>${(isAdmin || r.uploaded_by === me.id) ? '<button type="button" class="ms-link od-del">지우기</button>' : ""}</span>
         </li>`).join("")}</ul>` : `<p class="ms-empty">아직 올린 자료가 없습니다.</p>`}`;
@@ -103,6 +104,7 @@
         } catch (err) { del.disabled = false; alert("지우지 못했습니다: " + err.message); }
       };
     });
+    renderMinutes(me, isAdmin);
     const f = box.querySelector("#odForm"), drop = box.querySelector("#odDrop"), inp = f.elements.file;
     let picked = [];
     const showPicked = () => { drop.querySelector(".od-picked").textContent = picked.length ? picked.map((x) => x.name).join(", ") : ""; drop.classList.toggle("has", picked.length > 0); };
@@ -148,6 +150,93 @@
       render();
     };
   }
-  window.MissionOffDocs = { render, canSee, reset: () => { rows = null; } };
+  /* ───────── 임원회 회의록 (2026-11-29) — 회차는 서버가 매긴다(rpc mission_minutes_add) ───────── */
+  let mins = null, editing = null;   // editing: null | "new" | 회의록 id
+  const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const FIELDS = [["place", "장소", 1], ["presider", "사회", 1], ["recorder", "기록", 1], ["attendees", "참석자", 2], ["agenda", "안건과 토의", 5], ["decisions", "결의 사항", 5]];
+  async function renderMinutes(me, isAdmin) {
+    const el = box.querySelector("#odMinutes"); if (!el) return;
+    if (mins === null) {
+      editing = null;
+      el.innerHTML = '<p class="ms-empty">회의록 불러오는 중…</p>';
+      try { mins = await api(`/rest/v1/mission_officer_minutes?select=*&order=seq.desc`, { headers: headers() }) || []; }
+      catch (e) {
+        const notReady = e.status === 404 || /PGRST205|42P01/.test((e.code || "") + e.message);
+        el.innerHTML = notReady ? "" : `<p class="ms-empty">회의록을 불러오지 못했습니다: ${esc(e.message)}</p>`; mins = null; return;
+      }
+    }
+    const list = mins.filter((m) => !m.hidden);
+    const next = (mins.reduce((a, m) => Math.max(a, m.seq), 0)) + 1;
+    const u = me.user_metadata || {};
+    const form = (m) => {
+      const v = m || { meet_date: today(), recorder: u.name || u.full_name || "" };
+      return `<form class="om-form" id="omForm">
+        <p class="om-seq">${m ? `제${m.seq}차 임원회 회의록 고치기` : `제${next}차 임원회 회의록 <small>(회차는 저장할 때 자동으로 매겨집니다)</small>`}</p>
+        <div class="om-grid">
+          <label class="nt-f"><span>회의 날짜</span><input type="date" name="meet_date" required value="${esc(v.meet_date || "")}" /></label>
+          ${FIELDS.map((x) => `<label class="nt-f om-${x[0]}"><span>${x[1]}</span>${x[2] > 1 ? `<textarea name="${x[0]}" rows="${x[2]}">${esc(v[x[0]] || "")}</textarea>` : `<input type="text" name="${x[0]}" value="${esc(v[x[0]] || "")}" />`}</label>`).join("")}
+        </div>
+        <div class="om-btns"><button type="submit" class="btn btn-solid ms-btn-s">저장</button><button type="button" class="ms-link" id="omCancel">닫기</button><span class="od-msg"></span></div>
+      </form>`;
+    };
+    el.innerHTML = `<div class="om-head"><h3 class="od-h">임원회 회의록 <small>${list.length}건</small></h3>
+        ${editing ? "" : `<button type="button" class="btn btn-solid ms-btn-s" id="omNew">제${next}차 회의록 쓰기</button>`}</div>
+      ${editing === "new" ? form(null) : ""}
+      ${list.length ? `<ul class="om-list">${list.map((m) => editing === m.id ? `<li>${form(m)}</li>` : `<li>
+          <details><summary><b>제${m.seq}차 임원회</b> <span>${esc(dot(m.meet_date))}${m.place ? " · " + esc(m.place) : ""} · ${esc(m.fy_year)}년도 회기</span></summary>
+            <div class="om-body">${FIELDS.filter((x) => m[x[0]]).map((x) => `<p><em>${x[1]}</em>${esc(m[x[0]]).replace(/\n/g, "<br>")}</p>`).join("")}
+              <p class="om-acts"><button type="button" class="ms-link" data-print="${m.id}">인쇄</button>${(isAdmin || m.written_by === me.id) ? ` <button type="button" class="ms-link" data-edit="${m.id}">고치기</button> <button type="button" class="ms-link" data-hide="${m.id}">내리기</button>` : ""}</p></div>
+          </details></li>`).join("")}</ul>` : (editing === "new" ? "" : `<p class="ms-empty">아직 쓴 회의록이 없습니다.</p>`)}`;
+    const q = (s) => el.querySelector(s);
+    if (q("#omNew")) q("#omNew").onclick = () => { editing = "new"; renderMinutes(me, isAdmin); };
+    el.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => { editing = Number(b.dataset.edit); renderMinutes(me, isAdmin); });
+    el.querySelectorAll("[data-hide]").forEach((b) => b.onclick = async () => {
+      const m = mins.find((x) => String(x.id) === b.dataset.hide);
+      if (!confirm(`제${m.seq}차 회의록을 내릴까요? 회차 번호는 다시 쓰지 않습니다.`)) return;
+      try { await api(`/rest/v1/mission_officer_minutes?id=eq.${m.id}`, { method: "PATCH", headers: headers({ "Content-Type": "application/json", Prefer: "return=minimal" }), body: JSON.stringify({ hidden: true, updated_at: new Date().toISOString() }) }); mins = null; renderMinutes(me, isAdmin); }
+      catch (e) { alert("내리지 못했습니다: " + e.message); }
+    });
+    el.querySelectorAll("[data-print]").forEach((b) => b.onclick = () => printMinutes(mins.find((x) => String(x.id) === b.dataset.print)));
+    const f = q("#omForm");
+    if (f) {
+      q("#omCancel").onclick = () => { editing = null; renderMinutes(me, isAdmin); };
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const v = {}; ["meet_date", ...FIELDS.map((x) => x[0])].forEach((k) => { v[k] = (f.elements[k].value || "").trim(); });
+        const msg = f.querySelector(".od-msg"), btn = f.querySelector("button[type=submit]");
+        btn.disabled = true; msg.textContent = "저장 중…";
+        try {
+          if (editing === "new") {
+            const r = await api("/rest/v1/rpc/mission_minutes_add", { method: "POST", headers: headers({ "Content-Type": "application/json" }),
+              body: JSON.stringify({ p_year: year, p_date: v.meet_date, p_place: v.place, p_attendees: v.attendees, p_presider: v.presider, p_agenda: v.agenda, p_decisions: v.decisions, p_recorder: v.recorder, p_author: u.name || u.full_name || "" }) });
+            alert(`제${r.seq}차 임원회 회의록으로 저장했습니다.`);
+          } else {
+            await api(`/rest/v1/mission_officer_minutes?id=eq.${editing}`, { method: "PATCH", headers: headers({ "Content-Type": "application/json", Prefer: "return=minimal" }), body: JSON.stringify(Object.assign(v, { updated_at: new Date().toISOString() })) });
+          }
+          mins = null; renderMinutes(me, isAdmin);
+        } catch (err) { btn.disabled = false; msg.textContent = "저장하지 못했습니다: " + err.message; }
+      };
+    }
+  }
+  function printMinutes(m) {
+    if (!m) return;
+    const w = window.open("", "_blank");
+    if (!w) { alert("팝업이 막혀 인쇄 창을 열지 못했습니다."); return; }
+    const row = (k, t) => m[k] ? `<tr><th>${t}</th><td>${esc(m[k]).replace(/\n/g, "<br>")}</td></tr>` : "";
+    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>제${m.seq}차 임원회 회의록</title>
+      <style>@page{size:A4;margin:16mm} body{font-family:"맑은 고딕","Malgun Gothic",sans-serif;color:#111;margin:0}
+      .hd{display:flex;justify-content:space-between;border-bottom:1px solid #D6D6D6;font-size:8.5pt;font-weight:bold;color:#3A3A3A;padding-bottom:4px}
+      .hd b{color:#C8102E;font-size:12pt} h1{font-size:30pt;margin:14px 0 0;color:#3A3A3A;line-height:1} h2{font-size:15pt;color:#C8102E;margin:4px 0 14px}
+      table{border-collapse:collapse;width:100%;font-size:10.5pt} th,td{border:1px solid #D6D6D6;padding:7px 9px;vertical-align:top;text-align:left}
+      th{width:90px;background:#F3F3F3} .sg{margin-top:26px;text-align:right;font-size:10.5pt} .bar{text-align:center;margin:8px} @media print{.bar{display:none}}</style></head><body>
+      <div class="bar"><button onclick="window.print()">인쇄</button></div>
+      <div class="hd"><span>운평장로교회 구제선교위원회</span><span>임원회 회의록 <b>제${m.seq}차</b></span></div>
+      <h1>${String(m.seq).padStart(2, "0")}</h1><h2>제${m.seq}차 임원회 회의록</h2>
+      <table>${row("meet_date", "일시")}${row("place", "장소")}${row("presider", "사회")}${row("attendees", "참석자")}${row("agenda", "안건과 토의")}${row("decisions", "결의 사항")}${row("recorder", "기록")}</table>
+      <p class="sg">위원장 ____________ (인) &nbsp;&nbsp;&nbsp; 서기 ____________ (인)</p></body></html>`);
+    w.document.close();
+  }
+
+  window.MissionOffDocs = { render, canSee, reset: () => { rows = null; mins = null; } };
   window.addEventListener("church:auth", () => { rows = null; setTimeout(render, 600); });
 })();
