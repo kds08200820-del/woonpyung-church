@@ -692,7 +692,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     // 2026-11-29: 오직 헌금전표입력처럼 한 줄 입력(머리 줄 + 입력 줄). 칸 id 는 그대로라 아래 동작은 같다.
     panel.innerHTML =
       '<div class="fin-card"><div class="oj-bar"><b style="margin-right:auto">헌금전표입력</b><span class="fin-msg" id="o_msg"></span><button class="btn btn-solid" id="o_add">전표추가</button></div>' +
-      '<div class="oj-scroll"><div class="oj-line" style="grid-template-columns:138px minmax(110px,1fr) 86px minmax(120px,1.1fr) minmax(120px,1.2fr) minmax(120px,1.2fr) 120px minmax(130px,1.4fr)">' +
+      '<div class="oj-scroll"><div class="oj-line" style="grid-template-columns:158px minmax(120px,1fr) 100px minmax(120px,1.1fr) minmax(120px,1.2fr) minmax(120px,1.2fr) 120px minmax(130px,1.4fr)">' +
       '<div class="form-field"><label>일자</label><input type="date" id="o_date" value="' + today() + '"></div>' +
       '<div class="form-field"><label>예배</label><select id="o_svc">' + svcOptions() + '</select></div>' +
       '<div class="form-field"><label>계좌</label><select id="o_method"><option>현금</option><option>통장</option></select></div>' +
@@ -1194,7 +1194,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     // 2026-11-29: 오직 일반전표입력처럼 한 줄 입력. 칸 id 는 그대로.
     panel.innerHTML =
       '<div class="fin-card"><div class="oj-bar"><b style="margin-right:auto">일반전표입력 (지출)</b><span class="fin-msg" id="e_msg"></span><button class="btn btn-solid" id="e_add">전표추가</button></div>' +
-      '<div class="oj-scroll"><div class="oj-line" style="grid-template-columns:138px minmax(200px,1.6fr) 100px minmax(120px,1fr) 120px minmax(140px,1.4fr)">' +
+      '<div class="oj-scroll"><div class="oj-line" style="grid-template-columns:158px minmax(200px,1.6fr) 110px minmax(120px,1fr) 120px minmax(140px,1.4fr)">' +
       '<div class="form-field"><label>일자</label><input type="date" id="e_date" value="' + today() + '"></div>' +
       '<div class="form-field"><label>계정이름</label><div id="e_acc_wrap" style="display:flex;gap:0;position:relative;align-items:center"><input type="text" id="e_acc_name" autocomplete="off" lang="ko" inputmode="text" placeholder="계정명 · 항 → 선택" style="flex:1"><button type="button" class="btn btn-line" id="e_acc_btn" style="padding:4px 9px;margin-right:6px;font-size:.9rem" title="전체 보기">🔍</button></div><input type="hidden" id="e_acc"></div>' +
       '<div class="form-field"><label>계좌</label><select id="e_method"><option>계좌</option><option>법인카드</option><option>현금</option></select></div>' +
