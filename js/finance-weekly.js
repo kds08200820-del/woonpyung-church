@@ -186,6 +186,7 @@ window.FinWeekly = (function () {
       '.wk-side button.on{border-left-color:#C62828;background:#FBFAF7;font-weight:700}',
       '.wk-badge{background:#C62828;color:#fff;border-radius:999px;font-size:.7rem;font-weight:700;padding:1px 7px}',
       '.wk-hide{display:none}',
+      '.wk-noside{grid-template-columns:minmax(0,1fr)}.wk-noside>.wk-side{display:none}',
       '.wk-carry{border-left:4px solid #C62828}',
       '.wk-carry-l{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;font-size:.9rem}',
       '.wk-carry-l label{display:flex;gap:6px;align-items:center;cursor:pointer}',
@@ -274,8 +275,9 @@ window.FinWeekly = (function () {
   ];
   function render(panel, X) {
     injectCSS();
+    if (X.view) state.view = X.view;   // 재정관리 위 메뉴(오직 짜임)에서 화면을 골라 열었다 → 왼쪽 메뉴 없이
     if (!state.view) state.view = 'report';
-    panel.innerHTML = '<div class="wk-layout"><nav class="wk-side">' + VIEWS.map(function (v) {
+    panel.innerHTML = '<div class="wk-layout' + (X.view ? ' wk-noside' : '') + '"><nav class="wk-side">' + VIEWS.map(function (v) {
       if (v.grp) return '<div class="wk-side-g">' + v.grp + '</div>';
       return '<button data-view="' + v.k + '"' + (state.view === v.k ? ' class="on"' : '') + '>' + v.label + (v.badge ? ' <span class="wk-badge" id="wkBadge" hidden></span>' : '') + '</button>';
     }).join('') + '</nav><div class="wk-main" id="wkMain"></div></div>';
@@ -287,7 +289,9 @@ window.FinWeekly = (function () {
       panel.__wkGoto = true;
       panel.addEventListener('click', function (e) {
         var g = e.target.closest && e.target.closest('[data-goto]');
-        if (g) { state.view = g.getAttribute('data-goto'); render(panel, X); }
+        if (!g) return;
+        if (X.goto) { X.goto(g.getAttribute('data-goto')); return; }
+        state.view = g.getAttribute('data-goto'); render(panel, X);
       });
     }
     var main = panel.querySelector('#wkMain');
