@@ -243,9 +243,12 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     if (M.loaded) return Promise.resolve();
     return WPF.call('listVouchers', {}).then(function (r) { M.vouchers = r.vouchers || []; M.loaded = true; });
   }
+  // 예산은 회기마다(2026-11-29): 고른 회기의 보관본이 있으면 그것(고칠 수 없음), 없으면 지금 예산
   function ensureBudget() {
-    if (M._b) return Promise.resolve();
-    return WPF.call('budget').then(function (r) { M.budget = r.budget || []; M._b = true; }).catch(function () { M.budget = []; M._b = true; });
+    if (M._b && M._bfy === M.fy) return Promise.resolve();
+    var fy = M.fy;
+    return WPF.call('budget', { fy: fy }).then(function (r) { M.budget = r.budget || []; M.budgetSnap = !!r.snap; M._b = true; M._bfy = fy; })
+      .catch(function () { M.budget = []; M.budgetSnap = false; M._b = true; M._bfy = fy; });
   }
   function ensureSettings() {
     if (M._s) return Promise.resolve();
@@ -1750,6 +1753,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       return base3 + pad2((codes.length ? Math.max.apply(null, codes) : 0) + 1) + '00';
     }
     function draw() {
+      if (M.budgetSnap) editing = false;   // 지난 회기 예산(보관본)은 고치지 않는다
       panel.innerHTML = '';
       var bar = document.createElement('div'); bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px';
       bar.innerHTML = '<span id="bud_msg" style="font-size:.85rem;color:var(--ink-soft)"></span><span style="display:flex;gap:8px"><button class="btn btn-line" id="bud_xls">⬇ 엑셀</button><button class="btn ' + (editing ? 'btn-solid' : 'btn-line') + '" id="bud_edit">' + (editing ? '✓ 편집 완료' : '✏️ 계정·예산 수정') + '</button></span>';
@@ -1757,6 +1761,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       var msg = bar.querySelector('#bud_msg');
       function flash(t, ok) { msg.textContent = t; msg.style.color = ok === false ? '#A33A2A' : (ok ? 'green' : 'var(--ink-soft)'); }
       bar.querySelector('#bud_edit').onclick = function () { editing = !editing; draw(); };
+      if (M.budgetSnap) { bar.querySelector('#bud_edit').style.display = 'none'; flash(M.fy + '년도 예산은 보관본이라 고칠 수 없습니다. 지금 예산은 회계 기수를 새 회기로 바꾸어 고치세요.'); }
       bar.querySelector('#bud_xls').onclick = function () {
         var rows = M.budget.slice().sort(function (a, b) { return String(a['계정코드']).localeCompare(String(b['계정코드'])); }).map(function (b) {
           return [b['구분'], b['계정코드'], b['계정이름'], (isGroup(b['계정코드']) ? '항' : '목'), Number(b['예산']) || 0, Number(b['전년예산']) || 0, Number(b['전년결산']) || 0];

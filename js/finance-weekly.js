@@ -525,8 +525,11 @@ window.FinWeekly = (function () {
       return '<div class="wk-page wk-land wk-form">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
     }
     // 예산·계정 표의 계정(관 → 항), 이월금 계정은 뺀다
+    // 2026-11-29: 그 회기 예산이 있는 계정만(예산 0 인데 그 회기 장부에 쓴 계정은 남김) — 2027 예산안에서 지운 계정이 양식에 남지 않게
+    var usedFY = {};
+    (M.vouchers || []).forEach(function (v) { var dd = X.fmtD(v['일자']); if (dd >= fyR.from && dd <= fyR.to) usedFY[v['계정']] = 1; });
     function accTree(gubun) {
-      var all = (M.budget || []).filter(function (b) { return String(b['구분']) === gubun; });
+      var all = (M.budget || []).filter(function (b) { return String(b['구분']) === gubun && (String(b['계정코드']).slice(-4) === '0000' || Number(b['예산']) > 0 || usedFY[b['계정이름']]); });
       var gs = all.filter(function (b) { return String(b['계정코드']).slice(-4) === '0000'; }).sort(function (a, b) { return String(a['계정코드']).localeCompare(String(b['계정코드'])); });
       return gs.map(function (g) {
         var p3 = String(g['계정코드']).slice(0, 3);
@@ -1043,7 +1046,8 @@ window.FinWeekly = (function () {
 
   // ── 예산 계정 목록(관 → 항) ──
   function expenseTree(X) {
-    var all = (X.M.budget || []).filter(function (b) { return String(b['구분']) === '지출'; });
+    // 결의서에서 고르는 관 · 항: 그 회기 예산이 있는 계정만(직접 적으면 다른 계정도 됨)
+    var all = (X.M.budget || []).filter(function (b) { return String(b['구분']) === '지출' && (String(b['계정코드']).slice(-4) === '0000' || Number(b['예산']) > 0); });
     var gs = all.filter(function (b) { return String(b['계정코드']).slice(-4) === '0000'; }).sort(function (a, b) { return String(a['계정코드']).localeCompare(String(b['계정코드'])); });
     return gs.map(function (g) {
       var p = String(g['계정코드']).slice(0, 3);

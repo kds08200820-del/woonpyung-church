@@ -229,8 +229,14 @@ window.WPF = (function () {
       }
       case 'clearVouchers':   // 전체 삭제 — 지우기 전에 DB 가 보관 표에 옮겨 둔다(2026-11-25, supabase/20261125_1200_fin_db_guards.sql)
         return rpc('fin_clear_vouchers', { p_type: params.type === '지출' ? '지출' : '수입' }).then(function (r) { r = r || {}; return { ok: true, deleted: r.deleted || 0, kept: r.kept }; });
-      case 'budget':
-        return rest('GET', 'budget?select=*&order=code&limit=5000').then(function (rows) { return { ok: true, budget: (rows || []).map(budOut) }; });
+      case 'budget': {   // 회기별: 지난 회기는 보관본(fin_budget_snap, 20261129_2300), 없으면 지금 예산(budget 표)
+        var live = function () { return rest('GET', 'budget?select=*&order=code&limit=5000').then(function (rows) { return { ok: true, budget: (rows || []).map(budOut) }; }); };
+        if (!params.fy) return live();
+        return rest('GET', 'fin_budget_snap?select=*&fy=eq.' + encodeURIComponent(params.fy) + '&order=code&limit=5000').then(function (rows) {
+          if (rows && rows.length) return { ok: true, snap: true, budget: rows.map(budOut) };
+          return live();
+        }, live);
+      }
       case 'updateBudget':
         return rest('PATCH', 'budget?code=eq.' + encodeURIComponent(params.code), { budget: num(params.amount) }, 'return=minimal').then(function () { return { ok: true }; });
       case 'listAccess':
