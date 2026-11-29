@@ -329,7 +329,7 @@ window.FinWeekly = (function () {
       '<select id="wkSel">' + opts + '</select>' +
       '<button class="btn btn-line wk-nav" id="wkNext" title="다음 주">▶</button>' +
       '<button class="btn btn-line" id="wkThis">이번 주</button>' + btns +
-      '</div><p class="wk-note" id="wkNote"></p></div>' +
+      '</div><p class="wk-note" id="wkNote"></p><p class="wk-note" id="wkLed" style="margin-top:2px"></p></div>' +
       '<div id="wkBody"></div>' +
       '<div class="wk-scaler" id="wkScaler"' + (view === 'claims' ? ' style="position:absolute;left:-99999px;top:0;width:1200px"' : '') + '><p class="qt-loading">불러오는 중…</p></div>';
     var sel = main.querySelector('#wkSel');
@@ -360,8 +360,11 @@ window.FinWeekly = (function () {
         scaler.style.height = Math.ceil(docEl.scrollHeight * k) + 'px';
       }
       // 미리보기: 화면마다 자기 쪽만 보이고, 나머지 쪽은 숨긴 채 두어 「일괄 출력」이 함께 찍는다
+      state.online = { sun: state.sunday, data: online };
+      function ledEl() { var e = main.querySelector('#wkLed'); return e && e.isConnected ? e : null; }
       function preview() {
         var rows = petRows(X, online);
+        if (shouldSync(X, state.sunday, online)) ledgerSync(X, state.sunday, rows, ledEl);
         if (!state.fill) rep = buildForm(X, fyR, rows);   // 결의서를 고치면 재정보고서 지출 칸도 따라 바뀐다
         scaler.innerHTML = '<div class="wk-doc">' +
           '<div class="' + (view === 'report' ? '' : 'wk-hide') + '"><div class="wk-sec">주간 재정보고서 (가로 A4' + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + rep.html + '</div>' +
@@ -896,6 +899,69 @@ window.FinWeekly = (function () {
   }
   // 저장이 다른 분과 겹쳤을 때 그 주의 화면 기억을 지워 최신 저장본으로 다시 그리게 한다
   function forgetWeek(sun) { if (state.pet) delete state.pet[sun]; if (state.ovr) delete state.ovr[sun]; if (state.ord) delete state.ord[sun]; }
+  // =====================================================================
+  //  지출결의서 → 지출입력 (2026-11-29 담임목사: "재정보고서, 지출결의서에 등록된 지출 내역은 자동으로 그 주 지출입력에 기록되어 있어야")
+  //   결의서 줄마다 지출 전표 하나(일자 = 그 주일, 계정 = 항, 적요 = 지출내역, 거래처 = 비고, 금액).
+  //   전표의 category 에 「wk:주일|줄열쇠」를 적어 결의서 줄과 잇는다 → 결의서를 고치면 그 전표를 고치고, 줄을 빼면 전표도 지운다.
+  //   처음 맞출 때 그 주에 손으로 넣어 둔 같은 계정 · 같은 금액 전표가 있으면 새로 넣지 않고 그것을 잇는다(두 번 들어가지 않게).
+  //   예전 주(SYNC_FROM 앞)는 건드리지 않는다 — 그때 지출은 이미 손으로 넣었다.
+  // =====================================================================
+  var SYNC_FROM = '2026-11-29';
+  var ledState = {};
+  function linkKey(r) { return (r.src && /^(c|o):/.test(r.src)) ? r.src : rowKey(r); }
+  function shouldSync(X, sun, online) {
+    if (!X.call || sun < SYNC_FROM) return false;
+    var saved = !!(X.M.settings || {})['petition_' + sun];
+    return saved || !!(online && online.approved && online.approved.length);
+  }
+  function ledgerSync(X, sun, rows, show) {
+    var st = ledState[sun] = ledState[sun] || {};
+    st.rows = rows; st.show = show || st.show; st.X = X;
+    clearTimeout(st.t);
+    st.t = setTimeout(function () { runSync(sun); }, 1200);
+  }
+  function runSync(sun) {
+    var st = ledState[sun];
+    if (st.busy) { st.again = true; return; }
+    st.busy = true;
+    var X = st.X, pre = 'wk:' + sun + '|';
+    var want = (st.rows || []).filter(function (r) { return (Number(r.amount) || 0) > 0 && r.hang; }).map(function (r) {
+      return { link: pre + linkKey(r), date: sun, type: '지출', kind: '일반', account: r.hang, payer: r.note || '', memo: r.text || '', amount: Number(r.amount) || 0, method: '', service: '', memberKey: '' };
+    });
+    var n = { add: 0, upd: 0, del: 0, adopt: 0 };
+    X.call('listWeekExpenses', { from: sun, to: addDays(sun, 6) }).then(function (res) {
+      var have = res.rows || [], jobs = [];
+      var tagged = {}; have.forEach(function (v) { if (String(v['연결']).indexOf(pre) === 0) tagged[v['연결']] = v; });
+      var free = have.filter(function (v) { return !v['연결']; });
+      function same(v, w) { return String(v['일자']).slice(0, 10) === w.date && v['계정'] === w.account && Number(v['금액']) === w.amount && (v['적요'] || '') === w.memo && (v['헌금자'] || '') === w.payer; }
+      want.forEach(function (w) {
+        var t = tagged[w.link];
+        if (t) { delete tagged[w.link]; if (!same(t, w)) { n.upd++; jobs.push(function () { return X.call('updateVoucher', { id: t['전표ID'], voucher: w }); }); } return; }
+        var i = -1; free.some(function (v, k) { if (v['계정'] === w.account && Number(v['금액']) === w.amount) { i = k; return true; } return false; });
+        if (i >= 0) { var f = free.splice(i, 1)[0]; n.adopt++; jobs.push(function () { return X.call('updateVoucher', { id: f['전표ID'], voucher: w }); }); return; }
+        n.add++; jobs.push(function () { return X.call('addVoucher', { voucher: w }); });
+      });
+      Object.keys(tagged).forEach(function (k) { var t = tagged[k]; n.del++; jobs.push(function () { return X.call('deleteVoucher', { id: t['전표ID'] }); }); });
+      st.free = free.length;
+      return jobs.reduce(function (pr, j) { return pr.then(j); }, Promise.resolve());
+    }).then(function () {
+      if (n.add || n.upd || n.del || n.adopt) X.M.loaded = false;   // 장부를 다시 읽게
+      st.msg = '지출입력에 기록됨 — 결의서 ' + want.length + '줄' + ((n.add + n.upd + n.del + n.adopt) ? ' (새로 ' + n.add + ' · 고침 ' + (n.upd + n.adopt) + ' · 지움 ' + n.del + ')' : '') +
+        (st.free ? ' · <b style="color:#C62828">이 주 지출입력에 결의서와 이어지지 않은 지출 ' + st.free + '건이 있습니다(손으로 넣은 것). 결의서 줄과 겹치면 지출입력에서 지워 주세요.</b>' : '');
+      st.err = '';
+    }).catch(function (er) {
+      st.err = '지출입력에 기록하지 못했습니다: ' + ((er && er.message) || er);
+    }).then(function () {
+      st.busy = false; showSync(sun);
+      if (st.again) { st.again = false; runSync(sun); }
+    });
+  }
+  function showSync(sun) {
+    var st = ledState[sun]; if (!st || !st.show) return;
+    var el = st.show(); if (!el) return;
+    el.innerHTML = st.err ? '<span style="color:#C62828">' + st.err + '</span>' : (st.msg || '');
+  }
+
   // ── 줄 순서 (2026-11-28 담임목사: 끌어서 · ▲▼ 로 줄 순서를 바꾸고, 미리보기 · 인쇄도 같은 순서) ──
   //   줄마다 열쇠: 직접 · 정기 줄은 r.k(저장되는 줄에 함께 남는다), 온라인 청원은 'o:' + 청원 번호.
   //   순서는 결의서 저장본의 order(열쇠 목록). 순서에 없는 줄(새로 들어온 줄)은 맨 아래에 원래 차례대로.
@@ -1179,6 +1245,8 @@ window.FinWeekly = (function () {
     }
     d.X.save('petition_' + d.sun, JSON.stringify({ rows: d.rows, at: at, over: d.over || {}, order: d.order || [] })).then(function () {
       var st = box.querySelector('.wk-st'); if (st && box._wk && box._wk.sun === d.sun && !box._wkDirty && !lock.again) st.textContent = '저장됨 ' + at;
+      var on = state.online && state.online.sun === d.sun ? state.online.data : null;
+      if (on && d.sun === state.sunday && shouldSync(d.X, d.sun, on)) ledgerSync(d.X, d.sun, petRows(d.X, on));
       next();
     }).catch(function (er) {
       var st = box.querySelector('.wk-st');

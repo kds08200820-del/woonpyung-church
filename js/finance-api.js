@@ -92,10 +92,11 @@ window.WPF = (function () {
   function recOut(r) { return { id: r.id, no: r.receipt_no, fy: r.fy, key: r.member_key, name: r.donor_name, birth: r.donor_birth, rrn: r.donor_rrn, addr: r.donor_addr, includedKeys: r.included_keys || [], detail: r.detail, spouse: r.spouse, period: r.period_label, amount: r.amount, cnt: r.cnt, method: r.method, status: r.status, issuedBy: r.issued_by, issuedAt: r.issued_at, cancelledAt: r.cancelled_at }; }
   function accOut(r) { return { '구분': r.atype, '분류': (r.atype === '수입' ? '헌금' : (r.category || '')), '계정명': r.name, '계정코드': r.code, '상위': r.category }; }
   function offOut(r) { return { '전표ID': 'O' + r.id, '일자': r.offer_date, '구분': '수입', '종류': '헌금', '계정': r.category || '', '예배': r.service || '', '헌금자': r.giver || '', '매칭키': r.member_key || '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '' }; }
-  function expOut(r) { return { '전표ID': 'E' + r.id, '일자': r.exp_date, '구분': '지출', '종류': '일반', '계정': r.account || '', '예배': '', '헌금자': r.payee || '', '매칭키': '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '' }; }
+  function expOut(r) { return { '전표ID': 'E' + r.id, '일자': r.exp_date, '구분': '지출', '종류': '일반', '계정': r.account || '', '예배': '', '헌금자': r.payee || '', '매칭키': '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '', '연결': r.category || '' }; }
   function budOut(r) { return { '계정코드': r.code, '계정이름': r.name, '구분': r.atype, '예산': r.budget, '전년예산': r.prev_budget, '전년결산': r.prev_actual }; }
   function toOffering(v) { return { offer_date: v.date || null, category: v.account || null, service: v.service || null, giver: v.payer || null, member_key: v.memberKey || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; }
-  function toExpense(v) { return { exp_date: v.date || null, account: v.account || null, category: null, payee: v.payer || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; }
+  // category = 지출결의서 줄과 잇는 표(wk:주일|줄열쇠, 2026-11-29). v.link 를 넘기지 않으면 고칠 때 건드리지 않는다.
+  function toExpense(v) { var o = { exp_date: v.date || null, account: v.account || null, payee: v.payer || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; if (v.link !== undefined) o.category = v.link || null; return o; }
 
   // ── 액션 라우팅 (Apps Script 호환) ──
   function call(action, params) {
@@ -199,6 +200,9 @@ window.WPF = (function () {
           restAll('offerings?select=*&order=id'),
           restAll('expenses?select=*&order=id')
         ]).then(function (res) { return { ok: true, vouchers: (res[0] || []).map(offOut).concat((res[1] || []).map(expOut)) }; });
+      case 'listWeekExpenses':   // 지출결의서 → 지출입력 맞추기: 그 주(주일 ~ 토요일) 지출만 서버에서 새로
+        return restAll('expenses?select=*&exp_date=gte.' + encodeURIComponent(params.from) + '&exp_date=lte.' + encodeURIComponent(params.to) + '&order=id')
+          .then(function (rows) { return { ok: true, rows: (rows || []).map(expOut) }; });
       case 'addVoucher': {
         var v = params.voucher || {};
         if (v.type === '지출') return rest('POST', 'expenses', toExpense(v), 'return=minimal').then(function () { return { ok: true }; });
