@@ -84,10 +84,14 @@ window.WPF = (function () {
     // 등록일·학습일(20261025_1700, 학습·세례 대상 기준) — 칼럼이 있을 때만 키를 둔다(화면이 이 키로 칸을 보일지 정한다)
     if ('reg_date' in r) o['등록일'] = r.reg_date;
     if ('learn_date' in r) o['학습일'] = r.learn_date;
+    o['최초입력일'] = r.created_at ? String(r.created_at).slice(0, 10) : '';
+    // 오직 교적처럼(20261201_0900) — 칼럼이 있을 때만 키를 둔다(SQL 실행 전에는 화면이 새 칸을 숨긴다)
+    Object.keys(GJ_MAP).forEach(function (k) { var c = GJ_MAP[k]; if (c === 'member_type' || ['email', 'eng_name', 'blood', 'tel', 'marriage', 'wedding_date', 'welcome_date', 'inducer', 'ordain_church', 'baptism_church', 'baptism_by', 'prev_church', 'job', 'school', 'car', 'memo', 'memo_secure'].indexOf(c) >= 0) { if (c in r) o[k] = r[c] == null ? '' : r[c]; } });
     return o;
   }
-  var GJ_MAP = { '이름': 'name', '생년월일': 'birth', '매칭키': 'member_key', '세대주': 'head', '관계': 'relation', '배우자': 'spouse', '배우자매칭키': 'spouse_key', '그룹': 'groups', '직책': 'role', '신급': 'grade', '성별': 'sex', '휴대폰': 'phone', '주소': 'address', '회원상태': 'status', '사진': 'photo', '세례일': 'baptism_date', '임직일': 'ordination_date', '소속그룹': 'belong_groups', '부모세대': 'origin_head', '주일학교': 'ss_role', '등록일': 'reg_date', '학습일': 'learn_date' };
-  var GJ_DATECOLS = { birth: 1, baptism_date: 1, ordination_date: 1, reg_date: 1, learn_date: 1 };
+  var GJ_MAP = { '이름': 'name', '생년월일': 'birth', '매칭키': 'member_key', '세대주': 'head', '관계': 'relation', '배우자': 'spouse', '배우자매칭키': 'spouse_key', '그룹': 'groups', '직책': 'role', '신급': 'grade', '성별': 'sex', '휴대폰': 'phone', '주소': 'address', '회원상태': 'status', '사진': 'photo', '세례일': 'baptism_date', '임직일': 'ordination_date', '소속그룹': 'belong_groups', '부모세대': 'origin_head', '주일학교': 'ss_role', '등록일': 'reg_date', '학습일': 'learn_date',
+    /* 오직 교적처럼(20261201_0900) */ '교인구분': 'member_type', '이메일': 'email', '영문이름': 'eng_name', '혈액형': 'blood', '전화번호': 'tel', '결혼상태': 'marriage', '결혼기념일': 'wedding_date', '환영일': 'welcome_date', '인도자': 'inducer', '임직교회': 'ordain_church', '집례교회': 'baptism_church', '집례자': 'baptism_by', '이전교회': 'prev_church', '직장': 'job', '학교': 'school', '차량': 'car', '특이사항': 'memo', '보안특이사항': 'memo_secure' };
+  var GJ_DATECOLS = { birth: 1, baptism_date: 1, ordination_date: 1, reg_date: 1, learn_date: 1, wedding_date: 1, welcome_date: 1 };
   function memOut(r) { return { name: r.name, key: r.member_key, birth: r.birth, group: r.groups, role: r.role, spouse: r.spouse, spouseKey: r.spouse_key, head: r.head, rel: r.relation, address: r.address || '' }; }
   function recOut(r) { return { id: r.id, no: r.receipt_no, fy: r.fy, key: r.member_key, name: r.donor_name, birth: r.donor_birth, rrn: r.donor_rrn, addr: r.donor_addr, includedKeys: r.included_keys || [], detail: r.detail, spouse: r.spouse, period: r.period_label, amount: r.amount, cnt: r.cnt, method: r.method, status: r.status, issuedBy: r.issued_by, issuedAt: r.issued_at, cancelledAt: r.cancelled_at }; }
   function accOut(r) { return { '구분': r.atype, '분류': (r.atype === '수입' ? '헌금' : (r.category || '')), '계정명': r.name, '계정코드': r.code, '상위': r.category }; }
