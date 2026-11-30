@@ -58,7 +58,9 @@
     .oj-line .form-field:last-child{border-right:0}
     .oj-line .form-field>label{background:#F4F4F2;border-bottom:1px solid #D9D8D5;padding:6px 8px;margin:0;font-size:.8rem;font-weight:700;color:#565552;text-align:center;justify-content:center}
     .oj-line .form-field input,.oj-line .form-field select{border:1px solid #BDBDBD;border-radius:2px;margin:6px;width:calc(100% - 12px);padding:6px 7px;font-size:.9rem;box-sizing:border-box}
-    .oj-scroll{overflow-x:auto}.oj-scroll .oj-line{min-width:900px}
+    /* 넓은 화면은 넘침을 자르지 않는다(계정 · 이름 찾기 목록이 아래로 펼쳐져야 함). 좁은 화면만 옆으로 밀기 */
+    .oj-scroll{overflow:visible}
+    @media (max-width:1000px){.oj-scroll .oj-line{grid-template-columns:1fr 1fr!important}}
     body.management-ui .oj-line .form-field input:not([type=checkbox]),body.management-ui .oj-line .form-field select{height:36px!important;min-height:0!important;padding:0 8px!important;line-height:normal!important;font-size:.9rem!important;margin:6px!important}
     body.management-ui .oj-line .form-field select{padding-right:22px!important}
     .oj-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -103,6 +105,6 @@
   <script src="js/jszip.min.js?v=20260906lib13"></script>
   <script src="js/finance-api.js?v=20261129b27"></script>
   <script src="js/finance-weekly.js?v=20261129b27"></script>
-  <script src="js/finance.js?v=20261129b27"></script>
+  <script src="js/finance.js?v=20261130dd1"></script>
 </body>
 </html>
