@@ -7,7 +7,9 @@
 --      보고서에 없는 계정은 장부 합계). 새 계정 4개(사택비 · 주택담보대출 상환 · AI 구독료 · 복사기 렌탈료)를 넣는다.
 --      보고서에 없는 계정과 지운 계정은 지우지 않고 2027 예산만 0 으로 둔다. 전표(offerings · expenses)는 건드리지 않는다.
 --   3) 2027 정기 지출(app_settings.recurring_claims): 2026 정기 지출을 2027 로 이월(구글 One · 설비 교체 적립금은 빼고),
---      AI 구독료(4주 15만) · 복사기 렌탈료(3주 6만) · 사택 주택담보대출 상환(1주 100만, 분양전환 전이라 꺼 둠)을 더한다.
+--      AI 구독료(4주 15만) · 복사기 렌탈료(3주 6만) · 사택 주택담보대출 상환(3주 100만, 11/30 목사님)을 더한다.
+--   운영 실행(2026-11-30) 기록: 2027 정기 지출은 화면 「이월」로 이미 22줄이 옮겨져 있어 3) 은 건너뛰었다. 대신 손으로
+--      이월된 구글 One · 설비 교체 적립금 줄을 끄고(on=false, 비고 '2027 예산에서 뺌'), 위 새 줄 3개를 더했다.
 --   파괴적 변경 없음: CREATE · INSERT · UPDATE 뿐. 두 번 실행해도 결과가 같다.
 --
 -- 되돌리는 방법(사람이 실행):
@@ -218,7 +220,7 @@ update public.app_settings s set value = (
     || jsonb_build_array(
          jsonb_build_object('id', 'y27ai', 'kind', '정기', 'fy', 2027, 'week', 4, 'gwan', '사무 관리비', 'hang', 'AI 구독료', 'text', 'AI 구독료', 'amount', 150000, 'note', '', 'on', true),
          jsonb_build_object('id', 'y27copy', 'kind', '정기', 'fy', 2027, 'week', 3, 'gwan', '관리비', 'hang', '복사기 렌탈료', 'text', '컬러 레이저 복사기 렌탈료', 'amount', 60000, 'note', '', 'on', true),
-         jsonb_build_object('id', 'y27house', 'kind', '정기', 'fy', 2027, 'week', 1, 'gwan', '사택비', 'hang', '주택담보대출 상환', 'text', '사택 주택담보대출 상환', 'amount', 1000000, 'note', '분양전환 뒤 켜기', 'on', false))
+         jsonb_build_object('id', 'y27house', 'kind', '정기', 'fy', 2027, 'week', 3, 'gwan', '사택비', 'hang', '주택담보대출 상환', 'text', '사택 주택담보대출 상환', 'amount', 1000000, 'note', '', 'on', true))
   )::text,
   updated_at = now()
  where s.key = 'recurring_claims'

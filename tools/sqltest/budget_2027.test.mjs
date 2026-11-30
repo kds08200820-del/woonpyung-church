@@ -63,7 +63,7 @@ for (let run = 1; run <= 2; run++) {
   ok(`run${run} 2027 정기 = 이월 2 + 새 3`, y.length === 5, y.map((c) => c.id));
   ok(`run${run} 이월 줄에 from · 비고`, y.find((c) => c.id === 'y27d2' && c.from === 'd2' && c.note === '담임목사' && c.amount === 2000000));
   ok(`run${run} 구글 · 적립금 · 꺼 둔 줄 · 할부는 이월 안 함`, !y.some((c) => ['d26', 'cmwtvjiid', 'dx', 'd17'].includes(c.from)));
-  ok(`run${run} 사택 상환은 꺼 둠`, y.find((c) => c.id === 'y27house' && c.on === false && c.amount === 1000000));
+  ok(`run${run} 사택 상환 3주`, y.find((c) => c.id === 'y27house' && c.on === true && c.week === 3 && c.amount === 1000000));
 }
 // 되돌리기(주석의 update)
 await db.exec(`update public.budget b set code = k.code, name = k.name, atype = k.atype, budget = k.budget, prev_budget = k.prev_budget, prev_actual = k.prev_actual
