@@ -7,7 +7,7 @@
  * gyojeok.js 보다 먼저 읽힌다. 공용 도구(GJX.esc 등)는 gyojeok.js 가 채우고, 여기서는 부를 때 쓴다.
  * 새 칸·gyojeok_notes 는 supabase/20261201_0900_gyojeok_ohjic.sql 실행 뒤에 보인다(그 전에는 조용히 숨긴다).
  */
-console.log('[gyojeok-ohjic.js] v20261201oj1');
+console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 주소)');
 
 (function () {
   window.GJX = window.GJX || {};
@@ -80,6 +80,11 @@ console.log('[gyojeok-ohjic.js] v20261201oj1');
   }
   function printHtml(title, inner) {
     var w = window.open('', '_blank'); if (!w) { alert('팝업이 막혀 있습니다. 팝업을 허용해 주세요.'); return; }
+    // 교적 사진은 지키는 폴더라 새 창에서는 서명 주소로 바꿔 써야 보인다(upload.js signHtml)
+    var signer = window.ChurchUpload && typeof ChurchUpload.signHtml === 'function' ? ChurchUpload.signHtml(inner).catch(function () { return inner; }) : Promise.resolve(inner);
+    signer.then(function (html) { writePrint(w, title, html); });
+  }
+  function writePrint(w, title, inner) {
     w.document.write('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>' + esc(title) + '</title><style>body{font-family:"Noto Sans KR",sans-serif;margin:18px;color:#111}h2{margin:0 0 10px;font-size:18px}table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #bbb;padding:4px 5px;text-align:left;vertical-align:top}th{background:#f2f2f2}.card td.l{width:90px;background:#fafafa;color:#555}img{object-fit:cover}@page{size:A4;margin:12mm}</style></head><body>' + inner + '<script>setTimeout(function(){print()},300)<\/script></body></html>');
     w.document.close();
   }
