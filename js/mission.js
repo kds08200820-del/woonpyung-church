@@ -310,7 +310,7 @@
     const r = m ? { from: m.from, to: m.to } : guessRange(y);
     let h = `<p class="ms-member-term">${esc(y)}년도 회기 · ${esc(dot(r.from))} ~ ${esc(dot(r.to))}</p>`;
     if (m && m.count != null) h += `<p class="ms-member-count">회원<b>${esc(m.count)}</b>명</p>`;
-    h += `<p class="ms-member-rule">이 회기 안에 선교헌금을 한 번 이상 드린 성도가 회원입니다.</p>`;
+    h += `<p class="ms-member-rule">이 회기 안에 선교헌금을 한 번 이상 드린 성도가 일반회원입니다.</p>`;
     if (m && m.me === true) h += `<p class="ms-member-me">${esc(y)}년도 회기 구제선교위원회 회원이십니다.</p>`;
     else if (m && m.me === false && !m.staff) h += `<p class="ms-member-me">이 회기에 드린 선교헌금 기록이 아직 없습니다.</p>`;
 

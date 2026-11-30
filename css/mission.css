@@ -301,3 +301,8 @@ rect.ms-ch-out, i.ms-ch-out { fill: #B9B7B2; background: #B9B7B2; }
 .om-acts { display: flex; gap: 12px; }
 @media (max-width: 720px) { .om-grid { grid-template-columns: 1fr 1fr; } }
 .od-date small { display: block; font-size: .72rem; color: var(--muted); }
+/* 회칙 제2판 (2026-11-30): 지난 판은 아래에 접어 둔다 */
+.ms-bylaws-old { margin-top: 14px; }
+.ms-bylaws-old > summary { color: var(--ink-soft); font-weight: 400; }
+.ms-bylaws-note { font-size: .92rem; margin: 14px 0 4px !important; }
+.ms-bylaws-sign { text-align: right; margin-top: 18px !important; color: var(--ink); }
