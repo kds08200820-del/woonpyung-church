@@ -150,7 +150,7 @@ window.FinWeekly = (function () {
       '.wk-ud{border:0;background:none;color:#A7A6A3;cursor:pointer;font-size:.72rem;padding:2px 3px}.wk-ud:hover{color:#111}',
       '.wk-pet-ed tr.wk-dragging td{background:#FBEDEA!important}',
       '.wk-x{border:0;background:none;color:#A7A6A3;cursor:pointer;font-size:1rem;padding:2px 6px}.wk-x:hover{color:#C62828}',
-      '.wk-nx{font-weight:700}.wk-nx:hover{color:#111}',
+      '.wk-nx{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;margin-right:2px;color:#9E9D9A;border-radius:2px;vertical-align:middle}.wk-nx svg{display:block;pointer-events:none}.wk-nx:hover{color:#C62828;background:#FBEDEA}',
       '.wk-rc-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}',
       '.wk-rc-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid #E5E4E1;border-radius:2px;padding:0 0 0 6px;font-size:.75rem;background:#fff}.wk-rc-chip a{color:#C62828;text-decoration:none}.wk-rc-chip .wk-x{font-size:.8rem;padding:0 4px}',
       '.wk-rc-add{display:inline-flex;align-items:center;border:1px dashed #BDBDBD;border-radius:2px;padding:1px 7px;font-size:.75rem;color:#565552;cursor:pointer;white-space:nowrap}.wk-rc-add:hover{border-color:#111;color:#111}',
@@ -1112,7 +1112,7 @@ window.FinWeekly = (function () {
         '<td><input data-k="amount" class="n" inputmode="numeric" value="' + (r.amount ? won(r.amount) : '') + '"></td>' +
         '<td><input data-k="note" value="' + esc(r.note) + '"></td>' +
         '<td class="rate" data-h="' + esc(r.hang) + '"></td>' +
-        '<td style="white-space:nowrap"><button class="wk-x wk-nx" data-nextrow="' + i + '" title="이 줄을 다음 주 결의서로 넘기기">→</button><button class="wk-x" data-del="' + i + '" title="이 줄 지우기">✕</button></td></tr>';
+        '<td style="white-space:nowrap"><button class="wk-x wk-nx" data-nextrow="' + i + '" title="이 줄을 다음 주 결의서로 넘기기" aria-label="다음 주로"><svg viewBox="0 0 10 12" width="9" height="11" aria-hidden="true"><path d="M1 1.2 9 6 1 10.8Z" fill="currentColor"/></svg></button><button class="wk-x" data-del="' + i + '" title="이 줄 지우기">✕</button></td></tr>';
     }
     function mvCell() { return '<td class="wk-mv"><span class="wk-drag" title="끌어서 순서 바꾸기">⋮⋮</span><button class="wk-ud" data-up="1" title="위로">▲</button><button class="wk-ud" data-dn="1" title="아래로">▼</button></td>'; }
     var onlHTML = {};
@@ -1124,7 +1124,7 @@ window.FinWeekly = (function () {
         '<td><input data-k="text" value="' + esc(e.text) + '"><div style="margin-top:3px"><span class="tag">온라인 청원 · ' + esc(p.dept || '') + '</span>' + (e.edited ? ' <span class="tag" title="청원 원래 내용: ' + esc((p.hang || '') + ' · ' + (p.item || '') + ' · ' + won(p.amount) + '원') + '">고침</span>' : '') + (p.paid_at ? ' <span class="tag">지급 완료</span>' : '') + rcpLinks(p, esc) +
         ((p.receipts || []).length ? ' <label class="wk-rp" title="끄면 이 청원의 영수증은 인쇄하지 않습니다"><input type="checkbox" data-rp="' + p.id + '"' + (e.noRcpt ? '' : ' checked') + '> 영수증 인쇄</label>' : '') + '</div>' + payLine(p, esc) + '</td>' +
         '<td><input data-k="amount" class="n" inputmode="numeric" value="' + (e.amount ? won(e.amount) : '') + '"></td>' +
-        '<td><input data-k="note" value="' + esc(e.note) + '"></td><td class="rate" data-h="' + esc(e.hang) + '"></td><td style="white-space:nowrap">' + (p.paid_at ? '' : '<button class="wk-x wk-nx" data-next="' + p.id + '" title="이 청원을 다음 주 결의서로 넘기기(영수증 · 고친 내용 함께)">→</button><button class="wk-x" data-drop="' + p.id + '" title="이 청원을 결의서에서 빼기">✕</button>') + '</td></tr>';
+        '<td><input data-k="note" value="' + esc(e.note) + '"></td><td class="rate" data-h="' + esc(e.hang) + '"></td><td style="white-space:nowrap">' + (p.paid_at ? '' : '<button class="wk-x wk-nx" data-next="' + p.id + '" title="이 청원을 다음 주 결의서로 넘기기(영수증 · 고친 내용 함께)" aria-label="다음 주로"><svg viewBox="0 0 10 12" width="9" height="11" aria-hidden="true"><path d="M1 1.2 9 6 1 10.8Z" fill="currentColor"/></svg></button><button class="wk-x" data-drop="' + p.id + '" title="이 청원을 결의서에서 빼기">✕</button>') + '</td></tr>';
     });
     // 직접 · 정기 줄과 온라인 청원을 정한 순서대로 섞어 그린다
     var bodyRows = sortByOrder(rows.map(function (r, i) { return { k: rowKey(r), h: rowHTML(r, i) }; })
