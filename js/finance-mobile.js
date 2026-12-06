@@ -22,19 +22,31 @@ window.FinMobile = (function () {
       '<div class="fin-card"><h3 style="margin:0 0 6px">모바일헌금 집금내역 — 농협 거래내역 올리기</h3>' +
       '<p style="margin:0 0 10px;font-size:.88rem;color:#565552;line-height:1.7">농협 인터넷뱅킹 · 기업뱅킹에서 헌금 계좌의 <b>거래내역 조회 → 엑셀 저장</b>으로 받은 파일을 올리세요. 입금만 골라 입금자 이름 · 헌금 항목을 찾아 드립니다. 확인한 뒤 「넣기」를 누르면 헌금 전표(수단: 통장)로 들어갑니다.<br>' +
       '<span style="color:#898885">성도님께 입금할 때 받는 분 통장 표시에 「이름+항목」(예: 홍길동십일조)으로 적어 달라고 안내하면 거의 저절로 맞춰집니다.</span></p>' +
-      '<label class="btn btn-solid" style="cursor:pointer">📂 거래내역 파일 고르기<input type="file" id="mb_file" accept=".xlsx,.xls,.csv,.htm,.html" hidden></label> <span class="fin-msg" id="mb_msg"></span></div>' +
+      // 끌어다 놓기 (2026-12-06 담임목사: "드래그 앤 드롭으로 올릴 수 있도록")
+      '<div id="mb_drop" style="border:2px dashed #D9D8D5;border-radius:2px;padding:22px 16px;text-align:center;background:#FDFCF9;transition:background .1s">' +
+      '<div style="font-size:.95rem;margin-bottom:10px">농협 거래내역 파일을 <b>여기로 끌어다 놓거나</b></div>' +
+      '<label class="btn btn-solid" style="cursor:pointer">📂 거래내역 파일 고르기<input type="file" id="mb_file" accept=".xlsx,.xls,.csv,.htm,.html" hidden></label>' +
+      '<div style="font-size:.8rem;color:#A7A6A3;margin-top:8px">.xlsx · .xls(웹 표) · .csv</div></div>' +
+      '<div style="margin-top:8px"><span class="fin-msg" id="mb_msg"></span></div></div>' +
       '<div id="mb_body"></div>';
     var msg = panel.querySelector('#mb_msg'), body = panel.querySelector('#mb_body');
-    panel.querySelector('#mb_file').onchange = function (e) {
-      var f = e.target.files && e.target.files[0]; if (!f) return;
+    function take(f) {
+      if (!f) return;
       msg.style.color = '#898885'; msg.textContent = '읽는 중…';
       readFile(f, C).then(function (rows) {
         st.file = f.name; st.head = findHeader(rows); st.map = guessMap(rows[st.head] || []); st.rows = rows;
         msg.textContent = f.name + ' — ' + Math.max(0, rows.length - st.head - 1) + '줄 읽음';
         draw();
       }).catch(function (er) { msg.style.color = '#A33A2A'; msg.textContent = er.message; });
-      e.target.value = '';
-    };
+    }
+    panel.querySelector('#mb_file').onchange = function (e) { take(e.target.files && e.target.files[0]); e.target.value = ''; };
+    var dz = panel.querySelector('#mb_drop');
+    function on(v) { dz.style.background = v ? '#FBEDEA' : '#FDFCF9'; dz.style.borderColor = v ? '#C62828' : '#D9D8D5'; }
+    ['dragenter', 'dragover'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; on(true); }); });
+    dz.addEventListener('dragleave', function (e) { if (!dz.contains(e.relatedTarget)) on(false); });
+    dz.addEventListener('drop', function (e) { e.preventDefault(); on(false); take(e.dataTransfer.files && e.dataTransfer.files[0]); });
+    // 칸 밖에 떨어뜨려 브라우저가 파일을 열어 버리지 않게
+    if (!window.__mbNoNav) { window.__mbNoNav = true; ['dragover', 'drop'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (document.getElementById('mb_drop') && !(e.target.closest && e.target.closest('#mb_drop'))) e.preventDefault(); }); }); }
     if (st.rows) draw();
 
     function draw() {
