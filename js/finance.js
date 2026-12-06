@@ -695,7 +695,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   function renderOfferingInput(panel) {
     // 2026-11-29: 오직 헌금전표입력처럼 한 줄 입력(머리 줄 + 입력 줄). 칸 id 는 그대로라 아래 동작은 같다.
     panel.innerHTML =
-      '<div class="fin-card"><div class="oj-bar"><b style="margin-right:auto">헌금전표입력</b><span class="fin-msg" id="o_msg"></span><button class="btn btn-solid" id="o_add">전표추가</button></div>' +
+      '<div class="fin-card"><div class="oj-bar"><b style="margin-right:auto">헌금전표입력</b><span class="fin-msg" id="o_msg"></span><span id="o_acctot" style="font-size:.9rem;padding:5px 12px;border:1px solid #E5E4E1;background:#FDFCF9;border-radius:2px;white-space:nowrap"></span><button class="btn btn-solid" id="o_add">전표추가</button></div>' +
       '<div class="oj-scroll"><div class="oj-line" style="grid-template-columns:158px minmax(120px,1fr) 100px minmax(120px,1.1fr) minmax(120px,1.2fr) minmax(120px,1.2fr) 120px minmax(130px,1.4fr)">' +
       '<div class="form-field"><label>일자</label><input type="date" id="o_date" value="' + today() + '"></div>' +
       '<div class="form-field"><label>예배</label><select id="o_svc">' + svcOptions() + '</select></div>' +
@@ -713,7 +713,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     var incAccs = M.accounts.filter(function (a) { return String(a['구분']) === '수입'; });
     var accName = panel.querySelector('#o_acc_name'), accHidden = panel.querySelector('#o_acc');
     function setAcc(nm) { accHidden.value = nm || ''; accName.value = nm || ''; }
-    setupAccountSearch(accName, accHidden, incAccs, panel.querySelector('#o_acc_wrap'), panel.querySelector('#o_acc_btn'), function (a) { accName.value = a['계정명']; setTimeout(function () { payerEl.focus(); }, 0); });
+    setupAccountSearch(accName, accHidden, incAccs, panel.querySelector('#o_acc_wrap'), panel.querySelector('#o_acc_btn'), function (a) { accName.value = a['계정명']; showAccTot(); setTimeout(function () { payerEl.focus(); }, 0); });
+    accName.addEventListener('input', function () { showAccTot(); });
     if (incAccs.length) setAcc(incAccs[0]['계정명']);
     function accResolve() {   // 고르지 않고 이름만 친 경우: 같은 이름(또는 하나만 맞는) 계정
       if (accHidden.value) return accHidden.value;
@@ -797,9 +798,22 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     });
     memoEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitOffering(); } });
     var box = panel.querySelector('#o_today');
+    // 지금 입력하는 계정의 그 날짜 누계 (2026-12-06 담임목사: "감사헌금을 입력하고 있다면 감사헌금 현재까지 입력 누계가 표기되어야 장부와 맞출 때 실수가 없다")
+    function showAccTot() {
+      var el = panel.querySelector('#o_acctot'); if (!el) return;
+      var d = panel.querySelector('#o_date').value, a = accHidden.value;
+      if (!a || !d) { el.innerHTML = '<span style="color:#A7A6A3">계정을 고르면 그날 누계가 보입니다</span>'; return; }
+      ensureVouchers().then(function () {
+        if (accHidden.value !== a || panel.querySelector('#o_date').value !== d) return;   // 그사이 바뀜
+        var n = 0, t = 0;
+        M.vouchers.forEach(function (x) { if (String(x['종류']) === '헌금' && fmtD(x['일자']) === d && x['계정'] === a) { n++; t += Number(x['금액']) || 0; } });
+        el.innerHTML = '<b>' + esc(a) + '</b> 누계 <span style="color:#898885">(' + esc(d.slice(5).replace('-', '.')) + ' · ' + n + '건)</span> <b style="color:#C62828;margin-left:4px">' + won(t) + '원</b>';
+      });
+    }
     function loadToday(d) {
       loading(box);
       ensureVouchers().then(function () {
+        showAccTot();
         var list = M.vouchers.filter(function (x) { return fmtD(x['일자']) === d && String(x['종류']) === '헌금'; });
         var tot = list.reduce(function (s, x) { return s + (Number(x['금액']) || 0); }, 0);
         if (!list.length) { box.innerHTML = '<div class="fin-card"><b>' + esc(d) + '</b> 헌금 내역이 없습니다.</div>'; return; }
