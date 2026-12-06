@@ -653,7 +653,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   // 봉투 스티커(이름(배우자) · QR — A4 24칸 65×34mm) — js/finance-sticker.js
   function renderSticker(panel) {
     if (!window.FinSticker) { panel.innerHTML = msgCard('불러오기 실패', '봉투 스티커 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
-    window.FinSticker.render(panel, envCtx());
+    loading(panel);
+    ensureVouchers().then(function () { window.FinSticker.render(panel, envCtx()); }).catch(function (e) { panel.innerHTML = msgCard('불러오기 실패', e.message); });
   }
   function renderAiKey(panel) {
     if (!window.FinEnvelope) { panel.innerHTML = msgCard('불러오기 실패', 'AI 키 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }

@@ -7,6 +7,11 @@
      SHA-256('wpc|' + 열쇠) 앞 12자리만 넣는다(「WPC1:본인.배우자」). 스캔할 때 교적 전체를 같은 방법으로 바꿔 맞춘다.
    · 봉투 스캔 입력(finance-envelope.js)이 그림에서 이 QR 을 읽어 이름 · 배우자를 글씨 대신 정확히 맞춘다(동명이인도).
    · 라벨지마다 여백이 조금씩 달라 위 · 왼쪽 여백과 칸 사이 간격을 고칠 수 있다(이 컴퓨터에 기억). 쓰다 남은 라벨지는 「시작 칸」으로.
+   · 2026-12-07 담임목사: "2026년 십일조 한 사람들의 명단을 이곳(라벨지프린트 헌금봉투 십일조.hwpx)에 넣고 qr 코드 생성하세요.
+     부부는 합산해서 만드세요. 한글 파일로 만들어야 합니다."
+     → 「헌금으로 고르기」: 고른 해 · 계정(십일조 등)에 헌금 전표가 있는 사람을 모두 고른다(부부는 스티커 한 장).
+     → 「한글 파일로 받기」: data/label-sticker-24.hwpx(교회 라벨지 양식, 3×8 표)의 칸마다 이름 · (배우자) · QR 그림을 넣어
+       이 컴퓨터에서 바로 .hwpx 로 만든다. 교인 명단은 서버 밖으로 나가지 않는다. 글꼴은 맑은 고딕(어느 PC 에나 있음).
 */
 window.FinSticker = (function () {
   'use strict';
@@ -100,7 +105,8 @@ window.FinSticker = (function () {
   // ── 화면 ──
   function render(panel, C) {
     var esc = C.esc, all = (C.M.members || []).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); });
-    var L = layout(), sel = {}, q = '', onlyHead = true, withSp = true, per = 3, start = 1;
+    var L = layout(), sel = {}, q = '', onlyHead = true, withSp = true, per = 3, start = 1, selOnly = false;
+    var accs = (C.M.accounts || []).filter(function (a) { return String(a['구분']) === '수입'; }).map(function (a) { return a['계정명']; });
     panel.innerHTML =
       '<div class="fin-card"><h3 style="margin:0 0 6px">봉투 스티커 — 이름(배우자) · QR</h3>' +
       '<p style="margin:0 0 10px;font-size:.88rem;color:#565552;line-height:1.7">월정 헌금봉투(십일조 · 건축헌금 · 선교헌금)의 「이름 · QR 스티커 붙이는 곳」에 붙일 스티커를 뽑습니다. ' +
@@ -118,13 +124,18 @@ window.FinSticker = (function () {
       ['top:위 여백', 'left:왼쪽 여백', 'gx:칸 사이(가로)', 'gy:칸 사이(세로)'].map(function (p) { var k = p.split(':'); return '<label>' + k[1] + ' <input type="number" step="0.1" data-l="' + k[0] + '" value="' + L[k[0]] + '" style="width:64px;padding:4px 6px"></label>'; }).join('') +
       '<label><input type="checkbox" data-l="border"' + (L.border ? ' checked' : '') + '> 칸 테두리도 인쇄(빈 종이에 시험 인쇄할 때)</label>' +
       '<span style="color:#898885">기본: 위 12.5 · 왼쪽 7.5 · 간격 0 (65×34 × 3줄 8칸)</span></div></details>' +
-      '<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><button class="btn" id="sk_all">보이는 사람 모두 고르기</button><button class="btn" id="sk_none">고른 것 지우기</button>' +
-      '<span id="sk_cnt" style="font-size:.88rem;color:#565552"></span><span style="margin-left:auto"></span><span class="fin-msg" id="sk_msg"></span><button class="btn btn-solid" id="sk_print">스티커 인쇄</button></div></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px;padding:8px 10px;background:#F7F6F3;font-size:.88rem"><b>헌금으로 고르기</b>' +
+      '<input type="number" id="sk_yr" value="' + new Date().getFullYear() + '" style="width:74px;padding:4px 6px">년 ' +
+      '<select id="sk_acc" style="padding:4px 6px">' + accs.map(function (a) { return '<option' + (a === '십일조' ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select>' +
+      '<button class="btn" id="sk_bygive">이 헌금을 드린 분 모두 고르기</button><span id="sk_givemsg" style="color:#565552"></span></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px"><label style="font-size:.88rem"><input type="checkbox" id="sk_selonly"> 고른 사람만 보기</label><button class="btn" id="sk_all">보이는 사람 모두 고르기</button><button class="btn" id="sk_none">고른 것 지우기</button>' +
+      '<span id="sk_cnt" style="font-size:.88rem;color:#565552"></span><span style="margin-left:auto"></span><span class="fin-msg" id="sk_msg"></span><button class="btn btn-solid" id="sk_hwpx">한글 파일로 받기</button><button class="btn" id="sk_print">바로 인쇄</button></div></div>' +
       '<div class="fin-card"><div id="sk_list" style="max-height:440px;overflow:auto"></div></div>';
     var listEl = panel.querySelector('#sk_list'), cnt = panel.querySelector('#sk_cnt'), msg = panel.querySelector('#sk_msg');
     function vis() {
       return all.filter(function (m) {
         if (!m.name) return false;
+        if (selOnly) return !!sel[m.key] && (!q || String(m.name).indexOf(q) >= 0);
         if (q && String(m.name).indexOf(q) < 0) return false;
         if (onlyHead && !q && !/^(신앙)?세대주$|^배우자$/.test(String(m.rel || ''))) return false;
         return true;
@@ -162,6 +173,40 @@ window.FinSticker = (function () {
     panel.querySelector('#sk_sp').onchange = function (e) { withSp = e.target.checked; count(); };
     panel.querySelector('#sk_per').onchange = function (e) { per = Math.max(1, Math.min(24, Number(e.target.value) || 1)); e.target.value = per; count(); };
     panel.querySelector('#sk_start').onchange = function (e) { start = Math.max(1, Math.min(24, Number(e.target.value) || 1)); e.target.value = start; count(); };
+    panel.querySelector('#sk_selonly').onchange = function (e) { selOnly = e.target.checked; draw(); };
+    // 고른 해 · 계정에 헌금 전표가 있는 사람(매칭키 → 없으면 이름이 교적에 하나뿐일 때)
+    panel.querySelector('#sk_bygive').onclick = function () {
+      var yr = String(panel.querySelector('#sk_yr').value || '').trim(), acc = panel.querySelector('#sk_acc').value, gm = panel.querySelector('#sk_givemsg');
+      var byKey = {}; all.forEach(function (m) { if (m.key) byKey[m.key] = m; });
+      var got = {}, miss = {}, n = 0;
+      (C.M.vouchers || []).forEach(function (v) {
+        if (String(v['종류']) !== '헌금' || String(v['계정']) !== acc || String(C.fmtD(v['일자'])).slice(0, 4) !== yr) return;
+        n++;
+        var k = v['매칭키']; if (k && byKey[k]) { got[k] = 1; return; }
+        var nm = String(v['헌금자'] || '').replace(/\s*\(.*\)\s*$/, '').trim(), h = all.filter(function (m) { return m.name === nm; });
+        if (h.length === 1) got[h[0].key] = 1; else if (nm) miss[nm] = h.length > 1 ? '동명이인' : '교적 없음';
+      });
+      Object.keys(got).forEach(function (k) { sel[k] = 1; });
+      per = 1; panel.querySelector('#sk_per').value = 1;
+      selOnly = true; panel.querySelector('#sk_selonly').checked = true;
+      var mk = Object.keys(miss);
+      gm.innerHTML = n ? '전표 ' + n + '줄 → ' + Object.keys(got).length + '명을 골랐습니다(한 사람당 1장으로 맞춤).' +
+        (mk.length ? ' <span style="color:#C62828">교적에서 찾지 못함 ' + mk.length + '명: ' + mk.map(function (x) { return esc(x) + '(' + miss[x] + ')'; }).join(', ') + ' — 찾기로 직접 고르세요.</span>' : '')
+        : '<span style="color:#C62828">' + esc(yr) + '년 ' + esc(acc) + ' 전표가 없습니다.</span>';
+      draw();
+    };
+    panel.querySelector('#sk_hwpx').onclick = function () {
+      var s = stickers();
+      if (!s.length) { msg.style.color = '#A33A2A'; msg.textContent = '스티커를 뽑을 사람을 골라 주세요.'; return; }
+      msg.style.color = '#898885'; msg.textContent = '한글 파일 만드는 중…';
+      buildHwpx(s, per, start).then(function (blob) {
+        var yr = panel.querySelector('#sk_yr').value, acc = panel.querySelector('#sk_acc').value;
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = '라벨지프린트 헌금봉투 ' + (selOnly ? yr + ' ' + acc : '스티커') + '.hwpx';
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+        msg.style.color = 'green'; msg.textContent = '✓ 한글 파일을 받았습니다(스티커 ' + s.length * per + '장 · 라벨지 ' + Math.ceil((s.length * per + start - 1) / 24) + '장).';
+      }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = '한글 파일을 만들지 못했습니다: ' + e.message; });
+    };
     panel.querySelector('#sk_all').onclick = function () { vis().slice(0, 400).forEach(function (m) { sel[m.key] = 1; }); draw(); };
     panel.querySelector('#sk_none').onclick = function () { sel = {}; draw(); };
     Array.prototype.forEach.call(panel.querySelectorAll('[data-l]'), function (inp) {
@@ -220,5 +265,101 @@ window.FinSticker = (function () {
     });
   }
 
-  return { render: render, read: read, _t: { code: code, payload: payload, parse: parse, spouseOf: spouseOf, build: build, index: index } };
+  // ── 한글 파일(.hwpx) — 교회 라벨지 양식(3×8 표)의 칸마다 이름 · (배우자) · QR 그림 ──
+  var TPL = 'data/label-sticker-24.hwpx?v=20261207';
+  var NS = { hp: 'http://www.hancom.co.kr/hwpml/2011/paragraph', hc: 'http://www.hancom.co.kr/hwpml/2011/core', hh: 'http://www.hancom.co.kr/hwpml/2011/head', opf: 'http://www.idpf.org/2007/opf/' };
+  var QS = 7370;   // QR 26mm (1mm = 283.46)
+  function kids(el, ns, name) { return Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 1 && n.namespaceURI === ns && n.localName === name; }); }
+  function firstNS(el, ns, name) { return el.getElementsByTagNameNS(ns, name)[0] || null; }
+  function dropLineseg(p) { kids(p, NS.hp, 'linesegarray').forEach(function (x) { p.removeChild(x); }); }
+  function qrPng(qrcode, text) {
+    var qr = qrcode(0, 'M'); qr.addData(text, 'Alphanumeric'); qr.make();
+    var n = qr.getModuleCount(), b = 8, cv = document.createElement('canvas'); cv.width = cv.height = (n + 2) * b;
+    var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (qr.isDark(y, x)) c.fillRect((x + 1) * b, (y + 1) * b, b, b);
+    return cv.toDataURL('image/png').split(',')[1];
+  }
+  function buildHwpx(list, per, start) {
+    if (!window.JSZip) return Promise.reject(new Error('압축 부품(JSZip)이 없습니다. 새로고침해 주세요.'));
+    var zip, qrcode;
+    return Promise.all([load(QRGEN, 'qrcode'), fetch(TPL).then(function (r) { if (!r.ok) throw new Error('라벨지 양식을 불러오지 못했습니다.'); return r.arrayBuffer(); })]).then(function (a) {
+      qrcode = a[0]; return window.JSZip.loadAsync(a[1]);
+    }).then(function (z) {
+      zip = z;
+      return Promise.all(['Contents/header.xml', 'Contents/section0.xml', 'Contents/content.hpf'].map(function (n) { return zip.file(n).async('string'); })
+        .concat(list.map(function (s) { return payload(s.m, s.sp && s.sp.key ? s.sp : null); })));
+    }).then(function (a) {
+      var dp = new DOMParser(), hdr = dp.parseFromString(a[0], 'application/xml'), sec = dp.parseFromString(a[1], 'application/xml'), hpf = dp.parseFromString(a[2], 'application/xml');
+      var pays = a.slice(3);
+      // 글자 모양: 맑은 고딕(글자 모양 6번을 본떠) — 이름 20pt 굵게 · 배우자 13pt 굵게 · 교회 7.5pt
+      var cps = firstNS(hdr, NS.hh, 'charProperties'), base = kids(cps, NS.hh, 'charPr').filter(function (c) { return c.getAttribute('id') === '6'; })[0];
+      if (!base) throw new Error('라벨지 양식의 글자 모양을 찾지 못했습니다.');
+      function addcp(h, bold) {
+        var c = base.cloneNode(true), nid = String(kids(cps, NS.hh, 'charPr').length);
+        c.setAttribute('id', nid); c.setAttribute('height', String(h));
+        kids(c, NS.hh, 'bold').forEach(function (x) { c.removeChild(x); });
+        if (bold) c.insertBefore(hdr.createElementNS(NS.hh, 'hh:bold'), kids(c, NS.hh, 'underline')[0] || null);
+        cps.appendChild(c); cps.setAttribute('itemCnt', String(kids(cps, NS.hh, 'charPr').length)); return nid;
+      }
+      var CP_NAME = addcp(2000, true), CP_SP = addcp(1300, true), CP_CH = addcp(750, false);
+      var root = sec.documentElement, ps = kids(root, NS.hp, 'p');
+      if (ps.length < 2 || !firstNS(ps[0], NS.hp, 'tbl') || !firstNS(ps[1], NS.hp, 'tbl')) throw new Error('라벨지 양식의 짜임이 다릅니다(표 두 개).');
+      var P0 = ps[0], PN = ps[1].cloneNode(true); root.removeChild(ps[1]);
+      dropLineseg(P0); dropLineseg(PN);
+      var proto = firstNS(P0, NS.hp, 'tbl').cloneNode(true), man = firstNS(hpf, NS.opf, 'manifest'), nImg = 0;
+      function E(doc, ns, tag, at) { var e = doc.createElementNS(ns, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, String(at[k])); }); return e; }
+      function pic(iid) {
+        var H = function (t, at) { return E(sec, NS.hp, 'hp:' + t, at); }, Cc = function (t, at) { return E(sec, NS.hc, 'hc:' + t, at); };
+        var p = H('pic', { id: 1000000 + nImg, zOrder: 10 + nImg, numberingType: 'PICTURE', textWrap: 'IN_FRONT_OF_TEXT', textFlow: 'BOTH_SIDES', lock: 0, dropcapstyle: 'None', href: '', groupLevel: 0, instid: 2000000 + nImg, reverse: 0 });
+        p.appendChild(H('offset', { x: 0, y: 0 })); p.appendChild(H('orgSz', { width: QS, height: QS })); p.appendChild(H('curSz', { width: QS, height: QS }));
+        p.appendChild(H('flip', { horizontal: 0, vertical: 0 })); p.appendChild(H('rotationInfo', { angle: 0, centerX: QS / 2, centerY: QS / 2, rotateimage: 1 }));
+        var ri = H('renderingInfo'); ['transMatrix', 'scaMatrix', 'rotMatrix'].forEach(function (m) { ri.appendChild(Cc(m, { e1: 1, e2: 0, e3: 0, e4: 0, e5: 1, e6: 0 })); }); p.appendChild(ri);
+        p.appendChild(Cc('img', { binaryItemIDRef: iid, bright: 0, contrast: 0, effect: 'REAL_PIC', alpha: 0 }));
+        var r = H('imgRect'); [[0, 0], [QS, 0], [QS, QS], [0, QS]].forEach(function (pt, i) { r.appendChild(Cc('pt' + i, { x: pt[0], y: pt[1] })); }); p.appendChild(r);
+        p.appendChild(H('imgClip', { left: 0, right: QS, top: 0, bottom: QS })); p.appendChild(H('inMargin', { left: 0, right: 0, top: 0, bottom: 0 }));
+        p.appendChild(H('imgDim', { dimwidth: QS, dimheight: QS })); p.appendChild(H('effects'));
+        p.appendChild(H('sz', { width: QS, widthRelTo: 'ABSOLUTE', height: QS, heightRelTo: 'ABSOLUTE', protect: 0 }));
+        p.appendChild(H('pos', { treatAsChar: 0, affectLSpacing: 0, flowWithText: 1, allowOverlap: 1, holdAnchorAndSO: 0, vertRelTo: 'PARA', horzRelTo: 'PARA', vertAlign: 'TOP', horzAlign: 'RIGHT', vertOffset: 0, horzOffset: 0 }));
+        p.appendChild(H('outMargin', { left: 0, right: 0, top: 0, bottom: 0 }));
+        return p;
+      }
+      function para(ref, cp, text, first) {
+        var p = ref.cloneNode(false); p.setAttribute('paraPrIDRef', '14');   // 14 = 양쪽 맞춤(왼쪽부터)
+        var r = E(sec, NS.hp, 'hp:run', { charPrIDRef: cp }); if (first) r.appendChild(first);
+        var t = E(sec, NS.hp, 'hp:t'); t.textContent = text; r.appendChild(t); p.appendChild(r); return p;
+      }
+      var cells = [], i, k;
+      for (i = 1; i < start; i++) cells.push(null);
+      list.forEach(function (s, j) { for (k = 0; k < per; k++) cells.push({ name: s.m.name, sp: s.sp ? s.sp.name : '', pay: pays[j], j: j }); });
+      var imgOf = {};
+      for (var pi = 0; pi * 24 < cells.length; pi++) {
+        var t = proto.cloneNode(true), tcs = t.getElementsByTagNameNS(NS.hp, 'tc');
+        for (i = 0; i < tcs.length; i++) {
+          var c = cells[pi * 24 + i]; if (!c) continue;
+          if (!imgOf[c.j]) {
+            nImg++; imgOf[c.j] = 'image' + nImg;
+            zip.file('BinData/' + imgOf[c.j] + '.png', qrPng(qrcode, c.pay), { base64: true });
+            man.appendChild(E(hpf, NS.opf, 'opf:item', { id: imgOf[c.j], href: 'BinData/' + imgOf[c.j] + '.png', 'media-type': 'image/png', isEmbeded: 1 }));
+          }
+          var tc = tcs[i], sl = kids(tc, NS.hp, 'subList')[0], ref = kids(sl, NS.hp, 'p')[0];
+          sl.setAttribute('vertAlign', 'CENTER');
+          while (sl.firstChild) sl.removeChild(sl.firstChild);
+          sl.appendChild(para(ref, CP_NAME, c.name, pic(imgOf[c.j])));
+          if (c.sp) sl.appendChild(para(ref, CP_SP, '(' + c.sp + ')'));
+          sl.appendChild(para(ref, CP_CH, '운평장로교회'));
+          var cm = kids(tc, NS.hp, 'cellMargin')[0]; if (cm) cm.setAttribute('left', '1000');
+        }
+        var host = pi === 0 ? P0 : PN.cloneNode(true), old = firstNS(host, NS.hp, 'tbl');
+        old.parentNode.replaceChild(t, old);
+        if (pi) root.appendChild(host);
+      }
+      var xs = new XMLSerializer(), decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>';
+      function out(doc) { var x = xs.serializeToString(doc); return /^<\?xml/.test(x) ? x : decl + x; }
+      zip.file('Contents/header.xml', out(hdr)); zip.file('Contents/section0.xml', out(sec)); zip.file('Contents/content.hpf', out(hpf));
+      zip.file('mimetype', 'application/hwp+zip', { compression: 'STORE' });
+      return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/hwp+zip' });
+    });
+  }
+
+  return { render: render, read: read, _t: { code: code, payload: payload, parse: parse, spouseOf: spouseOf, build: build, index: index, buildHwpx: buildHwpx } };
 })();
