@@ -12,6 +12,9 @@
      → 「헌금으로 고르기」: 고른 해 · 계정(십일조 등)에 헌금 전표가 있는 사람을 모두 고른다(부부는 스티커 한 장).
      → 「한글 파일로 받기」: data/label-sticker-24.hwpx(교회 라벨지 양식, 3×8 표)의 칸마다 이름 · (배우자) · QR 그림을 넣어
        이 컴퓨터에서 바로 .hwpx 로 만든다. 교인 명단은 서버 밖으로 나가지 않는다. 글꼴은 맑은 고딕(어느 PC 에나 있음).
+   · 2026-12-07 담임목사: "작년 헌금한 사람뿐 아니라 신규도 있고, 추가도 필요하고, 세대주와 세대원 관계가 잘못되어 있어 이름의 크기가 달라진 사람도 있습니다."
+     → 찾기는 고른 사람 밖에서도 찾는다(추가). 「뽑을 스티커」 표에서 스티커마다 큰 이름 ⇄ 배우자 바꾸기, 배우자 고치기 · 지우기, 빼기.
+     → 교적에 아직 없는 새 신자는 「직접 넣기」(이름 · 배우자) — QR 없이 이름만(교적에 올린 뒤 다시 뽑으면 QR 이 생김).
 */
 window.FinSticker = (function () {
   'use strict';
@@ -39,6 +42,7 @@ window.FinSticker = (function () {
     });
   }
   function payload(m, sp) {
+    if (!m || !m.key) return Promise.resolve(null);   // 교적에 없는 이름 — QR 없음
     return Promise.all([code(m.key), sp && sp.key ? code(sp.key) : Promise.resolve('')]).then(function (a) { return 'WPC1:' + a[0] + (a[1] ? '.' + a[1] : ''); });
   }
   function parse(t) {
@@ -106,6 +110,9 @@ window.FinSticker = (function () {
   function render(panel, C) {
     var esc = C.esc, all = (C.M.members || []).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); });
     var L = layout(), sel = {}, q = '', onlyHead = true, withSp = true, per = 3, start = 1, selOnly = false;
+    var ov = {}, manual = [];   // ov[주인 열쇠] = { sp: 열쇠 | '' (배우자 없음) | 'name:이름', swap: 큰 이름 ⇄ 배우자 }
+    var byKey = {}; all.forEach(function (m) { if (m.key) byKey[m.key] = m; });
+    function findOne(nm) { nm = String(nm || '').replace(/\s/g, ''); var h = all.filter(function (m) { return m.name === nm; }); return h.length === 1 ? h[0] : null; }
     var accs = (C.M.accounts || []).filter(function (a) { return String(a['구분']) === '수입'; }).map(function (a) { return a['계정명']; });
     panel.innerHTML =
       '<div class="fin-card"><h3 style="margin:0 0 6px">봉투 스티커 — 이름(배우자) · QR</h3>' +
@@ -130,31 +137,70 @@ window.FinSticker = (function () {
       '<button class="btn" id="sk_bygive">이 헌금을 드린 분 모두 고르기</button><span id="sk_givemsg" style="color:#565552"></span></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px"><label style="font-size:.88rem"><input type="checkbox" id="sk_selonly"> 고른 사람만 보기</label><button class="btn" id="sk_all">보이는 사람 모두 고르기</button><button class="btn" id="sk_none">고른 것 지우기</button>' +
       '<span id="sk_cnt" style="font-size:.88rem;color:#565552"></span><span style="margin-left:auto"></span><span class="fin-msg" id="sk_msg"></span><button class="btn btn-solid" id="sk_hwpx">한글 파일로 받기</button><button class="btn" id="sk_print">바로 인쇄</button></div></div>' +
-      '<div class="fin-card"><div id="sk_list" style="max-height:440px;overflow:auto"></div></div>';
-    var listEl = panel.querySelector('#sk_list'), cnt = panel.querySelector('#sk_cnt'), msg = panel.querySelector('#sk_msg');
+      '<div class="fin-card"><div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px"><b>뽑을 스티커</b>' +
+      '<span style="font-size:.84rem;color:#565552">큰 글씨가 틀리면 ⇄ 로 바꾸고, 배우자가 틀리면 고치거나 지우세요(교적은 그대로 둡니다).</span>' +
+      '<span style="margin-left:auto;font-size:.88rem"><b>직접 넣기</b> <input id="sk_mn" placeholder="이름" style="width:90px;padding:4px 6px"> <input id="sk_ms" placeholder="배우자(없으면 비움)" style="width:130px;padding:4px 6px"> <button class="btn" id="sk_madd">넣기</button></span></div>' +
+      '<div id="sk_stk" style="max-height:380px;overflow:auto"></div></div>' +
+      '<div class="fin-card"><b style="display:block;margin-bottom:6px">교적에서 고르기</b><div id="sk_list" style="max-height:440px;overflow:auto"></div></div>';
+    var stkEl = panel.querySelector('#sk_stk'), listEl = panel.querySelector('#sk_list'), cnt = panel.querySelector('#sk_cnt'), msg = panel.querySelector('#sk_msg');
     function vis() {
       return all.filter(function (m) {
         if (!m.name) return false;
-        if (selOnly) return !!sel[m.key] && (!q || String(m.name).indexOf(q) >= 0);
-        if (q && String(m.name).indexOf(q) < 0) return false;
+        if (q) return String(m.name).indexOf(q) >= 0;   // 찾을 때는 고른 사람 밖에서도(추가)
+        if (selOnly) return !!sel[m.key];
         if (onlyHead && !q && !/^(신앙)?세대주$|^배우자$/.test(String(m.rel || ''))) return false;
         return true;
       });
     }
     // 고른 사람 → 스티커 목록(부부는 한 장 — 둘 다 골랐으면 먼저 나온 사람 것만)
+    function spFor(m) {
+      var o = ov[m.key];
+      if (o && 'sp' in o) { if (!o.sp) return null; if (o.sp.indexOf('name:') === 0) return { name: o.sp.slice(5), key: '' }; return byKey[o.sp] || null; }
+      return withSp ? spouseOf(all, m) : null;
+    }
     function stickers() {
-      var out = [], used = {};
+      var out = [], used = {}, claim = {};
+      Object.keys(ov).forEach(function (k) { var o = ov[k]; if (sel[k] && o.sp && byKey[o.sp]) claim[o.sp] = k; });   // 고쳐서 배우자로 붙인 사람은 따로 뽑지 않는다
       all.forEach(function (m) {
-        if (!sel[m.key] || used[m.key]) return;
-        var sp = withSp ? spouseOf(all, m) : null;
+        if (!sel[m.key] || used[m.key] || (claim[m.key] && claim[m.key] !== m.key)) return;
+        var sp = spFor(m);
+        if (sp && sp.key && claim[sp.key] && claim[sp.key] !== m.key) sp = null;
         used[m.key] = 1; if (sp && sp.key) used[sp.key] = 1;
-        out.push({ m: m, sp: sp });
+        var sw = ov[m.key] && ov[m.key].swap && sp;
+        out.push({ id: m.key, m: sw ? sp : m, sp: sw ? m : sp });
       });
+      manual.forEach(function (x, i) { out.push({ id: 'man:' + i, manual: true, m: { name: x.name, key: '' }, sp: x.sp ? { name: x.sp, key: '' } : null }); });
       return out;
+    }
+    function drawStk() {
+      var s = stickers();
+      stkEl.innerHTML = !s.length ? '<div style="color:#898885;padding:8px">아직 고른 사람이 없습니다.</div>' :
+        '<table class="fin-table" style="font-size:.88rem"><thead><tr><th style="width:40px">#</th><th>큰 글씨(이름)</th><th></th><th>작은 글씨(배우자)</th><th>QR</th><th></th></tr></thead><tbody>' +
+        s.map(function (x, i) {
+          return '<tr data-id="' + esc(x.id) + '"><td style="color:#898885">' + (i + 1) + '</td><td><b style="font-size:1.05rem">' + esc(x.m.name) + '</b></td>' +
+            '<td>' + (x.manual ? '' : '<button class="btn" data-a="swap" title="큰 글씨와 배우자를 바꾸기" style="padding:2px 9px"' + (x.sp ? '' : ' disabled') + '>⇄</button>') + '</td>' +
+            '<td>' + (x.manual ? esc(x.sp ? x.sp.name : '') : '<input data-a="sp" value="' + esc(x.sp ? x.sp.name : '') + '" placeholder="(없음)" style="width:110px;padding:3px 6px">' +
+              (x.sp && !x.sp.key ? ' <small style="color:#B26A00">교적 없음</small>' : '')) + '</td>' +
+            '<td>' + (x.m.key ? '<span style="color:#2E7D32">✓</span>' : '<small style="color:#B26A00">없음(이름만)</small>') + '</td>' +
+            '<td><button class="btn" data-a="del" title="이 스티커 빼기" style="padding:2px 9px">×</button></td></tr>';
+        }).join('') + '</tbody></table>';
+      Array.prototype.forEach.call(stkEl.querySelectorAll('tr[data-id]'), function (tr) {
+        var id = tr.getAttribute('data-id');
+        var sw = tr.querySelector('[data-a="swap"]'); if (sw) sw.onclick = function () { ov[id] = ov[id] || {}; ov[id].swap = !ov[id].swap; draw(); };
+        var sp = tr.querySelector('[data-a="sp"]'); if (sp) sp.onchange = function () {
+          var v = sp.value.replace(/\s/g, ''), f = v ? findOne(v) : null;
+          ov[id] = ov[id] || {}; ov[id].sp = !v ? '' : (f && f.key !== id ? f.key : 'name:' + v); draw();
+        };
+        tr.querySelector('[data-a="del"]').onclick = function () {
+          if (id.indexOf('man:') === 0) manual.splice(Number(id.slice(4)), 1); else delete sel[id];
+          draw();
+        };
+      });
     }
     function count() {
       var s = stickers(), n = s.length * per, sheets = Math.ceil((n + start - 1) / 24);
-      cnt.textContent = '고름 ' + Object.keys(sel).length + '명 → 스티커 ' + s.length + '종 × ' + per + '장 = ' + n + '장' + (n ? ' (라벨지 ' + sheets + '장)' : '');
+      cnt.textContent = '고름 ' + Object.keys(sel).length + '명' + (manual.length ? ' + 직접 ' + manual.length : '') + ' → 스티커 ' + s.length + '종 × ' + per + '장 = ' + n + '장' + (n ? ' (라벨지 ' + sheets + '장)' : '');
+      drawStk();
     }
     function draw() {
       var v = vis(), more = v.length > 400;
@@ -174,6 +220,18 @@ window.FinSticker = (function () {
     panel.querySelector('#sk_per').onchange = function (e) { per = Math.max(1, Math.min(24, Number(e.target.value) || 1)); e.target.value = per; count(); };
     panel.querySelector('#sk_start').onchange = function (e) { start = Math.max(1, Math.min(24, Number(e.target.value) || 1)); e.target.value = start; count(); };
     panel.querySelector('#sk_selonly').onchange = function (e) { selOnly = e.target.checked; draw(); };
+    panel.querySelector('#sk_madd').onclick = function () {
+      var n = panel.querySelector('#sk_mn').value.replace(/\s/g, ''), sp = panel.querySelector('#sk_ms').value.replace(/\s/g, '');
+      if (!n) { panel.querySelector('#sk_mn').focus(); return; }
+      var f = findOne(n);
+      if (f) {   // 교적에 있는 이름이면 그 사람을 고른다(QR 생김)
+        sel[f.key] = 1;
+        if (sp) { var fs_ = findOne(sp); ov[f.key] = ov[f.key] || {}; ov[f.key].sp = fs_ && fs_.key !== f.key ? fs_.key : 'name:' + sp; }
+      } else manual.push({ name: n, sp: sp });
+      panel.querySelector('#sk_mn').value = ''; panel.querySelector('#sk_ms').value = '';
+      msg.style.color = f ? 'green' : '#B26A00'; msg.textContent = f ? '✓ 교적의 ' + n + ' 님을 골랐습니다.' : n + ' 님은 교적에 없어 QR 없이 이름만 넣었습니다.';
+      draw();
+    };
     // 고른 해 · 계정에 헌금 전표가 있는 사람(매칭키 → 없으면 이름이 교적에 하나뿐일 때)
     panel.querySelector('#sk_bygive').onclick = function () {
       var yr = String(panel.querySelector('#sk_yr').value || '').trim(), acc = panel.querySelector('#sk_acc').value, gm = panel.querySelector('#sk_givemsg');
@@ -208,7 +266,7 @@ window.FinSticker = (function () {
       }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = '한글 파일을 만들지 못했습니다: ' + e.message; });
     };
     panel.querySelector('#sk_all').onclick = function () { vis().slice(0, 400).forEach(function (m) { sel[m.key] = 1; }); draw(); };
-    panel.querySelector('#sk_none').onclick = function () { sel = {}; draw(); };
+    panel.querySelector('#sk_none').onclick = function () { if (!confirm('고른 사람 · 직접 넣은 이름 · 고친 것을 모두 지울까요?')) return; sel = {}; ov = {}; manual = []; draw(); };
     Array.prototype.forEach.call(panel.querySelectorAll('[data-l]'), function (inp) {
       inp.onchange = function () { var k = inp.getAttribute('data-l'); L[k] = k === 'border' ? inp.checked : (Number(inp.value) || 0); try { localStorage.setItem(LS, JSON.stringify(L)); } catch (e) { /* 그대로 */ } };
     });
@@ -234,13 +292,13 @@ window.FinSticker = (function () {
         var cells = [], i, k;
         for (i = 1; i < start; i++) cells.push(null);
         list.forEach(function (s, j) {
-          var qr = qrcode(0, 'M'); qr.addData(pays[j], 'Alphanumeric'); qr.make();
-          var svg = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+          var svg = '';
+          if (pays[j]) { var qr = qrcode(0, 'M'); qr.addData(pays[j], 'Alphanumeric'); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
           for (k = 0; k < per; k++) cells.push({ name: s.m.name, sp: s.sp ? s.sp.name : '', svg: svg });
         });
         var pages = [];
         for (i = 0; i < cells.length; i += 24) pages.push(cells.slice(i, i + 24));
-        function fs(n, big) { n = String(n || '').length; return big ? (n <= 3 ? 7.4 : n === 4 ? 6 : 4.8) : (n <= 3 ? 4.6 : n === 4 ? 4 : 3.4); }
+        function fs(n, big) { n = String(n || '').length; return big ? (n <= 4 ? 7 : 5.6) : (n <= 4 ? 4.6 : 3.8); }   // 네 글자까지 같은 크기
         function e(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
         var body = pages.map(function (pg) {
           return '<div class="pg">' + pg.map(function (c, n) {
@@ -249,7 +307,7 @@ window.FinSticker = (function () {
             return '<div class="lb" style="left:' + (L.left + col * (W + L.gx)) + 'mm;top:' + (L.top + row * (H + L.gy)) + 'mm">' +
               '<div class="tx"><div class="nm" style="font-size:' + fs(c.name, true) + 'mm">' + e(c.name) + '</div>' +
               (c.sp ? '<div class="sp" style="font-size:' + fs(c.sp) + 'mm">(' + e(c.sp) + ')</div>' : '') +
-              '<div class="ch">운평장로교회</div></div><div class="qr">' + c.svg + '</div></div>';
+              '<div class="ch">운평장로교회</div></div>' + (c.svg ? '<div class="qr">' + c.svg + '</div>' : '') + '</div>';
           }).join('') + '</div>';
         }).join('');
         return '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>봉투 스티커 (A4 24칸 · 65×34mm)</title><style>' +
@@ -336,7 +394,7 @@ window.FinSticker = (function () {
         var t = proto.cloneNode(true), tcs = t.getElementsByTagNameNS(NS.hp, 'tc');
         for (i = 0; i < tcs.length; i++) {
           var c = cells[pi * 24 + i]; if (!c) continue;
-          if (!imgOf[c.j]) {
+          if (c.pay && !imgOf[c.j]) {
             nImg++; imgOf[c.j] = 'image' + nImg;
             zip.file('BinData/' + imgOf[c.j] + '.png', qrPng(qrcode, c.pay), { base64: true });
             man.appendChild(E(hpf, NS.opf, 'opf:item', { id: imgOf[c.j], href: 'BinData/' + imgOf[c.j] + '.png', 'media-type': 'image/png', isEmbeded: 1 }));
@@ -344,7 +402,7 @@ window.FinSticker = (function () {
           var tc = tcs[i], sl = kids(tc, NS.hp, 'subList')[0], ref = kids(sl, NS.hp, 'p')[0];
           sl.setAttribute('vertAlign', 'CENTER');
           while (sl.firstChild) sl.removeChild(sl.firstChild);
-          sl.appendChild(para(ref, CP_NAME, c.name, pic(imgOf[c.j])));
+          sl.appendChild(para(ref, CP_NAME, c.name, c.pay ? pic(imgOf[c.j]) : null));
           if (c.sp) sl.appendChild(para(ref, CP_SP, '(' + c.sp + ')'));
           sl.appendChild(para(ref, CP_CH, '운평장로교회'));
           var cm = kids(tc, NS.hp, 'cellMargin')[0]; if (cm) cm.setAttribute('left', '1000');
