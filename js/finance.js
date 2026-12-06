@@ -810,6 +810,13 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         el.innerHTML = '<b>' + esc(a) + '</b> 누계 <span style="color:#898885">(' + esc(d.slice(5).replace('-', '.')) + ' · ' + n + '건)</span> <b style="color:#C62828;margin-left:4px">' + won(t) + '원</b>';
       });
     }
+    if (!document.getElementById('oAccCss')) { var st = document.createElement('style'); st.id = 'oAccCss'; st.textContent = '.o-acc{color:inherit;text-decoration:underline dotted #BDBDBD;text-underline-offset:3px;cursor:pointer}.o-acc:hover{color:#C62828;text-decoration-color:#C62828}'; document.head.appendChild(st); }
+    var pickedAcc = '';   // 목록에서 누른 항목 — 다시 그려도(추가 · 수정 · 삭제) 남는다
+    function accSum(d, a) {
+      var n = 0, t = 0;
+      M.vouchers.forEach(function (x) { if (String(x['종류']) === '헌금' && fmtD(x['일자']) === d && x['계정'] === a) { n++; t += Number(x['금액']) || 0; } });
+      return { n: n, t: t };
+    }
     function loadToday(d) {
       loading(box);
       ensureVouchers().then(function () {
@@ -818,9 +825,25 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         var tot = list.reduce(function (s, x) { return s + (Number(x['금액']) || 0); }, 0);
         if (!list.length) { box.innerHTML = '<div class="fin-card"><b>' + esc(d) + '</b> 헌금 내역이 없습니다.</div>'; return; }
         var byId = {}; list.forEach(function (x) { byId[x['전표ID']] = x; });
-        box.innerHTML = '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + esc(d) + ' 헌금</b><div style="display:flex;gap:10px;align-items:center"><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button><b style="color:#111111">' + won(tot) + '원</b></div></div><div style="overflow:auto"><table class="fin-table"><thead><tr><th style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>예배</th><th>항목</th><th>헌금자</th><th class="num">금액</th><th>관리</th></tr></thead><tbody>' +
-          list.map(function (x) { return '<tr><td style="text-align:center"><input type="checkbox" class="rowck" value="' + esc(x['전표ID']) + '"></td><td>' + esc(x['예배'] || '') + '</td><td>' + esc(x['계정']) + '</td><td>' + esc(x['헌금자'] || '') + '</td><td class="num">' + won(x['금액']) + '</td><td style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-edit="' + esc(x['전표ID']) + '">수정</button> <button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-del="' + esc(x['전표ID']) + '">삭제</button></td></tr>'; }).join('') + '</tbody></table></div></div>';
+        box.innerHTML = '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + esc(d) + ' 헌금</b><span id="o_pickinfo" style="margin:0 auto 0 14px;font-size:.9rem"></span><div style="display:flex;gap:10px;align-items:center"><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button><b style="color:#111111">' + won(tot) + '원</b></div></div><div style="overflow:auto"><table class="fin-table"><thead><tr><th style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>예배</th><th>항목</th><th>헌금자</th><th class="num">금액</th><th>관리</th></tr></thead><tbody>' +
+          list.map(function (x) { return '<tr><td style="text-align:center"><input type="checkbox" class="rowck" value="' + esc(x['전표ID']) + '"></td><td>' + esc(x['예배'] || '') + '</td><td><a href="#" class="o-acc" data-acc="' + esc(x['계정']) + '" title="누르면 이 항목의 합계">' + esc(x['계정']) + '</a></td><td>' + esc(x['헌금자'] || '') + '</td><td class="num">' + won(x['금액']) + '</td><td style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-edit="' + esc(x['전표ID']) + '">수정</button> <button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-del="' + esc(x['전표ID']) + '">삭제</button></td></tr>'; }).join('') + '</tbody></table></div></div>';
         wireChecks(box, function () { loadToday(d); });
+        function showPick() {
+          var info = box.querySelector('#o_pickinfo');
+          Array.prototype.forEach.call(box.querySelectorAll('tbody tr'), function (tr) {
+            var a = tr.querySelector('.o-acc'), on = !!pickedAcc && a && a.getAttribute('data-acc') === pickedAcc;
+            tr.style.background = on ? '#FBEDEA' : '';
+          });
+          if (!pickedAcc) { info.innerHTML = '<span style="color:#A7A6A3">항목을 누르면 그 항목 합계</span>'; return; }
+          var r = accSum(d, pickedAcc);
+          if (!r.n) { pickedAcc = ''; showPick(); return; }
+          info.innerHTML = '<b>' + esc(pickedAcc) + '</b> ' + r.n + '건 · <b style="color:#C62828">' + won(r.t) + '원</b> <a href="#" id="o_pickoff" style="color:#A7A6A3;margin-left:6px;font-size:.8rem">✕</a>';
+          info.querySelector('#o_pickoff').onclick = function (e) { e.preventDefault(); pickedAcc = ''; showPick(); };
+        }
+        Array.prototype.forEach.call(box.querySelectorAll('.o-acc'), function (a) {
+          a.onclick = function (e) { e.preventDefault(); var v = a.getAttribute('data-acc'); pickedAcc = pickedAcc === v ? '' : v; showPick(); };
+        });
+        showPick();
         Array.prototype.forEach.call(box.querySelectorAll('[data-edit]'), function (b) { b.onclick = function () { openEditor(byId[b.dataset.edit], function () { loadToday(d); }); }; });
         Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { if (!confirm('삭제할까요?')) return; WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { M.loaded = false; loadToday(d); }); }; });
       }).catch(function (e) { box.innerHTML = msgCard('조회 실패', e.message); });
