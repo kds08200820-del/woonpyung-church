@@ -309,6 +309,10 @@ window.WPF = (function () {
           '&week_sunday=gte.' + encodeURIComponent(f0) + '&week_sunday=lte.' + encodeURIComponent(t0) + '&status=neq.cancelled&order=week_sunday.desc,id.desc&limit=3000')
           .then(function (rows) { return { ok: true, rows: rows || [] }; });
       }
+      case 'listMissing':   // 헌금누락확인요청 (supabase/20261206_1900_fin_missing_reqs.sql)
+        return rest('GET', 'fin_missing_reqs?select=*&order=created_at.desc&limit=500').then(function (rows) { return { ok: true, rows: rows || [] }; });
+      case 'handleMissing':
+        return rpc('fin_missing_handle', { p_id: Number(params.id), p_status: params.status, p_reply: params.reply || '' }).then(function (r) { return r || { ok: true }; });
       case 'movePetition':   // 온라인 청원을 다른 주 결의서로 (supabase/20261206_1700_fin_petition_move.sql)
         return rpc('fin_petition_move', { p_id: Number(params.id), p_week: params.week }).then(function (r) { return r || { ok: true }; });
       case 'reviewPetition':

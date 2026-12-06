@@ -454,7 +454,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     ['acct', '계정과목등록'], ['budget', '예산작성'], ['depts', '부서 · 부장 청원'], ['settings', '일반관리'],
     ['set:fy', '회계기수/결산'], ['set:carry', '초기이월금 등록'], ['set:lock', '마감관리'], ['set:rcp', '기부금영수증 설정'],
     ['wk_report', '주간 재정보고서'], ['wk_pet', '지출결의서 작성 · 인쇄'], ['wk_claims', '금주 청구 내역'], ['wk_regular', '정기 지출 등록'],
-    ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'],
+    ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'],
     ['go:gyojeok.html', '성도/거래처 목록'], ['go:gyojeok.html#perm', '권한관리']
   ];
   var OLD_TABS = { weekly: 'wk_report', recurring: 'wk_regular' };   // 예전 이름으로 들어와도 열리게
@@ -462,7 +462,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     { label: '홈', tab: 'home' },
     { label: '기초코드등록', items: ['acct', 'soon:계좌/외화 코드등록', 'soon:예배코드관리', 'go:gyojeok.html', 'soon:성도바코드 라벨인쇄', 'set:carry', '|', 'depts'] },
     { label: '예산작성', items: ['budget'] },
-    { label: '전표입력', items: ['offering', 'bulk', 'soon:모바일헌금 집금내역', 'soon:헌금누락확인요청', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
+    { label: '전표입력', items: ['offering', 'bulk', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
     { label: '장부관리', items: ['finrep', 'wk_report', 'soon:자금명세서', 'ledger', 'gl', 'soon:헌금자순위', 'bulletin', 'givers', 'receipt', 'receiptlog'] },
     { label: '결산/보고서', items: ['soon:항목별명세서', 'report', 'soon:본회계결산서 요약', 'soon:합계잔액시산표', 'soon:재무상태표', 'soon:손익계산서', 'soon:헌금수입주계표', 'soon:회계연도별 헌금/성도 현황', 'soon:월별 헌금 현황'] },
     { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'soon:결재선관리', 'soon:재정장부 브라우저인증관리'] }
@@ -564,6 +564,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     else if (tab === 'offering') renderOffering(p);
     else if (tab === 'bulk') renderBulk(p);
     else if (tab === 'expense') renderExpense(p);
+    else if (tab === 'mobile') renderMobile(p);
+    else if (tab === 'missing') renderMissing(p);
     else if (tab === 'ledger') renderLedger(p);
     else if (tab === 'givers') renderGivers(p);
     else if (tab === 'gl') renderGL(p);
@@ -599,6 +601,51 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
 
   /* ── 주간 재정보고 (js/finance-weekly.js) ── */
+  // 헌금누락확인요청 (2026-12-06): 성도가 대시보드 「헌금」에서 보낸 요청을 보고 처리함 / 해당 없음으로 답한다
+  function renderMissing(panel) {
+    var showAll = !!M._missAll;
+    loading(panel);
+    WPF.call('listMissing', {}).then(function (r) {
+      var rows = (r.rows || []).filter(function (x) { return showAll || x.status === 'open'; });
+      var nOpen = (r.rows || []).filter(function (x) { return x.status === 'open'; }).length;
+      var S = { open: ['확인 중', '#B26A00'], done: ['처리됨', '#2E7D32'], rejected: ['해당 없음', '#898885'] };
+      panel.innerHTML = '<div class="fin-card"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">헌금누락확인요청</h3>' +
+        '<span style="color:#898885;font-size:.88rem">확인 기다리는 요청 <b style="color:#C62828">' + nOpen + '</b>건</span>' +
+        '<label style="margin-left:auto;font-size:.85rem"><input type="checkbox" id="ms_all"' + (showAll ? ' checked' : '') + ' style="width:auto"> 처리한 것도 보기</label></div>' +
+        '<p style="margin:0 0 10px;font-size:.84rem;color:#898885">성도님이 대시보드의 「헌금」에서 빠진 헌금을 알린 것입니다. 장부를 확인해 넣었으면 「처리함」, 이미 있거나 아니면 「해당 없음」으로 답하세요. 답은 성도님 화면에 보입니다.</p>' +
+        (rows.length ? '<div style="overflow:auto"><table class="fin-table"><thead><tr><th>요청일</th><th>성도</th><th>헌금한 날</th><th>항목</th><th class="num">금액</th><th>메모</th><th>상태 · 답</th><th></th></tr></thead><tbody>' +
+          rows.map(function (x) {
+            var s = S[x.status] || [x.status, '#555'];
+            return '<tr><td style="white-space:nowrap">' + esc(String(x.created_at).slice(0, 10)) + '</td><td>' + esc(x.requester_name || '') + '</td><td style="white-space:nowrap">' + esc(String(x.offer_date)) + '</td>' +
+              '<td>' + esc(x.account || '') + '</td><td class="num">' + won(x.amount) + '</td><td style="white-space:normal;max-width:220px">' + esc(x.memo || '') + '</td>' +
+              '<td style="white-space:normal;max-width:220px"><b style="color:' + s[1] + '">' + s[0] + '</b>' + (x.reply ? '<br><small>' + esc(x.reply) + '</small>' : '') + '</td>' +
+              '<td style="white-space:nowrap">' + (x.status === 'open'
+                ? '<button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-go="' + esc(String(x.offer_date)) + '">전표 보기</button> <button class="btn btn-solid" style="padding:3px 9px;font-size:.78rem" data-st="done" data-id="' + x.id + '">처리함</button> <button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-st="rejected" data-id="' + x.id + '">해당 없음</button>'
+                : '<button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-st="open" data-id="' + x.id + '">다시 열기</button>') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<p style="margin:10px 0 0">' + (showAll ? '요청이 없습니다.' : '확인 기다리는 요청이 없습니다.') + '</p>') + '</div>';
+      panel.querySelector('#ms_all').onchange = function (e) { M._missAll = e.target.checked; renderMissing(panel); };
+      Array.prototype.forEach.call(panel.querySelectorAll('[data-st]'), function (b) {
+        b.onclick = function () {
+          var stt = b.getAttribute('data-st'), def = stt === 'done' ? '장부에 넣었습니다.' : (stt === 'rejected' ? '이미 장부에 있습니다.' : '');
+          var reply = stt === 'open' ? '' : prompt('성도님께 보일 답을 적어 주세요.', def);
+          if (reply == null) return;
+          WPF.call('handleMissing', { id: b.getAttribute('data-id'), status: stt, reply: reply }).then(function () { renderMissing(panel); }).catch(function (e) { alert('바꾸지 못했습니다: ' + e.message); });
+        };
+      });
+      Array.prototype.forEach.call(panel.querySelectorAll('[data-go]'), function (b) {
+        b.onclick = function () { var d = b.getAttribute('data-go'); openTab('offering'); setTimeout(function () { var di = document.getElementById('o_date'); if (di) { di.value = d; di.dispatchEvent(new Event('change')); } }, 400); };
+      });
+    }).catch(function (e) { panel.innerHTML = msgCard('불러오지 못했습니다', /fin_missing_reqs|schema cache|404/.test(e.message) ? '헌금누락확인요청 표가 아직 없습니다(SQL 20261206_1900 실행 전).' : e.message); });
+  }
+  // 모바일헌금 집금내역(농협 거래내역 파일 → 헌금 전표) — js/finance-mobile.js
+  function renderMobile(panel) {
+    if (!window.FinMobile) { panel.innerHTML = msgCard('불러오기 실패', '모바일헌금 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
+    loading(panel);
+    ensureVouchers().then(function () {
+      window.FinMobile.render(panel, { M: M, esc: esc, won: won, fmtD: fmtD, parseXlsx: parseXlsx, call: function (a, q) { return WPF.call(a, q); },
+        afterBulk: function () { M.loaded = false; }, reload: function () { return ensureVouchers(); } });
+    }).catch(function (e) { panel.innerHTML = msgCard('불러오기 실패', e.message); });
+  }
   function wkCtx() {
     return {
       M: M, fy: function () { return M.fy; }, fyRange: fyRange, carryInfo: carryInfo, balanceBefore: balanceBefore,
