@@ -230,12 +230,84 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       .then(function () { afterChange(); after(); })
       .catch(function (e) { alert('삭제 중 오류: ' + e.message); M.loaded = false; after(); });
   }
-  // 체크박스 목록 공통 배선(전체선택 + 선택삭제)
+  // ── 선택 수정 (2026-12-06 담임목사: "선택한 항목의 전표 입력 날짜, 금액 등을 일괄로 변경할 수 있도록") ──
+  //   체크한 전표들의 일자 · 금액 · 항목(계정) · 예배 · 수단 · 적요를 한 번에 바꾼다. 「바꾸기」를 체크한 칸만 바뀌고 나머지는 전표마다 그대로.
+  //   헌금자 · 거래처는 바꾸지 않는다(사람마다 다르므로). 마감 기간 전표는 마감 검사가 막는다.
+  function bulkEdit(ids, after) {
+    if (!ids.length) { alert('선택된 항목이 없습니다. 바꿀 전표를 체크해 주세요.'); return; }
+    var byId = {}; M.vouchers.forEach(function (x) { byId[String(x['전표ID'])] = x; });
+    var list = ids.map(function (id) { return byId[String(id)]; }).filter(Boolean);
+    if (!list.length) { alert('선택한 전표를 찾지 못했습니다. 새로고침 후 다시 해 주세요.'); return; }
+    var types = {}; list.forEach(function (x) { types[String(x['구분'])] = 1; });
+    var one = Object.keys(types).length === 1 ? Object.keys(types)[0] : '';   // 헌금과 지출이 섞이면 계정 · 예배는 못 바꿈
+    var isExp = one === '지출';
+    var tot = list.reduce(function (a, x) { return a + (Number(x['금액']) || 0); }, 0);
+    function row(key, label, input) {
+      return '<div style="display:grid;grid-template-columns:110px 70px 1fr;gap:8px;align-items:center;margin:8px 0"><b style="font-size:.9rem">' + label + '</b>' +
+        '<label style="display:flex;align-items:center;gap:4px;font-size:.82rem;cursor:pointer"><input type="checkbox" data-on="' + key + '" style="width:auto;margin:0"> 바꾸기</label>' + input + '</div>';
+    }
+    var f = list[0];
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:70px 14px;overflow:auto';
+    ov.innerHTML = '<div class="fin-card" style="max-width:560px;width:100%;margin:0"><h3 style="margin:0 0 4px">선택 수정 — ' + list.length + '건</h3>' +
+      '<p style="margin:0 0 10px;font-size:.85rem;color:#898885">지금 합계 ' + won(tot) + '원. 「바꾸기」를 체크한 칸만 ' + list.length + '건 모두 같은 값으로 바뀝니다.</p>' +
+      row('date', '일자', '<input type="date" id="be_date" value="' + esc(fmtD(f['일자'])) + '">') +
+      row('amount', '금액', '<input type="text" id="be_amt" value="' + won(f['금액']) + '" style="text-align:right;font-weight:700">') +
+      (one ? row('account', isExp ? '계정' : '항목', '<select id="be_acc">' + (isExp ? accOptions('지출') : accOptions('수입', '헌금')) + '</select>') : '') +
+      (one && !isExp ? row('service', '예배', '<select id="be_svc">' + svcOptions() + '</select>') : '') +
+      row('method', '수단', '<select id="be_method">' + (isExp ? '<option>계좌</option><option>법인카드</option><option>현금</option>' : '<option>현금</option><option>통장</option>') + '</select>') +
+      row('memo', '적요', '<input type="text" id="be_memo" placeholder="비우면 적요를 지움">') +
+      (one ? '' : '<p style="font-size:.8rem;color:#C62828;margin:6px 0 0">헌금과 지출이 섞여 있어 항목 · 예배는 바꿀 수 없습니다.</p>') +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><span class="fin-msg" id="be_msg" style="margin-right:auto"></span><button class="btn btn-line" id="be_close">닫기</button><button class="btn btn-solid" id="be_go">' + list.length + '건 바꾸기</button></div></div>';
+    document.body.appendChild(ov);
+    if (ov.querySelector('#be_acc')) ov.querySelector('#be_acc').value = f['계정'] || '';
+    if (ov.querySelector('#be_svc')) ov.querySelector('#be_svc').value = f['예배'] || '';
+    ov.querySelector('#be_method').value = f['수단'] || (isExp ? '계좌' : '현금');
+    var amtI = ov.querySelector('#be_amt');
+    amtI.addEventListener('input', function () { var n = parseNum(amtI.value); amtI.value = n ? won(n) : ''; });
+    // 칸을 고치면 「바꾸기」가 저절로 체크
+    [['date', '#be_date'], ['amount', '#be_amt'], ['account', '#be_acc'], ['service', '#be_svc'], ['method', '#be_method'], ['memo', '#be_memo']].forEach(function (pr) {
+      var el = ov.querySelector(pr[1]); if (!el) return;
+      el.addEventListener(el.tagName === 'SELECT' || el.type === 'date' ? 'change' : 'input', function () { ov.querySelector('[data-on="' + pr[0] + '"]').checked = true; });
+    });
+    function close() { ov.remove(); }
+    ov.querySelector('#be_close').onclick = close;
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    ov.querySelector('#be_go').onclick = function () {
+      var on = {}; Array.prototype.forEach.call(ov.querySelectorAll('[data-on]'), function (c) { if (c.checked) on[c.getAttribute('data-on')] = true; });
+      if (!Object.keys(on).length) { alert('바꿀 칸의 「바꾸기」를 체크해 주세요.'); return; }
+      var nv = { date: ov.querySelector('#be_date').value, amount: parseNum(amtI.value), account: ov.querySelector('#be_acc') ? ov.querySelector('#be_acc').value : '',
+        service: ov.querySelector('#be_svc') ? ov.querySelector('#be_svc').value : '', method: ov.querySelector('#be_method').value, memo: ov.querySelector('#be_memo').value.trim() };
+      if (on.date && !nv.date) { alert('일자를 넣어 주세요.'); return; }
+      if (on.amount && !nv.amount) { alert('금액을 넣어 주세요.'); return; }
+      var what = Object.keys(on).map(function (k) { return { date: '일자 ' + nv.date, amount: '금액 ' + won(nv.amount) + '원', account: (isExp ? '계정 ' : '항목 ') + nv.account, service: '예배 ' + nv.service, method: '수단 ' + nv.method, memo: '적요 「' + nv.memo + '」' }[k]; }).join(', ');
+      if (!confirm(list.length + '건의 ' + what + '(으)로 바꿉니다. 할까요?')) return;
+      var go = ov.querySelector('#be_go'), msg = ov.querySelector('#be_msg'); go.disabled = true; msg.textContent = '바꾸는 중…';
+      var done = 0, fail = [];
+      list.reduce(function (pr, x) {
+        return pr.then(function () {
+          var v = { date: on.date ? nv.date : fmtD(x['일자']), type: x['구분'], kind: x['종류'], account: on.account ? nv.account : (x['계정'] || ''),
+            service: String(x['구분']) === '지출' ? '' : (on.service ? nv.service : (x['예배'] || '')), payer: x['헌금자'] || '', memberKey: x['매칭키'] || '',
+            amount: on.amount ? nv.amount : Number(x['금액']) || 0, method: on.method ? nv.method : (x['수단'] || ''), memo: on.memo ? nv.memo : (x['적요'] || '') };
+          return WPF.call('updateVoucher', { id: x['전표ID'], voucher: v }).then(function () { done++; msg.textContent = done + ' / ' + list.length; }, function (e) { fail.push((x['헌금자'] || x['계정'] || '') + ': ' + e.message); });
+        });
+      }, Promise.resolve()).then(function () {
+        afterChange(); close();
+        if (fail.length) alert(done + '건 바꿈, ' + fail.length + '건 못 바꿈:\n' + fail.slice(0, 8).join('\n'));
+        // 일자를 바꿨으면 목록을 새 날짜로 옮겨 보여 준다
+        var di = on.date && (document.querySelector('#o_date') || document.querySelector('#e_date'));
+        if (di && di.isConnected) { di.value = nv.date; di.dispatchEvent(new Event('change')); } else after();
+      });
+    };
+  }
+  // 체크박스 목록 공통 배선(전체선택 + 선택삭제 + 선택수정)
   function wireChecks(box, reload) {
     var allck = box.querySelector('[data-all]');
     if (allck) allck.onclick = function () { Array.prototype.forEach.call(box.querySelectorAll('.rowck'), function (c) { c.checked = allck.checked; }); };
     var bulk = box.querySelector('[data-bulk]');
     if (bulk) bulk.onclick = function () { bulkDelete(Array.prototype.map.call(box.querySelectorAll('.rowck:checked'), function (c) { return c.value; }), reload); };
+    var be = box.querySelector('[data-bulkedit]');
+    if (be) be.onclick = function () { bulkEdit(Array.prototype.map.call(box.querySelectorAll('.rowck:checked'), function (c) { return c.value; }), reload); };
   }
 
   // 보고서 패널에 인쇄 버튼을 얹고 본문을 감싼다
@@ -950,7 +1022,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         var tot = list.reduce(function (s, x) { return s + (Number(x['금액']) || 0); }, 0);
         if (!list.length) { box.innerHTML = '<div class="fin-card"><b>' + esc(d) + '</b> 헌금 내역이 없습니다.</div>'; return; }
         var byId = {}; list.forEach(function (x) { byId[x['전표ID']] = x; });
-        box.innerHTML = '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + esc(d) + ' 헌금</b><span id="o_pickinfo" style="margin:0 auto 0 14px;font-size:.9rem"></span><div style="display:flex;gap:10px;align-items:center"><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button><b style="color:#111111">' + won(tot) + '원</b></div></div><div style="overflow:auto"><table class="fin-table"><thead><tr><th style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>예배</th><th>항목</th><th>헌금자</th><th class="num">금액</th><th>관리</th></tr></thead><tbody>' +
+        box.innerHTML = '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + esc(d) + ' 헌금</b><span id="o_pickinfo" style="margin:0 auto 0 14px;font-size:.9rem"></span><div style="display:flex;gap:10px;align-items:center"><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulkedit>✏ 선택 수정</button><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button><b style="color:#111111">' + won(tot) + '원</b></div></div><div style="overflow:auto"><table class="fin-table"><thead><tr><th style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>예배</th><th>항목</th><th>헌금자</th><th class="num">금액</th><th>관리</th></tr></thead><tbody>' +
           list.map(function (x) { return '<tr><td style="text-align:center"><input type="checkbox" class="rowck" value="' + esc(x['전표ID']) + '"></td><td>' + esc(x['예배'] || '') + '</td><td><a href="#" class="o-acc" data-acc="' + esc(x['계정']) + '" title="누르면 이 항목의 합계">' + esc(x['계정']) + '</a></td><td>' + esc(x['헌금자'] || '') + '</td><td class="num">' + won(x['금액']) + '</td><td style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-edit="' + esc(x['전표ID']) + '">수정</button> <button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-del="' + esc(x['전표ID']) + '">삭제</button></td></tr>'; }).join('') + '</tbody></table></div></div>';
         wireChecks(box, function () { loadToday(d); });
         function showPick() {
@@ -1440,7 +1512,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         var tot = list.reduce(function (s, x) { return s + (Number(x['금액']) || 0); }, 0);
         if (!list.length) { ebox.innerHTML = '<div class="fin-card"><b>' + esc(d) + '</b> 지출 내역이 없습니다.</div>'; return; }
         var byId = {}; list.forEach(function (x) { byId[x['전표ID']] = x; });
-        ebox.innerHTML = '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + esc(d) + ' 지출</b><div style="display:flex;gap:10px;align-items:center"><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button><b style="color:#A33A2A">' + won(tot) + '원</b></div></div><div style="overflow:auto"><table class="fin-table"><thead><tr><th style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>계정</th><th>적요</th><th>거래처</th><th class="num">금액</th><th>관리</th></tr></thead><tbody>' +
+        ebox.innerHTML = '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + esc(d) + ' 지출</b><div style="display:flex;gap:10px;align-items:center"><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulkedit>✏ 선택 수정</button><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button><b style="color:#A33A2A">' + won(tot) + '원</b></div></div><div style="overflow:auto"><table class="fin-table"><thead><tr><th style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>계정</th><th>적요</th><th>거래처</th><th class="num">금액</th><th>관리</th></tr></thead><tbody>' +
           list.map(function (x) { return '<tr><td style="text-align:center"><input type="checkbox" class="rowck" value="' + esc(x['전표ID']) + '"></td><td>' + esc(accLabelExp(x['계정'])) + autoBadge(x) + '</td><td>' + esc(x['적요'] || '') + '</td><td>' + esc(x['헌금자'] || '') + '</td><td class="num">' + won(x['금액']) + '</td><td style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-edit="' + esc(x['전표ID']) + '">수정</button> <button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-del="' + esc(x['전표ID']) + '">삭제</button></td></tr>'; }).join('') + '</tbody></table></div>' +
           (list.some(function (x) { return /^wk/.test(String(x['연결'] || '')); }) ? '<p style="margin:8px 0 0;font-size:.8rem;color:#898885">「자동 입력」 = 「지출 자동 입력」 단추로 그 주 지출결의서의 정기 지출 · 할부 · 선교헌금을 넣은 전표입니다. 고치거나 지울 수 있고, 손댄 전표는 다시 눌러도 덮어쓰거나 다시 넣지 않습니다.</p>' : '') + '</div>';
         wireChecks(ebox, function () { loadExp(d); });
