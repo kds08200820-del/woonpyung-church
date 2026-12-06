@@ -85,9 +85,32 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         if (action === 'clearVouchers') bad = '전체 삭제';
       }
       if (bad) { alert(lockMsg(bad)); return Promise.reject(new Error('마감된 기간의 전표입니다 (' + bad + ')')); }
+      // 결의서에서 자동으로 들어간 지출 전표(연결 wk:)를 사람이 고치면 → 연결을 wkx: 로(다음 자동 맞추기가 덮어쓰지 않음)
+      //   사람이 지우면 → ledger_skip 에 적어 다시 넣지 않음. (자동 맞추기 자신의 호출은 link · fromSync 를 달고 온다)
+      var q = params || {}, lv = (action === 'updateVoucher' || action === 'deleteVoucher') ? voucherLink(q.id) : '';
+      if (action === 'updateVoucher' && q.voucher && q.voucher.link === undefined && /^wk:/.test(lv)) q.voucher.link = 'wkx:' + lv.slice(3);
+      if (action === 'deleteVoucher' && !q.fromSync && /^wkx?:/.test(lv)) {
+        return addLedgerSkip('wk:' + lv.replace(/^wkx?:/, '')).then(function () { return window.WPF.call(action, { id: q.id }); });
+      }
+      if (q.fromSync) params = { id: q.id };
       return window.WPF.call(action, params);
     }
   };
+  function autoBadge(x) {
+    var l = String(x['연결'] || '');
+    if (/^wk:/.test(l)) return ' <span class="fin-pill" style="background:#F2F2F2;color:#565552" title="지출결의서에서 저절로 들어감">결의서 자동</span>';
+    if (/^wkx:/.test(l)) return ' <span class="fin-pill" style="background:#F2F2F2;color:#898885" title="지출결의서에서 들어온 뒤 손으로 고침 — 다시 덮어쓰지 않음">결의서 자동 · 고침</span>';
+    return '';
+  }
+  function voucherLink(id) { for (var i = 0; i < M.vouchers.length; i++) if (String(M.vouchers[i]['전표ID']) === String(id)) return String(M.vouchers[i]['연결'] || ''); return ''; }
+  function addLedgerSkip(link) {
+    return ensureSettings().then(function () {
+      var a = []; try { a = JSON.parse((M.settings || {}).ledger_skip || '[]') || []; } catch (e) { a = []; }
+      if (a.indexOf(link) >= 0) return;
+      a.push(link);
+      return saveSetting('ledger_skip', JSON.stringify(a));
+    });
+  }
 
   var tries = 0;
   function boot() {
@@ -102,7 +125,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       WPF.call('masters').then(function (m) {
         M.members = m.members || []; M.accounts = m.accounts || []; M.services = m.services || [];
         // 설정(시작 월·이월금·로고)을 먼저 읽은 뒤 회계연도를 정한다
-        ensureSettings().then(function () { M.fy = curFY(); render(); });
+        ensureSettings().then(function () {
+          M.fy = curFY(); render();
+          autoExpenses(today()).then(function (n) { if (n && (n.add || n.upd || n.del || n.adopt) && tab === 'expense') render(); });
+        });
       }).catch(function (e) { root.innerHTML = msgCard('불러오기 실패', e.message); });
     }).catch(function (e) { root.innerHTML = msgCard('확인 실패', e.message); });
   }
@@ -478,6 +504,20 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
 
   /* ── 주간 재정보고 (js/finance-weekly.js) ── */
+  function wkCtx() {
+    return {
+      M: M, fy: function () { return M.fy; }, fyRange: fyRange, carryInfo: carryInfo, balanceBefore: balanceBefore,
+      fmtD: fmtD, today: today, won: won, esc: esc, call: function (a, p) { return WPF.call(a, p); },
+      save: function (k, v) { return saveSetting(k, v); },
+      load: function () { return Promise.all([ensureVouchers(), ensureBudget(), ensureSettings()]); }
+    };
+  }
+  // 그 날짜가 든 주의 정기 지출을 일반전표입력에 맞춘다(12/13 주부터, 이번 주까지). 무엇이 들어갔으면 n 을 돌려준다.
+  function autoExpenses(dateStr) {
+    if (!window.FinWeekly || !window.FinWeekly.syncWeek) return Promise.resolve(null);
+    var fw = window.FinWeekly, X = wkCtx();
+    return fw.syncWeek(X, fw.sundayOf(dateStr || today())).catch(function () { return null; });
+  }
   function renderWeekly(panel, fn, view) {
     if (!window.FinWeekly) { panel.innerHTML = msgCard('불러오기 실패', '주간 재정보고 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
     window.FinWeekly[fn || 'render'](panel, {
@@ -1306,16 +1346,20 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     var ebox = panel.querySelector('#e_today');
     function loadExp(d) {
       loading(ebox);
-      ensureVouchers().then(function () {
+      autoExpenses(d).then(function () { return ensureVouchers(); }).then(function () {
         var list = M.vouchers.filter(function (x) { return fmtD(x['일자']) === d && String(x['구분']) === '지출'; });
         var tot = list.reduce(function (s, x) { return s + (Number(x['금액']) || 0); }, 0);
         if (!list.length) { ebox.innerHTML = '<div class="fin-card"><b>' + esc(d) + '</b> 지출 내역이 없습니다.</div>'; return; }
         var byId = {}; list.forEach(function (x) { byId[x['전표ID']] = x; });
         ebox.innerHTML = '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + esc(d) + ' 지출</b><div style="display:flex;gap:10px;align-items:center"><button class="btn btn-line" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button><b style="color:#A33A2A">' + won(tot) + '원</b></div></div><div style="overflow:auto"><table class="fin-table"><thead><tr><th style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>계정</th><th>적요</th><th>거래처</th><th class="num">금액</th><th>관리</th></tr></thead><tbody>' +
-          list.map(function (x) { return '<tr><td style="text-align:center"><input type="checkbox" class="rowck" value="' + esc(x['전표ID']) + '"></td><td>' + esc(accLabelExp(x['계정'])) + '</td><td>' + esc(x['적요'] || '') + '</td><td>' + esc(x['헌금자'] || '') + '</td><td class="num">' + won(x['금액']) + '</td><td style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-edit="' + esc(x['전표ID']) + '">수정</button> <button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-del="' + esc(x['전표ID']) + '">삭제</button></td></tr>'; }).join('') + '</tbody></table></div></div>';
+          list.map(function (x) { return '<tr><td style="text-align:center"><input type="checkbox" class="rowck" value="' + esc(x['전표ID']) + '"></td><td>' + esc(accLabelExp(x['계정'])) + autoBadge(x) + '</td><td>' + esc(x['적요'] || '') + '</td><td>' + esc(x['헌금자'] || '') + '</td><td class="num">' + won(x['금액']) + '</td><td style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-edit="' + esc(x['전표ID']) + '">수정</button> <button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-del="' + esc(x['전표ID']) + '">삭제</button></td></tr>'; }).join('') + '</tbody></table></div>' +
+          (list.some(function (x) { return /^wk/.test(String(x['연결'] || '')); }) ? '<p style="margin:8px 0 0;font-size:.8rem;color:#898885">「결의서 자동」 = 그 주 지출결의서의 정기 지출 · 할부 · 선교헌금이 저절로 들어간 전표입니다. 고치거나 지울 수 있고, 손댄 전표는 다시 덮어쓰거나 다시 넣지 않습니다.</p>' : '') + '</div>';
         wireChecks(ebox, function () { loadExp(d); });
         Array.prototype.forEach.call(ebox.querySelectorAll('[data-edit]'), function (b) { b.onclick = function () { openEditor(byId[b.dataset.edit], function () { loadExp(d); }); }; });
-        Array.prototype.forEach.call(ebox.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { if (!confirm('삭제할까요?')) return; WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { M.loaded = false; loadExp(d); }); }; });
+        Array.prototype.forEach.call(ebox.querySelectorAll('[data-del]'), function (b) { b.onclick = function () {
+          var auto = /^wk/.test(voucherLink(b.dataset.del));
+          if (!confirm(auto ? '지출결의서에서 저절로 들어간 전표입니다. 지우면 이 주에는 다시 넣지 않습니다. 삭제할까요?' : '삭제할까요?')) return;
+          WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { M.loaded = false; loadExp(d); }); }; });
       }).catch(function (e) { ebox.innerHTML = msgCard('조회 실패', e.message); });
     }
     panel.querySelector('#e_date').addEventListener('change', function () { loadExp(this.value); });

@@ -368,7 +368,7 @@ window.FinWeekly = (function () {
       function ledEl() { var e = main.querySelector('#wkLed'); return e && e.isConnected ? e : null; }
       function preview() {
         var rows = petRows(X, online);
-        if (shouldSync(X, state.sunday, online)) ledgerSync(X, state.sunday, rows, ledEl);
+        if (shouldSync(X, state.sunday)) ledgerSync(X, state.sunday, rows, ledEl);
         if (!state.fill) rep = buildForm(X, fyR, rows);   // 결의서를 고치면 재정보고서 지출 칸도 따라 바뀐다
         scaler.innerHTML = '<div class="wk-doc">' +
           '<div class="' + (view === 'report' ? '' : 'wk-hide') + '"><div class="wk-sec">주간 재정보고서 (가로 A4' + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + rep.html + '</div>' +
@@ -913,14 +913,31 @@ window.FinWeekly = (function () {
   //   전표의 category 에 「wk:주일|줄열쇠」를 적어 결의서 줄과 잇는다 → 결의서를 고치면 그 전표를 고치고, 줄을 빼면 전표도 지운다.
   //   처음 맞출 때 그 주에 손으로 넣어 둔 같은 계정 · 같은 금액 전표가 있으면 새로 넣지 않고 그것을 잇는다(두 번 들어가지 않게).
   //   예전 주(SYNC_FROM 앞)는 건드리지 않는다 — 그때 지출은 이미 손으로 넣었다.
+  //   2026-12-06 담임목사: "재정보고서에 자동으로 입력된 내역이 일반전표입력(지출)에 입력되어 있어야. 추가되는 것만 적도록",
+  //     "12월 2주부터 자동으로 넣으세요" → 12/13 주부터, 결의서를 저장하지 않았어도 정기 지출 · 할부 · 선교헌금 줄을 넣는다.
+  //     넣는 때: 재정관리를 열 때 이번 주, 일반전표입력에서 그 주 날짜를 볼 때, 지출결의서 · 주간 재정보고를 볼 때.
+  //     여러 번 맞춰도 한 번만 들어간다(전표의 연결 표시로 찾고, DB 도 같은 연결 표시를 두 번 받지 않는다 — 20261206_1500).
+  //     아직 오지 않은 주는 넣지 않는다(이번 주 주일까지).
+  //   손으로 고친 자동 전표는 연결을 「wkx:」로 바꿔 다시 덮어쓰지 않고, 손으로 지운 것은 ledger_skip 에 적어 다시 넣지 않는다.
   // =====================================================================
-  var SYNC_FROM = '2026-11-29';
+  var SYNC_FROM = '2026-12-13';
   var ledState = {};
   function linkKey(r) { return (r.src && /^(c|o):/.test(r.src)) ? r.src : rowKey(r); }
-  function shouldSync(X, sun, online) {
-    if (!X.call || sun < SYNC_FROM) return false;
-    var saved = !!(X.M.settings || {})['petition_' + sun];
-    return saved || !!(online && online.approved && online.approved.length);
+  function shouldSync(X, sun) {
+    return !!X.call && sun >= SYNC_FROM && sun <= sundayOf(X.today());
+  }
+  // 그 주를 맞춘다(화면 없이도) — 재정관리 첫 화면 · 일반전표입력에서 부른다
+  function syncWeek(X, sun) {
+    if (!sun || !shouldSync(X, sun)) return Promise.resolve(null);
+    return X.load().then(function () { return loadOnline(X, sun); }).then(function (online) {
+      var st = ledState[sun] = ledState[sun] || {};
+      st.X = X; st.rows = petRows(X, online, sun);
+      return runSync(sun);
+    });
+  }
+  function skipSet(X) {
+    var a = []; try { a = JSON.parse((X.M.settings || {}).ledger_skip || '[]') || []; } catch (e) { a = []; }
+    var o = {}; a.forEach(function (k) { o[k] = 1; }); return o;
   }
   function ledgerSync(X, sun, rows, show) {
     var st = ledState[sun] = ledState[sun] || {};
@@ -930,15 +947,18 @@ window.FinWeekly = (function () {
   }
   function runSync(sun) {
     var st = ledState[sun];
-    if (st.busy) { st.again = true; return; }
+    if (st.busy) { st.again = true; return st.p; }
     st.busy = true;
-    var X = st.X, pre = 'wk:' + sun + '|';
+    var X = st.X, pre = 'wk:' + sun + '|', skip = skipSet(X);
     var want = (st.rows || []).filter(function (r) { return (Number(r.amount) || 0) > 0 && r.hang; }).map(function (r) {
       return { link: pre + linkKey(r), date: sun, type: '지출', kind: '일반', account: r.hang, payer: r.note || '', memo: r.text || '', amount: Number(r.amount) || 0, method: '', service: '', memberKey: '' };
     });
     var n = { add: 0, upd: 0, del: 0, adopt: 0 };
-    X.call('listWeekExpenses', { from: sun, to: addDays(sun, 6) }).then(function (res) {
+    st.p = X.call('listWeekExpenses', { from: sun, to: addDays(sun, 6) }).then(function (res) {
       var have = res.rows || [], jobs = [];
+      // 손으로 고친 것(wkx:) · 손으로 지운 것(ledger_skip)은 건드리지 않는다
+      have.forEach(function (v) { var l = String(v['연결'] || ''); if (l.indexOf('wkx:' + sun + '|') === 0) skip['wk:' + l.slice(4)] = 1; });
+      want = want.filter(function (w) { return !skip[w.link]; });
       var tagged = {}; have.forEach(function (v) { if (String(v['연결']).indexOf(pre) === 0) tagged[v['연결']] = v; });
       var free = have.filter(function (v) { return !v['연결']; });
       function same(v, w) { return String(v['일자']).slice(0, 10) === w.date && v['계정'] === w.account && Number(v['금액']) === w.amount && (v['적요'] || '') === w.memo && (v['헌금자'] || '') === w.payer; }
@@ -947,22 +967,27 @@ window.FinWeekly = (function () {
         if (t) { delete tagged[w.link]; if (!same(t, w)) { n.upd++; jobs.push(function () { return X.call('updateVoucher', { id: t['전표ID'], voucher: w }); }); } return; }
         var i = -1; free.some(function (v, k) { if (v['계정'] === w.account && Number(v['금액']) === w.amount) { i = k; return true; } return false; });
         if (i >= 0) { var f = free.splice(i, 1)[0]; n.adopt++; jobs.push(function () { return X.call('updateVoucher', { id: f['전표ID'], voucher: w }); }); return; }
-        n.add++; jobs.push(function () { return X.call('addVoucher', { voucher: w }); });
+        // 다른 기기가 같은 때 먼저 넣었으면 DB 가 막는다(같은 연결 표시) → 그것은 이미 들어간 것으로 본다
+        n.add++; jobs.push(function () { return X.call('addVoucher', { voucher: w }).catch(function (er) { if (/duplicate|23505|409|unique/i.test(String(er && er.message))) { n.add--; return; } throw er; }); });
       });
-      Object.keys(tagged).forEach(function (k) { var t = tagged[k]; n.del++; jobs.push(function () { return X.call('deleteVoucher', { id: t['전표ID'] }); }); });
+      Object.keys(tagged).forEach(function (k) { var t = tagged[k]; n.del++; jobs.push(function () { return X.call('deleteVoucher', { id: t['전표ID'], fromSync: true }); }); });
       st.free = free.length;
       return jobs.reduce(function (pr, j) { return pr.then(j); }, Promise.resolve());
     }).then(function () {
       if (n.add || n.upd || n.del || n.adopt) X.M.loaded = false;   // 장부를 다시 읽게
-      st.msg = '지출입력에 기록됨 — 결의서 ' + want.length + '줄' + ((n.add + n.upd + n.del + n.adopt) ? ' (새로 ' + n.add + ' · 고침 ' + (n.upd + n.adopt) + ' · 지움 ' + n.del + ')' : '') +
-        (st.free ? ' · <b style="color:#C62828">이 주 지출입력에 결의서와 이어지지 않은 지출 ' + st.free + '건이 있습니다(손으로 넣은 것). 결의서 줄과 겹치면 지출입력에서 지워 주세요.</b>' : '');
+      st.msg = '일반전표입력(지출)에 자동으로 들어감 — 결의서 ' + want.length + '줄' + ((n.add + n.upd + n.del + n.adopt) ? ' (새로 ' + n.add + ' · 고침 ' + (n.upd + n.adopt) + ' · 지움 ' + n.del + ')' : '') +
+        (st.free ? ' · 그 밖에 손으로 넣은 지출 ' + st.free + '건' : '');
       st.err = '';
+      return n;
     }).catch(function (er) {
-      st.err = '지출입력에 기록하지 못했습니다: ' + ((er && er.message) || er);
-    }).then(function () {
+      st.err = '일반전표입력에 자동으로 넣지 못했습니다: ' + ((er && er.message) || er);
+      return null;
+    }).then(function (r) {
       st.busy = false; showSync(sun);
-      if (st.again) { st.again = false; runSync(sun); }
+      if (st.again) { st.again = false; return runSync(sun); }
+      return r;
     });
+    return st.p;
   }
   function showSync(sun) {
     var st = ledState[sun]; if (!st || !st.show) return;
@@ -992,15 +1017,16 @@ window.FinWeekly = (function () {
     if (rows) body.rows = rows;
     return X.save('petition_' + sun, JSON.stringify(body));
   }
-  function petRows(X, online) {
-    var rows = draftRows(X, state.sunday).map(function (r) { rowKey(r); return r; });
+  function petRows(X, online, sunArg) {
+    var sun = sunArg || state.sunday;
+    var rows = draftRows(X, sun).map(function (r) { rowKey(r); return r; });
     (online.approved || []).forEach(function (p) {
-      var e = onlRow(X, state.sunday, p);
+      var e = onlRow(X, sun, p);
       rows.push({ gwan: e.gwan, hang: e.hang, text: e.text, amount: e.amount, k: 'o:' + p.id,
         note: e.note, noRcpt: e.noRcpt, src: 'o:' + p.id, receipts: p.receipts || [], dept: p.dept,
         pay: p.pay_account ? (p.pay_bank + ' ' + p.pay_account + ' (예금주 ' + p.pay_holder + ')') : '' });
     });
-    return sortByOrder(rows, ordOf(X, state.sunday), function (r) { return r.k; });   // 합계 · 집행률은 순서와 상관없다
+    return sortByOrder(rows, ordOf(X, sun), function (r) { return r.k; });   // 합계 · 집행률은 순서와 상관없다
   }
   // 영수증은 청원자와 재정 담당자만 — 저장소 워커의 서명 주소로 바꿔서 보인다(js/upload.js)
   function signRows(rows) { return (window.ChurchUpload && window.ChurchUpload.signReceiptRows) ? window.ChurchUpload.signReceiptRows(rows).catch(function () { return rows; }) : Promise.resolve(rows); }
@@ -1255,7 +1281,7 @@ window.FinWeekly = (function () {
     d.X.save('petition_' + d.sun, JSON.stringify({ rows: d.rows, at: at, over: d.over || {}, order: d.order || [] })).then(function () {
       var st = box.querySelector('.wk-st'); if (st && box._wk && box._wk.sun === d.sun && !box._wkDirty && !lock.again) st.textContent = '저장됨 ' + at;
       var on = state.online && state.online.sun === d.sun ? state.online.data : null;
-      if (on && d.sun === state.sunday && shouldSync(d.X, d.sun, on)) ledgerSync(d.X, d.sun, petRows(d.X, on));
+      if (on && d.sun === state.sunday && shouldSync(d.X, d.sun)) ledgerSync(d.X, d.sun, petRows(d.X, on));
       next();
     }).catch(function (er) {
       var st = box.querySelector('.wk-st');
@@ -1624,5 +1650,5 @@ window.FinWeekly = (function () {
     });
   }
 
-  return { render: render, renderRecurring: renderRecurring, renderDepts: renderDepts };
+  return { render: render, renderRecurring: renderRecurring, renderDepts: renderDepts, syncWeek: syncWeek, sundayOf: sundayOf, SYNC_FROM: SYNC_FROM };
 })();
