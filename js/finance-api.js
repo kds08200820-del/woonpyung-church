@@ -188,6 +188,14 @@ window.WPF = (function () {
         return rest('GET', 'gyojeok_deleted?select=*&order=deleted_at.desc&limit=2000').then(function (rows) {
           return { ok: true, members: (rows || []).map(function (r) { var o = gjOut(r); o['삭제일시'] = r.deleted_at; o['삭제사유'] = r.delete_reason || ''; return o; }) };
         });
+      case 'linkSpouse': {   // 2026-12-06: 헌금전표입력에서 「배우자 (부부)」로 함께 넣으면 교적에서 서로 배우자로 잇는다
+        var A = params.a || {}, B = params.b || {};
+        if (!A.key || !B.key || A.key === B.key) return Promise.reject(new Error('부부로 이을 두 분을 교적에서 골라 주세요.'));
+        return Promise.all([
+          rest('PATCH', 'gyojeok?member_key=eq.' + encodeURIComponent(A.key), { spouse: B.name, spouse_key: B.key }, 'return=representation'),
+          rest('PATCH', 'gyojeok?member_key=eq.' + encodeURIComponent(B.key), { spouse: A.name, spouse_key: A.key }, 'return=representation')
+        ]).then(function (r) { return { ok: true, count: ((r[0] || []).length) + ((r[1] || []).length) }; });
+      }
       case 'updateGyojeok': {
         var f = params.fields || {}, patch = {};
         Object.keys(f).forEach(function (k) {

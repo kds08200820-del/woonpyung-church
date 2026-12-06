@@ -932,8 +932,35 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     coupleTop.addEventListener('change', function () { if (coupleTop.checked && lastPick && lastPick.spouse && !spouseEl.value.trim()) spouseEl.value = lastPick.spouse; if (!coupleTop.checked) { spouseEl.value = ''; panel.querySelector('#o_spouse_key').value = ''; } });
     var amt = panel.querySelector('#o_amt');
     amt.addEventListener('input', function () { var n = parseNum(amt.value); amt.value = n ? won(n) : ''; });
+    // 「배우자 (부부)」를 체크하고 배우자를 넣었는데 교적에서 아직 서로 부부가 아니면 → 교적에서 부부로 잇는다
+    //   (2026-12-06 담임목사: "부부연동을 클릭하고 입력을 하면 자동으로 교적에서 부부로 수정되게")
+    //   이미 다른 분과 부부로 적혀 있으면 묻고, 두 분 모두 교적에서 찾을 수 있을 때만.
+    function memberByKeyOrName(key, name) {
+      var all = M.members || [];
+      if (key) { var k = all.filter(function (x) { return x.key === key; })[0]; if (k) return k; }
+      var hits = all.filter(function (x) { return x.name === name; });
+      return hits.length === 1 ? hits[0] : null;
+    }
+    function linkCoupleIfNeeded(payerKey, payerName, spKey, spName) {
+      if (!coupleTop.checked || !spName) return;
+      var a = memberByKeyOrName(payerKey, payerName), b = memberByKeyOrName(spKey, spName);
+      var msg = panel.querySelector('#o_msg');
+      if (!a || !b || a.key === b.key) return;
+      if (a.spouseKey === b.key && b.spouseKey === a.key) return;   // 이미 부부
+      var clash = [];
+      if (a.spouse && a.spouse !== b.name) clash.push(a.name + '의 배우자: ' + a.spouse);
+      if (b.spouse && b.spouse !== a.name) clash.push(b.name + '의 배우자: ' + b.spouse);
+      if (clash.length && !confirm('교적에 다른 배우자가 적혀 있습니다.\n' + clash.join('\n') + '\n\n' + a.name + ' · ' + b.name + ' 두 분을 부부로 고칠까요?')) return;
+      WPF.call('linkSpouse', { a: { key: a.key, name: a.name }, b: { key: b.key, name: b.name } }).then(function () {
+        a.spouse = b.name; a.spouseKey = b.key; b.spouse = a.name; b.spouseKey = a.key;
+        var t = document.createElement('span'); t.style.cssText = 'color:green;margin-left:8px'; t.textContent = '· 교적에서 ' + a.name + ' · ' + b.name + ' 부부로 연결함';
+        msg.appendChild(t);
+      }).catch(function (e) { var t = document.createElement('span'); t.style.cssText = 'color:#A33A2A;margin-left:8px'; t.textContent = '· 교적 부부 연결 못 함: ' + e.message; msg.appendChild(t); });
+    }
     function doAddOffering(v) {
       var msg = panel.querySelector('#o_msg');
+      var coupleArgs = [panel.querySelector('#o_key').value || v.memberKey, panel.querySelector('#o_payer').value.trim().replace(/\s*\([^)]*\)\s*$/, ''),
+        panel.querySelector('#o_spouse_key').value, panel.querySelector('#o_spouse').value.trim()];
       msg.style.color = '#898885'; msg.textContent = '저장 중…';
       // 누르자마자 칸을 비우고 다음 이름으로 — 저장은 뒤에서(실패하면 칸을 되돌린다)
       var keep = { payer: panel.querySelector('#o_payer').value, key: panel.querySelector('#o_key').value, sk: panel.querySelector('#o_spouseKey').value, sp: panel.querySelector('#o_spouse').value, spk: panel.querySelector('#o_spouse_key').value, memo: panel.querySelector('#o_memo').value };
@@ -942,6 +969,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       WPF.call('addVoucher', { voucher: v }).then(function () {
         msg.style.color = 'green'; msg.textContent = '✓ 추가됨 — ' + (v.payer || '') + ' ' + won(v.amount) + '원';
         afterChange(); loadToday(v.date);
+        linkCoupleIfNeeded.apply(null, coupleArgs);
       }).catch(function (e) {
         msg.style.color = '#A33A2A'; msg.textContent = '저장하지 못했습니다(' + (v.payer || '') + ' ' + won(v.amount) + '원): ' + e.message;
         if (!panel.querySelector('#o_payer').value) { panel.querySelector('#o_payer').value = keep.payer; panel.querySelector('#o_key').value = keep.key; panel.querySelector('#o_spouseKey').value = keep.sk; panel.querySelector('#o_spouse').value = keep.sp; panel.querySelector('#o_spouse_key').value = keep.spk; panel.querySelector('#o_memo').value = keep.memo; amt.value = won(v.amount); }
@@ -1706,7 +1734,9 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         var roleByName = {}; M.members.forEach(function (m) { if (m.name && m.role) roleByName[m.name] = m.role; });
         function baseName(s) { return String(s || '').replace(/\(.*\)$/, '').trim(); }
         function roleOf(v) { var m = v['매칭키'] && mp[v['매칭키']]; return (m && m.role) || roleByName[baseName(v['헌금자'])] || ''; }
-        function spouseOf(v) { var m = v['매칭키'] && mp[v['매칭키']]; return (m && m.spouse) || (String(v['헌금자']).match(/\(([^)]+)\)/) || [])[1] || ''; }
+        // 2026-12-06 담임목사: "배우자와 함께 표시할 때는 배우자와 함께 헌금을 한 사람만 표기되어야" →
+        //   교적의 배우자가 아니라, 그 전표에 함께 적힌 배우자(헌금전표입력의 「배우자 (부부)」로 넣은 「이름 (배우자)」)만 붙인다
+        function spouseOf(v) { return (String(v['헌금자'] || '').match(/\(([^)]+)\)\s*$/) || [])[1] || ''; }
         function nameOf(v) {
           var base = baseName(v['헌금자']) || (v['헌금자'] || '무명');
           if (oSpouse) { var sp = spouseOf(v); if (sp && sp !== base) base += ' (' + sp + ')'; }
