@@ -6,6 +6,7 @@
 //  · AI 키: 재정관리 ▸ 설정 ▸ AI 키 에서 넣은 것(fin_ai_keys, service role 로만 읽음).
 //    없으면 서버 비밀키 ANTHROPIC_API_KEY / GEMINI_API_KEY (상담 AI 와 같은 키).
 //  · 그림은 저장하지 않는다. 읽은 결과만 돌려준다.
+//  · 월정 헌금봉투(2026-12-06): kind=monthly · for_month(몇 월분)도 돌려준다.
 //  · 글씨 학습(2026-12-06): 이름을 달리 읽을 수 있는 후보(name_alts)도 돌려준다. 학습 · 맞추기는 화면(finance-envelope.js)과
 //    fin_env_learn 표에서 한다 — 교적 이름은 AI 에 보내지 않는다.
 //  배포: supabase functions deploy envelope-ocr --no-verify-jwt   (사람 확인은 아래에서 직접 한다)
@@ -34,7 +35,12 @@ function json(body: unknown, status: number, origin: string) {
 const ITEMS = ["십일조", "감사헌금", "생일감사헌금", "일천번예물", "특별헌금", "선교헌금", "건축헌금", "차량헌금",
   "부활절 감사헌금", "맥추절 감사헌금", "추수감사주일 감사 헌금", "성탄절 감사헌금", "신년감사헌금", "송구영신 감사 헌금", "명절 가정예배 헌금", "기타"];
 
+const MONTHLY_ITEMS = ["십일조", "선교헌금", "건축헌금", "차량헌금", "기타"];
+
 const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니다. 손으로 적은 내용을 읽어 JSON 하나만 돌려주세요(설명 글 없이).
+봉투는 두 가지입니다.
+ (가) 공용 「헌금봉투」 — 아래 짜임 그대로. kind 는 "common".
+ (나) 「월정 헌금봉투」 — 맨 위 검은 띠(십일조 · 선교 · 건축 · 차량), 「□□ 월분」 칸(어느 달 헌금인지), 표 항목: ${MONTHLY_ITEMS.join(", ")}. kind 는 "monthly", for_month 에 월분 숫자(1~12, 없으면 null).
 봉투 짜임: 「드린 날 □□월 □□일」, 「이름」 네 칸(한 칸에 한 글자), 「배우자」 네 칸(부부가 함께 드릴 때), 「드린 방법 □현금 □온라인(계좌이체)」,
 그리고 표 — 줄마다 [구분(일반헌금 · 특별헌금 · 목적헌금 · 절기헌금 세로 글자, 읽지 않아도 됨)][✓칸][헌금 항목][금액: 한 칸에 숫자 하나 □,□□□,□□□원], 맨 아래 「합 계」 줄.
 인쇄된 항목(위에서부터): ${ITEMS.join(", ")}.
@@ -46,7 +52,7 @@ const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니�
 - method: 현금에 ✓ → "cash", 온라인에 ✓ → "online", 없으면 null.
 - 확실하지 않은 글자 · 숫자가 있으면 unclear 배열에 무엇이 불확실한지 짧게 적습니다(예: "십일조 금액 둘째 자리").
 - 봉투가 아니거나 비어 있으면 {"blank": true}.
-형식: {"month":12,"day":6,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":"cash","items":[{"label":"십일조","amount":100000,"other":""}],"total":100000,"unclear":[]}`;
+형식: {"kind":"common","for_month":null,"month":12,"day":6,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":"cash","items":[{"label":"십일조","amount":100000,"other":""}],"total":100000,"unclear":[]}`;
 
 async function getUser(token: string) {
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY } });

@@ -204,6 +204,7 @@ window.FinEnvelope = (function () {
       env.name = rn.name; env.nameHow = rn.how; env.nameSugg = rn.sugg; env.autoName = rn.name;
       env.spouse = rs.name; env.spouseHow = rs.how; env.spouseSugg = rs.sugg; env.autoSpouse = rs.name;
       env.method = r.method === 'online' ? 'online' : (r.method === 'cash' ? 'cash' : '');
+      env.kind = r.kind === 'monthly' ? 'monthly' : 'common'; env.forMonth = Number(r.for_month) >= 1 && Number(r.for_month) <= 12 ? Number(r.for_month) : null;   // 월정 봉투: 몇 월분
       env.month = r.month; env.day = r.day; env.total = r.total == null ? null : Number(r.total);
       env.unclear = Array.isArray(r.unclear) ? r.unclear : [];
       env.items = (Array.isArray(r.items) ? r.items : []).map(function (it) {
@@ -275,12 +276,14 @@ window.FinEnvelope = (function () {
       if (!env.name) bad.push('이름을 적어 주세요');
       if (env.nameHow === 'similar' && env.name === env.autoName) bad.push('비슷한 이름으로 맞췄습니다 — 그림과 비교해 주세요');
       if (!env.method) bad.push('드린 방법 표시 없음(현금으로 넣음)');
+      if (env.kind === 'monthly' && !env.forMonth) bad.push('월정 봉투인데 몇 월분인지 없습니다');
       if (env.month && env.day && st.date) { var sm = Number(st.date.slice(5, 7)), sd = Number(st.date.slice(8, 10)); if (Number(env.month) !== sm || Number(env.day) !== sd) bad.push('봉투 날짜 ' + env.month + '월 ' + env.day + '일'); }
       env.dup = isDup(C, env);
       el.innerHTML = '<div style="' + box + (bad.length || (env.unclear && env.unclear.length) ? ';border-left:4px solid #C62828' : ';border-left:4px solid #2E7D32') + (env.on ? '' : ';opacity:.6') + '">' + pic +
         '<div style="flex:1;min-width:0;font-size:.88rem">' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px">' +
         '<label style="font-weight:700"><input type="checkbox" data-on' + (env.on ? ' checked' : '') + '> 넣기</label>' +
+        (env.kind === 'monthly' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">월정</span><label><select data-f="forMonth" style="padding:4px 6px"><option value="">(월분 없음)</option>' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return '<option value="' + m + '"' + (env.forMonth === m ? ' selected' : '') + '>' + m + '월분</option>'; }).join('') + '</select></label>' : '') +
         '<label>이름 <input data-f="name" value="' + esc(env.name) + '" style="width:96px;padding:4px 6px"></label>' + nflag +
         '<label>배우자 <input data-f="spouse" value="' + esc(env.spouse) + '" style="width:96px;padding:4px 6px" placeholder="(없음)"></label>' +
         (sp ? (sp.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : '<span style="color:#B26A00">교적 없음</span>') : '') + howTag(env.spouseHow, env.rawSpouse, env.spouse) + suggTag(env.spouseSugg, 'spouse', env.spouse) +
@@ -322,6 +325,7 @@ window.FinEnvelope = (function () {
           if (f === 'name') env.name = inp.value.replace(/\s/g, '');
           else if (f === 'spouse') env.spouse = inp.value.replace(/\s/g, '');
           else if (f === 'method') env.method = inp.value;
+          else if (f === 'forMonth') env.forMonth = inp.value ? Number(inp.value) : null;
           else if (f === 'acc' && it) it.acc = inp.value;
           else if (f === 'amt' && it) it.amt = Math.round(Number(String(inp.value).replace(/[^0-9]/g, '')) || 0);
           drawCard(env); sum();
@@ -359,7 +363,7 @@ window.FinEnvelope = (function () {
         e.items.forEach(function (it) {
           if (!(it.amt > 0)) return;
           vs.push({ date: date, type: '수입', kind: '헌금', account: it.acc, service: svc, payer: e.name + (e.spouse ? ' (' + e.spouse + ')' : ''), memberKey: m ? (m.key || '') : '',
-            amount: it.amt, method: e.method === 'online' ? '통장' : '현금', memo: '봉투 스캔' + (it.other ? ': ' + it.other : '') });
+            amount: it.amt, method: e.method === 'online' ? '통장' : '현금', memo: '봉투 스캔' + (e.kind === 'monthly' ? '(월정' + (e.forMonth ? ' ' + e.forMonth + '월분' : '') + ')' : '') + (it.other ? ': ' + it.other : '') });
         });
       });
       var dups = p.filter(function (e) { return e.dup; }).length;
