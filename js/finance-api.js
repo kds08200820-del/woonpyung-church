@@ -309,6 +309,16 @@ window.WPF = (function () {
           '&week_sunday=gte.' + encodeURIComponent(f0) + '&week_sunday=lte.' + encodeURIComponent(t0) + '&status=neq.cancelled&order=week_sunday.desc,id.desc&limit=3000')
           .then(function (rows) { return { ok: true, rows: rows || [] }; });
       }
+      // ── 봉투 스캔 입력 (2026-12-06): AI 키(supabase/20261206_2100_fin_ai_key.sql) · 봉투 읽기(supabase/functions/envelope-ocr) ──
+      case 'aiKeyStatus':
+        return rpc('fin_ai_key_status', {});
+      case 'aiKeySet':
+        return rpc('fin_ai_key_set', { p_provider: params.provider, p_key: params.key || '', p_model: params.model || null });
+      case 'readEnvelope':
+        return fetch(SB() + '/functions/v1/envelope-ocr', { method: 'POST', headers: headers(), body: JSON.stringify({ image: params.image }) })
+          .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+            if (!r.ok || !j || !j.ok) { var er = new Error((j && j.error) || t || ('HTTP ' + r.status)); er.needKey = !!(j && j.needKey); throw er; }
+            return j; }); });
       case 'listMissing':   // 헌금누락확인요청 (supabase/20261206_1900_fin_missing_reqs.sql)
         return rest('GET', 'fin_missing_reqs?select=*&order=created_at.desc&limit=500').then(function (rows) { return { ok: true, rows: rows || [] }; });
       case 'handleMissing':

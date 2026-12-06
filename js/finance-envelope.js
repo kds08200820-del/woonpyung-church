@@ -1,0 +1,350 @@
+/* finance-envelope.js — 재정관리 ▸ 전표입력 ▸ 봉투 스캔 입력 · 설정 ▸ AI 키 (2026-12-06)
+   담임목사: "스캔을 하면 pdf 로 만들어 저장하면 자동으로 분류해서 항목별로 입력하는 시스템을 홈페이지에 구축해 주세요"
+             "api 입력할 수 있도록 하세요"
+   · 엡손 ES-580W 로 헌금봉투(헌금봉투_시안_봉투 — 공용 봉투) 묶음을 스캔한 PDF(또는 JPG · PNG)를 올린다.
+   · 쪽마다 그림(JPEG)으로 바꿔 서버의 봉투 읽기 기능(Edge Function envelope-ocr)에 보내면
+     AI 가 손글씨 이름 · 배우자 · 드린 방법 · 항목별 금액 · 합계를 읽어 돌려준다. 그림은 서버에 저장하지 않는다.
+   · 봉투마다 카드로 보여 주고(그림 옆에 읽은 값), 재정부가 확인 · 고친 뒤 「넣기」를 누르면 헌금 전표로 들어간다.
+     봉투 한 장에 항목이 여럿이면 항목마다 전표 한 줄. 수단: 현금 / 온라인 → 통장. 적요: 봉투 스캔.
+   · 빈 쪽(봉투 뒷면 등)은 건너뛴다. 합계가 항목 합과 다르거나 AI 가 확실하지 않다고 한 곳은 붉게 표시한다.
+   · AI 키: 설정 ▸ AI 키 에서 넣는다(fin_ai_keys — 화면에서는 다시 읽을 수 없고 끝 4자리만 보인다).
+     넣지 않으면 서버에 이미 있는 AI 키(상담 AI 와 같은 키)를 쓴다.
+*/
+window.FinEnvelope = (function () {
+  'use strict';
+  // 봉투에 인쇄된 항목 → 장부 계정(앞에 있는 이름부터 찾는다). 계정이 없으면 빈칸(직접 고름).
+  var LABEL_MAP = [
+    ['십일조', ['십일조']], ['감사헌금', ['감사헌금']], ['선교헌금', ['선교헌금']], ['건축헌금', ['건축헌금']],
+    ['일천번예물', ['일천번예물', '일천번기도']], ['차량헌금', ['차량헌금']], ['부활절 감사헌금', ['부활절 감사헌금', '부활절']],
+    ['맥추절 감사헌금', ['맥추절 감사헌금', '맥추절']], ['추수감사주일 감사 헌금', ['추수감사주일 감사 헌금', '추수감사절']],
+    ['성탄절 감사헌금', ['성탄절 감사헌금', '성탄절']], ['신년감사헌금', ['신년감사헌금', '신년감사']],
+    ['송구영신 감사 헌금', ['송구영신 감사 헌금', '송구영신']], ['명절 가정예배 헌금', ['명절 가정예배 헌금', '명절 가정 감사']],
+    ['특별헌금', ['특별헌금']]
+  ];
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  var PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  var st = { envs: [], date: '', svc: null, busy: false, stop: false };   // 화면을 닫았다 열어도 읽은 봉투는 남는다
+
+  function norm(s) { return String(s || '').replace(/\s+/g, ''); }
+  function accFor(label, other, incAccs) {
+    var has = {}; incAccs.forEach(function (a) { has[norm(a)] = a; });
+    var L = norm(label), hit = '';
+    LABEL_MAP.some(function (p) { if (norm(p[0]) === L) { p[1].some(function (c) { if (has[norm(c)]) { hit = has[norm(c)]; return true; } return false; }); return true; } return false; });
+    if (hit) return hit;
+    if (has[L]) return has[L];
+    var o = norm(other);   // 「기타 ( )」 괄호 안 글자로 계정 찾기
+    if (o) { var k = Object.keys(has).filter(function (a) { return a.indexOf(o) >= 0 || o.indexOf(a) >= 0; }); if (k.length === 1) return has[k[0]]; }
+    return '';
+  }
+  function findMem(C, name) {
+    var hits = (C.M.members || []).filter(function (x) { return x.name === name; });
+    return { mem: hits.length === 1 ? hits[0] : null, many: hits.length > 1 };
+  }
+  function pad(n) { return ('0' + n).slice(-2); }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function thisSunday() { var d = new Date(); d.setDate(d.getDate() - d.getDay()); return ymd(d); }
+
+  // ── AI 키 화면(설정 ▸ AI 키) ──
+  function renderKey(panel, C) {
+    var esc = C.esc;
+    panel.innerHTML = '<div class="fin-card" style="max-width:720px"><h3 style="margin:0 0 6px">AI 키 — 봉투 스캔 입력에 쓰는 AI</h3>' +
+      '<p style="margin:0 0 12px;font-size:.88rem;color:#565552;line-height:1.7">헌금봉투 손글씨를 읽는 AI 의 키를 넣습니다. 넣은 키는 서버에만 두고, 이 화면에서도 다시 볼 수 없습니다(끝 4자리만 보임).<br>' +
+      '<span style="color:#898885">넣지 않으면 서버에 이미 있는 AI 키(상담 AI 와 같은 키)를 씁니다.</span></p>' +
+      '<div id="ak_stat" style="padding:10px 12px;background:#F4F4F2;border:1px solid #E5E4E1;font-size:.9rem;margin-bottom:14px">상태를 읽는 중…</div>' +
+      '<div style="display:grid;grid-template-columns:110px 1fr;gap:10px 12px;align-items:center;font-size:.9rem">' +
+      '<label for="ak_prov"><b>AI</b></label><select id="ak_prov" style="padding:6px 8px;max-width:320px"><option value="anthropic">Claude (Anthropic)</option><option value="gemini">Gemini (Google)</option></select>' +
+      '<label for="ak_key"><b>API 키</b></label><input id="ak_key" type="password" autocomplete="off" placeholder="sk-ant-… 또는 AIza…" style="padding:7px 9px">' +
+      '<label for="ak_model"><b>모델</b> <small style="font-weight:400;color:#898885">(선택)</small></label><input id="ak_model" placeholder="비우면 기본: claude-haiku-5-5 / gemini-2.5-flash" style="padding:7px 9px">' +
+      '</div><div style="display:flex;gap:8px;align-items:center;margin-top:14px"><button class="btn btn-solid" id="ak_save">저장</button><button class="btn" id="ak_clear">키 지우기</button><span class="fin-msg" id="ak_msg"></span></div></div>';
+    var stat = panel.querySelector('#ak_stat'), msg = panel.querySelector('#ak_msg');
+    function load() {
+      C.call('aiKeyStatus').then(function (r) {
+        if (r && r.saved) {
+          stat.innerHTML = '✓ 저장된 키: <b>' + (r.provider === 'gemini' ? 'Gemini' : 'Claude') + '</b> · 끝 4자리 <b>…' + esc(r.last4 || '') + '</b>' + (r.model ? ' · 모델 ' + esc(r.model) : '') +
+            (r.updated_at ? ' <span style="color:#898885">(' + esc(String(r.updated_at).slice(0, 10)) + ')</span>' : '');
+          panel.querySelector('#ak_prov').value = r.provider || 'anthropic';
+          panel.querySelector('#ak_model').value = r.model || '';
+        } else stat.innerHTML = '저장된 키가 없습니다 — 서버에 있는 AI 키를 씁니다.';
+      }).catch(function (e) {
+        stat.innerHTML = /fin_ai_key|schema cache|404|Could not find/.test(e.message) ? 'AI 키 표가 아직 없습니다(SQL 20261206_2100 실행 전).' : '<span style="color:#A33A2A">' + esc(e.message) + '</span>';
+      });
+    }
+    function save(clear) {
+      var key = clear ? '' : panel.querySelector('#ak_key').value.trim();
+      if (!clear && key.length < 20) { msg.style.color = '#A33A2A'; msg.textContent = '키를 끝까지 붙여 넣어 주세요.'; return; }
+      if (clear && !confirm('저장된 AI 키를 지울까요? 지우면 서버에 있는 AI 키를 씁니다.')) return;
+      msg.style.color = '#898885'; msg.textContent = '저장 중…';
+      C.call('aiKeySet', { provider: panel.querySelector('#ak_prov').value, key: key, model: clear ? '' : panel.querySelector('#ak_model').value.trim() }).then(function () {
+        panel.querySelector('#ak_key').value = ''; msg.style.color = 'green'; msg.textContent = clear ? '✓ 지웠습니다.' : '✓ 저장했습니다.'; load();
+      }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = '저장하지 못했습니다: ' + e.message; });
+    }
+    panel.querySelector('#ak_save').onclick = function () { save(false); };
+    panel.querySelector('#ak_clear').onclick = function () { save(true); };
+    load();
+  }
+
+  // ── 봉투 스캔 입력 화면 ──
+  function render(panel, C) {
+    var esc = C.esc, won = C.won;
+    var incAccs = (C.M.accounts || []).filter(function (a) { return String(a['구분']) === '수입'; }).map(function (a) { return a['계정명']; });
+    var svcs = (C.M.services || []).map(function (s) { return s['예배명']; });
+    if (!st.date) st.date = thisSunday();
+    if (st.svc == null) st.svc = svcs[0] || '';
+    panel.innerHTML =
+      '<div class="fin-card"><h3 style="margin:0 0 6px">봉투 스캔 입력 — 헌금봉투를 AI 로 읽어 전표 넣기</h3>' +
+      '<p style="margin:0 0 10px;font-size:.88rem;color:#565552;line-height:1.7">엡손 스캐너로 헌금봉투를 한꺼번에 스캔해 <b>PDF</b>(또는 JPG · PNG)로 저장한 뒤 올리세요. 봉투 한 장마다 이름 · 항목 · 금액을 읽어 아래에 보여 드립니다. ' +
+      '그림과 비교해 확인 · 고친 뒤 「넣기」를 누르면 헌금 전표로 들어갑니다.<br><span style="color:#898885">빈 쪽(봉투 뒷면)은 건너뜁니다. AI 키는 설정 ▸ AI 키 에서 넣습니다.</span></p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:.88rem;margin-bottom:10px">' +
+      '<label>헌금 일자 <input type="date" id="ev_date" value="' + esc(st.date) + '" style="padding:5px 7px"></label>' +
+      '<label>예배 <select id="ev_svc" style="padding:5px 7px"><option value="">(없음)</option>' + svcs.map(function (s) { return '<option' + (s === st.svc ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
+      '<span style="color:#A7A6A3">봉투에 적힌 날짜와 다르면 카드에 표시합니다</span></div>' +
+      '<div id="ev_drop" style="border:2px dashed #D9D8D5;border-radius:2px;padding:22px 16px;text-align:center;background:#FDFCF9">' +
+      '<div style="font-size:.95rem;margin-bottom:10px">스캔한 봉투 파일을 <b>여기로 끌어다 놓거나</b></div>' +
+      '<label class="btn btn-solid" style="cursor:pointer">📂 스캔 파일 고르기<input type="file" id="ev_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*" multiple hidden></label>' +
+      '<div style="font-size:.8rem;color:#A7A6A3;margin-top:8px">.pdf · .jpg · .png — 여러 파일도 됩니다</div></div>' +
+      '<div style="margin-top:8px;display:flex;gap:10px;align-items:center"><span class="fin-msg" id="ev_msg"></span><button class="btn" id="ev_stop" style="display:none">멈추기</button></div></div>' +
+      '<div id="ev_body"></div>';
+    var msg = panel.querySelector('#ev_msg'), body = panel.querySelector('#ev_body');
+    panel.querySelector('#ev_date').onchange = function (e) { st.date = e.target.value; draw(); };
+    panel.querySelector('#ev_svc').onchange = function (e) { st.svc = e.target.value; };
+    panel.querySelector('#ev_stop').onclick = function () { st.stop = true; };
+    panel.querySelector('#ev_file').onchange = function (e) { take(e.target.files); e.target.value = ''; };
+    var dz = panel.querySelector('#ev_drop');
+    function on(v) { dz.style.background = v ? '#FBEDEA' : '#FDFCF9'; dz.style.borderColor = v ? '#C62828' : '#D9D8D5'; }
+    ['dragenter', 'dragover'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; on(true); }); });
+    dz.addEventListener('dragleave', function (e) { if (!dz.contains(e.relatedTarget)) on(false); });
+    dz.addEventListener('drop', function (e) { e.preventDefault(); on(false); take(e.dataTransfer.files); });
+    if (!window.__evNoNav) { window.__evNoNav = true; ['dragover', 'drop'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (document.getElementById('ev_drop') && !(e.target.closest && e.target.closest('#ev_drop'))) e.preventDefault(); }); }); }
+
+    function say(t, color) { msg.style.color = color || '#898885'; msg.textContent = t; }
+    function take(files) {
+      files = Array.prototype.slice.call(files || []);
+      if (!files.length) return;
+      if (st.busy) { alert('앞 파일을 읽는 중입니다. 끝난 뒤 올려 주세요.'); return; }
+      st.busy = true; st.stop = false; panel.querySelector('#ev_stop').style.display = '';
+      say('쪽을 그림으로 바꾸는 중…');
+      var pages = [];
+      files.reduce(function (p, f) { return p.then(function () { return toImages(f).then(function (imgs) { imgs.forEach(function (im, i) { pages.push({ file: f.name, page: i + 1, img: im.big, thumb: im.small }); }); }); }); }, Promise.resolve())
+        .then(function () {
+          if (!pages.length) throw new Error('읽을 쪽이 없습니다.');
+          var start = st.envs.length;
+          pages.forEach(function (p) { st.envs.push({ file: p.file, page: p.page, img: p.img, thumb: p.thumb, state: 'wait', on: true }); });
+          draw();
+          return readAll(st.envs.slice(start));
+        })
+        .then(function () { say(st.stop ? '멈췄습니다. 남은 봉투는 카드의 「읽기」로 다시 읽을 수 있습니다.' : '✓ 다 읽었습니다. 그림과 비교해 확인한 뒤 「넣기」를 누르세요.', st.stop ? '#B26A00' : 'green'); })
+        .catch(function (e) { say(e.message, '#A33A2A'); })
+        .then(function () { st.busy = false; panel.querySelector('#ev_stop').style.display = 'none'; draw(); });
+    }
+    function readAll(list) {
+      var i = 0, done = 0;
+      function next() {
+        if (st.stop || i >= list.length) return Promise.resolve();
+        var env = list[i++];
+        return readOne(env).then(function () { done++; say('읽는 중… ' + done + ' / ' + list.length); return next(); });
+      }
+      return Promise.all([next(), next()]);   // 두 장씩 함께
+    }
+    function readOne(env) {
+      env.state = 'read'; env.err = ''; drawCard(env);
+      return C.call('readEnvelope', { image: env.img.replace(/^data:image\/\w+;base64,/, '') }).then(function (r) {
+        fill(env, (r && r.result) || {});
+      }).catch(function (e) {
+        env.state = 'err'; env.err = e.message || String(e);
+        if (e.needKey || /AI 키가 없습니다/.test(env.err)) { st.stop = true; say('AI 키가 없습니다. 설정 ▸ AI 키 에서 넣어 주세요.', '#A33A2A'); }
+      }).then(function () { drawCard(env); sum(); });
+    }
+    function fill(env, r) {
+      if (r.blank) { env.state = 'blank'; env.on = false; return; }
+      env.state = 'ok';
+      env.name = String(r.name || '').replace(/\s/g, ''); env.spouse = String(r.spouse || '').replace(/\s/g, '');
+      env.method = r.method === 'online' ? 'online' : (r.method === 'cash' ? 'cash' : '');
+      env.month = r.month; env.day = r.day; env.total = r.total == null ? null : Number(r.total);
+      env.unclear = Array.isArray(r.unclear) ? r.unclear : [];
+      env.items = (Array.isArray(r.items) ? r.items : []).map(function (it) {
+        return { label: String(it.label || ''), other: String(it.other || ''), amt: it.amount == null ? 0 : Math.round(Number(it.amount) || 0), acc: accFor(it.label, it.other, incAccs) };
+      });
+      if (!env.items.length) env.items.push({ label: '', other: '', amt: 0, acc: '' });
+    }
+
+    function draw() {
+      if (!st.envs.length) { body.innerHTML = ''; return; }
+      body.innerHTML = '<div class="fin-card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">' +
+        '<b>봉투 ' + st.envs.length + '장</b><span id="ev_cnt" style="font-size:.86rem;color:#565552"></span>' +
+        '<span style="margin-left:auto"></span><button class="btn" id="ev_reset">목록 비우기</button></div>' +
+        '<div id="ev_list" style="display:grid;gap:12px"></div>' +
+        '<div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:14px;position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #EEEDEA">' +
+        '<span class="fin-msg" id="ev_m2"></span><b id="ev_sum"></b><button class="btn btn-solid" id="ev_go">넣기</button></div></div>';
+      var list = body.querySelector('#ev_list');
+      st.envs.forEach(function (env, i) { env.i = i; var d = document.createElement('div'); d.setAttribute('data-env', i); list.appendChild(d); drawCard(env); });
+      body.querySelector('#ev_reset').onclick = function () { if (st.busy) return; if (confirm('읽은 봉투 목록을 비울까요? (넣은 전표는 그대로입니다)')) { st.envs = []; draw(); } };
+      body.querySelector('#ev_go').onclick = put;
+      sum();
+    }
+    function cardEl(env) { return body.querySelector('[data-env="' + env.i + '"]'); }
+    function drawCard(env) {
+      var el = cardEl(env); if (!el) return;
+      var head = '<div style="font-size:.78rem;color:#898885;margin-top:6px;word-break:break-all">' + esc(env.file) + ' · ' + env.page + '쪽</div>';
+      var pic = '<div style="flex:none;width:170px"><img src="' + env.thumb + '" alt="봉투 그림" data-big style="width:170px;border:1px solid #D9D8D5;cursor:zoom-in;display:block">' + head + '</div>';
+      var box = 'display:flex;gap:16px;align-items:flex-start;border:1px solid #E5E4E1;padding:12px;background:#fff';
+      if (env.state === 'wait' || env.state === 'read') { el.innerHTML = '<div style="' + box + '">' + pic + '<div style="color:#898885;padding-top:8px">' + (env.state === 'read' ? 'AI 가 읽는 중…' : '기다리는 중') + '</div></div>'; wireCard(env, el); return; }
+      if (env.state === 'err') { el.innerHTML = '<div style="' + box + ';border-color:#E8B4AC">' + pic + '<div style="padding-top:6px"><div style="color:#A33A2A;margin-bottom:8px">읽지 못했습니다: ' + esc(env.err) + '</div><button class="btn" data-reread>다시 읽기</button></div></div>'; wireCard(env, el); return; }
+      if (env.state === 'blank') { el.innerHTML = '<div style="' + box + ';opacity:.6">' + pic + '<div style="padding-top:6px;color:#898885">빈 쪽(봉투가 아니거나 뒷면) — 건너뜁니다. <button class="btn" data-reread style="margin-left:6px">다시 읽기</button></div></div>'; wireCard(env, el); return; }
+      var nm = findMem(C, env.name), sp = env.spouse ? findMem(C, env.spouse) : null;
+      env.mem = nm.mem;
+      var nflag = nm.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : (nm.many ? '<span style="color:#C62828">동명이인</span>' : '<span style="color:#B26A00">교적 없음</span>');
+      var sum1 = env.items.reduce(function (a, it) { return a + (Number(it.amt) || 0); }, 0);
+      var bad = [];
+      if (env.total != null && env.total !== sum1) bad.push('봉투의 합계 ' + won(env.total) + '원 ≠ 항목 합 ' + won(sum1) + '원');
+      if (env.items.some(function (it) { return !it.acc; })) bad.push('항목(계정)을 골라 주세요');
+      if (env.items.some(function (it) { return !(it.amt > 0); })) bad.push('금액이 없는 줄이 있습니다');
+      if (!env.name) bad.push('이름을 적어 주세요');
+      if (!env.method) bad.push('드린 방법 표시 없음(현금으로 넣음)');
+      if (env.month && env.day && st.date) { var sm = Number(st.date.slice(5, 7)), sd = Number(st.date.slice(8, 10)); if (Number(env.month) !== sm || Number(env.day) !== sd) bad.push('봉투 날짜 ' + env.month + '월 ' + env.day + '일'); }
+      env.dup = isDup(C, env);
+      el.innerHTML = '<div style="' + box + (bad.length || (env.unclear && env.unclear.length) ? ';border-left:4px solid #C62828' : ';border-left:4px solid #2E7D32') + (env.on ? '' : ';opacity:.6') + '">' + pic +
+        '<div style="flex:1;min-width:0;font-size:.88rem">' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px">' +
+        '<label style="font-weight:700"><input type="checkbox" data-on' + (env.on ? ' checked' : '') + '> 넣기</label>' +
+        '<label>이름 <input data-f="name" value="' + esc(env.name) + '" style="width:96px;padding:4px 6px"></label>' + nflag +
+        '<label>배우자 <input data-f="spouse" value="' + esc(env.spouse) + '" style="width:96px;padding:4px 6px" placeholder="(없음)"></label>' +
+        (sp ? (sp.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : '<span style="color:#B26A00">교적 없음</span>') : '') +
+        '<label>드린 방법 <select data-f="method" style="padding:4px 6px"><option value="cash"' + (env.method !== 'online' ? ' selected' : '') + '>현금</option><option value="online"' + (env.method === 'online' ? ' selected' : '') + '>온라인(통장)</option></select></label>' +
+        '<button class="btn" data-reread style="margin-left:auto;padding:4px 10px;font-size:.8rem">다시 읽기</button></div>' +
+        '<table class="fin-table" style="font-size:.86rem"><thead><tr><th>봉투 항목</th><th>장부 계정</th><th class="num">금액</th><th></th></tr></thead><tbody>' +
+        env.items.map(function (it, k) {
+          return '<tr data-k="' + k + '"><td>' + esc(it.label || '') + (it.other ? ' <small style="color:#565552">(' + esc(it.other) + ')</small>' : '') + '</td>' +
+            '<td><select data-f="acc" style="padding:4px 6px' + (it.acc ? '' : ';border-color:#C62828') + '"><option value="">(고르기)</option>' + incAccs.map(function (a) { return '<option' + (a === it.acc ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></td>' +
+            '<td class="num"><input data-f="amt" inputmode="numeric" value="' + (it.amt ? won(it.amt) : '') + '" style="width:110px;text-align:right;padding:4px 6px"></td>' +
+            '<td><button class="btn" data-del style="padding:2px 8px;font-size:.78rem" title="이 줄 빼기">×</button></td></tr>';
+        }).join('') +
+        '<tr><td><button class="btn" data-add style="padding:2px 10px;font-size:.78rem">+ 줄 더하기</button></td><td style="text-align:right;font-weight:700">항목 합</td><td class="num"><b>' + won(sum1) + '</b></td><td></td></tr></tbody></table>' +
+        (env.unclear && env.unclear.length ? '<div style="color:#C62828;margin-top:6px">AI 가 확실하지 않다고 한 곳: ' + env.unclear.map(esc).join(' · ') + '</div>' : '') +
+        (bad.length ? '<div style="color:#C62828;margin-top:4px">' + bad.map(esc).join(' · ') + '</div>' : '') +
+        (env.dup ? '<div style="color:#898885;margin-top:4px">같은 날 · 같은 이름 · 같은 금액 전표가 이미 있습니다(이미 넣었을 수 있음).</div>' : '') +
+        '</div></div>';
+      wireCard(env, el);
+    }
+    function wireCard(env, el) {
+      var img = el.querySelector('[data-big]'); if (img) img.onclick = function () { zoom(env); };
+      var rr = el.querySelector('[data-reread]'); if (rr) rr.onclick = function () { if (st.busy && env.state === 'read') return; readOne(env); };
+      var on = el.querySelector('[data-on]'); if (on) on.onchange = function () { env.on = on.checked; drawCard(env); sum(); };
+      var add = el.querySelector('[data-add]'); if (add) add.onclick = function () { env.items.push({ label: '', other: '', amt: 0, acc: '' }); drawCard(env); sum(); };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { env.items.splice(Number(b.closest('tr').getAttribute('data-k')), 1); if (!env.items.length) env.items.push({ label: '', other: '', amt: 0, acc: '' }); drawCard(env); sum(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-f]'), function (inp) {
+        inp.onchange = function () {
+          var f = inp.getAttribute('data-f'), tr = inp.closest('tr[data-k]'), it = tr ? env.items[Number(tr.getAttribute('data-k'))] : null;
+          if (f === 'name') env.name = inp.value.replace(/\s/g, '');
+          else if (f === 'spouse') env.spouse = inp.value.replace(/\s/g, '');
+          else if (f === 'method') env.method = inp.value;
+          else if (f === 'acc' && it) it.acc = inp.value;
+          else if (f === 'amt' && it) it.amt = Math.round(Number(String(inp.value).replace(/[^0-9]/g, '')) || 0);
+          drawCard(env); sum();
+        };
+      });
+    }
+    function zoom(env) {
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out';
+      ov.innerHTML = '<img src="' + env.img + '" alt="봉투 그림" style="max-width:94vw;max-height:94vh;background:#fff">';
+      ov.onclick = function () { ov.remove(); };
+      document.body.appendChild(ov);
+    }
+    function ready() { return st.envs.filter(function (e) { return e.state === 'ok' && e.on; }); }
+    function sum() {
+      var s = body.querySelector('#ev_sum'); if (!s) return;
+      var p = ready(), lines = 0, tot = 0;
+      p.forEach(function (e) { e.items.forEach(function (it) { if (it.amt > 0) { lines++; tot += it.amt; } }); });
+      var cnt = { ok: 0, blank: 0, err: 0, wait: 0 };
+      st.envs.forEach(function (e) { if (e.state === 'ok') cnt.ok++; else if (e.state === 'blank') cnt.blank++; else if (e.state === 'err') cnt.err++; else cnt.wait++; });
+      body.querySelector('#ev_cnt').textContent = '읽음 ' + cnt.ok + (cnt.blank ? ' · 빈 쪽 ' + cnt.blank : '') + (cnt.err ? ' · 못 읽음 ' + cnt.err : '') + (cnt.wait ? ' · 남음 ' + cnt.wait : '');
+      s.textContent = p.length + '봉투 · ' + lines + '줄 · ' + won(tot) + '원';
+      body.querySelector('#ev_go').disabled = !lines || st.busy;
+    }
+    function put() {
+      var p = ready(), m2 = body.querySelector('#ev_m2');
+      var noName = p.filter(function (e) { return !e.name; }).length;
+      var noAcc = p.filter(function (e) { return e.items.some(function (it) { return it.amt > 0 && !it.acc; }); }).length;
+      if (noName || noAcc) { alert((noName ? '이름이 없는 봉투 ' + noName + '장\n' : '') + (noAcc ? '계정을 고르지 않은 봉투 ' + noAcc + '장\n' : '') + '을 고친 뒤 넣어 주세요(넣지 않을 봉투는 「넣기」 칸을 끄세요).'); return; }
+      var date = st.date, svc = st.svc || '';
+      if (!/^\d{4}-\d\d-\d\d$/.test(date)) { alert('헌금 일자를 골라 주세요.'); return; }
+      var vs = [];
+      p.forEach(function (e) {
+        var m = findMem(C, e.name).mem;
+        e.items.forEach(function (it) {
+          if (!(it.amt > 0)) return;
+          vs.push({ date: date, type: '수입', kind: '헌금', account: it.acc, service: svc, payer: e.name + (e.spouse ? ' (' + e.spouse + ')' : ''), memberKey: m ? (m.key || '') : '',
+            amount: it.amt, method: e.method === 'online' ? '통장' : '현금', memo: '봉투 스캔' + (it.other ? ': ' + it.other : '') });
+        });
+      });
+      var dups = p.filter(function (e) { return e.dup; }).length;
+      if (!confirm(date + ' ' + (svc || '') + '\n' + p.length + '봉투 · ' + vs.length + '줄 · ' + won(vs.reduce(function (a, v) { return a + v.amount; }, 0)) + '원을 헌금 전표로 넣을까요?' + (dups ? '\n\n※ 이미 있는 것 같은 봉투가 ' + dups + '장 있습니다.' : ''))) return;
+      var go = body.querySelector('#ev_go'); go.disabled = true; m2.style.color = '#898885'; m2.textContent = '넣는 중…';
+      C.call('addVouchersBulk', { vouchers: vs }).then(function (r) {
+        C.afterBulk();
+        var n = r && r.count || vs.length, t = vs.reduce(function (a, v) { return a + v.amount; }, 0);
+        p.forEach(function (e) { e.on = false; e.state = 'done'; });
+        st.envs = st.envs.filter(function (e) { return e.state !== 'done'; });
+        return C.reload().then(function () { draw(); say('✓ ' + n + '줄 · ' + won(t) + '원을 헌금 전표로 넣었습니다(' + date + ').', 'green'); });
+      }).catch(function (er) { go.disabled = false; m2.style.color = '#A33A2A'; m2.textContent = '넣지 못했습니다: ' + er.message; });
+    }
+    function isDup(C2, env) {
+      var tot = env.items.reduce(function (a, it) { return a + (Number(it.amt) || 0); }, 0);
+      return (C2.M.vouchers || []).some(function (x) {
+        if (String(x['종류']) !== '헌금' || C2.fmtD(x['일자']) !== st.date) return false;
+        if (String(x['헌금자'] || '').replace(/\s*\(.*\)$/, '').trim() !== env.name) return false;
+        return env.items.some(function (it) { return Number(x['금액']) === it.amt && String(x['계정']) === it.acc; }) || Number(x['금액']) === tot;
+      });
+    }
+    draw();
+  }
+
+  // ── 파일 → 쪽 그림(JPEG). 큰 그림은 AI 에 보내고, 작은 그림은 카드에 보인다 ──
+  function toImages(f) {
+    var isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+    if (isPdf) return f.arrayBuffer().then(function (buf) { return pdfjs().then(function (lib) { return lib.getDocument({ data: buf }).promise; }); }).then(function (pdf) {
+      var out = [], n = pdf.numPages;
+      function page(i) {
+        if (i > n) return Promise.resolve(out);
+        return pdf.getPage(i).then(function (pg) {
+          var v0 = pg.getViewport({ scale: 1 }), sc = Math.min(1600 / v0.width, 2200 / v0.height), v = pg.getViewport({ scale: sc });
+          var cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+          var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+          return pg.render({ canvasContext: ctx, viewport: v }).promise.then(function () { out.push(shots(cv)); return page(i + 1); });
+        });
+      }
+      return page(1);
+    });
+    if (/^image\//.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)) return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        var sc = Math.min(1, 1600 / im.naturalWidth, 2200 / im.naturalHeight), cv = document.createElement('canvas');
+        cv.width = Math.round(im.naturalWidth * sc); cv.height = Math.round(im.naturalHeight * sc);
+        var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); res([shots(cv)]);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error(f.name + ' 그림을 열지 못했습니다.')); };
+      im.src = url;
+    });
+    return Promise.reject(new Error(f.name + ': PDF · JPG · PNG 만 올릴 수 있습니다.'));
+  }
+  function shots(cv) {
+    var sm = document.createElement('canvas'), k = 340 / cv.width; sm.width = 340; sm.height = Math.round(cv.height * k);
+    sm.getContext('2d').drawImage(cv, 0, 0, sm.width, sm.height);
+    return { big: cv.toDataURL('image/jpeg', 0.85), small: sm.toDataURL('image/jpeg', 0.75) };
+  }
+  var pdfP = null;
+  function pdfjs() {
+    if (window.pdfjsLib) { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; } catch (e) { /* 그대로 */ } return Promise.resolve(window.pdfjsLib); }
+    if (pdfP) return pdfP;
+    pdfP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = PDFJS;
+      s.onload = function () { if (window.pdfjsLib) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; res(window.pdfjsLib); } else rej(new Error('PDF 읽기 부품을 불러오지 못했습니다.')); };
+      s.onerror = function () { pdfP = null; rej(new Error('PDF 읽기 부품을 불러오지 못했습니다(인터넷 연결 확인).')); };
+      document.head.appendChild(s);
+    });
+    return pdfP;
+  }
+
+  return { render: render, renderKey: renderKey, _t: { accFor: accFor, LABEL_MAP: LABEL_MAP } };
+})();

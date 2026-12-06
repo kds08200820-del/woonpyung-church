@@ -454,7 +454,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     ['acct', '계정과목등록'], ['budget', '예산작성'], ['depts', '부서 · 부장 청원'], ['settings', '일반관리'],
     ['set:fy', '회계기수/결산'], ['set:carry', '초기이월금 등록'], ['set:lock', '마감관리'], ['set:rcp', '기부금영수증 설정'],
     ['wk_report', '주간 재정보고서'], ['wk_pet', '지출결의서 작성 · 인쇄'], ['wk_claims', '금주 청구 내역'], ['wk_regular', '정기 지출 등록'],
-    ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'],
+    ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'], ['envscan', '봉투 스캔 입력'], ['aikey', 'AI 키'],
     ['go:gyojeok.html', '성도/거래처 목록'], ['go:gyojeok.html#perm', '권한관리']
   ];
   var OLD_TABS = { weekly: 'wk_report', recurring: 'wk_regular' };   // 예전 이름으로 들어와도 열리게
@@ -462,10 +462,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     { label: '홈', tab: 'home' },
     { label: '기초코드등록', items: ['acct', 'soon:계좌/외화 코드등록', 'soon:예배코드관리', 'go:gyojeok.html', 'soon:성도바코드 라벨인쇄', 'set:carry', '|', 'depts'] },
     { label: '예산작성', items: ['budget'] },
-    { label: '전표입력', items: ['offering', 'bulk', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
+    { label: '전표입력', items: ['offering', 'bulk', 'envscan', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
     { label: '장부관리', items: ['finrep', 'wk_report', 'soon:자금명세서', 'ledger', 'gl', 'soon:헌금자순위', 'bulletin', 'givers', 'receipt', 'receiptlog'] },
     { label: '결산/보고서', items: ['soon:항목별명세서', 'report', 'soon:본회계결산서 요약', 'soon:합계잔액시산표', 'soon:재무상태표', 'soon:손익계산서', 'soon:헌금수입주계표', 'soon:회계연도별 헌금/성도 현황', 'soon:월별 헌금 현황'] },
-    { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'soon:결재선관리', 'soon:재정장부 브라우저인증관리'] }
+    { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'aikey', 'soon:결재선관리', 'soon:재정장부 브라우저인증관리'] }
   ];
   var tab = 'home', openTabs = ['home'];
   function tabLabel(k) {
@@ -566,6 +566,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     else if (tab === 'expense') renderExpense(p);
     else if (tab === 'mobile') renderMobile(p);
     else if (tab === 'missing') renderMissing(p);
+    else if (tab === 'envscan') renderEnvelope(p);
+    else if (tab === 'aikey') renderAiKey(p);
     else if (tab === 'ledger') renderLedger(p);
     else if (tab === 'givers') renderGivers(p);
     else if (tab === 'gl') renderGL(p);
@@ -636,6 +638,20 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         b.onclick = function () { var d = b.getAttribute('data-go'); openTab('offering'); setTimeout(function () { var di = document.getElementById('o_date'); if (di) { di.value = d; di.dispatchEvent(new Event('change')); } }, 400); };
       });
     }).catch(function (e) { panel.innerHTML = msgCard('불러오지 못했습니다', /fin_missing_reqs|schema cache|404/.test(e.message) ? '헌금누락확인요청 표가 아직 없습니다(SQL 20261206_1900 실행 전).' : e.message); });
+  }
+  // 봉투 스캔 입력 · AI 키 (2026-12-06) — js/finance-envelope.js
+  function envCtx() {
+    return { M: M, esc: esc, won: won, fmtD: fmtD, call: function (a, q) { return WPF.call(a, q); },
+      afterBulk: function () { M.loaded = false; }, reload: function () { return ensureVouchers(); } };
+  }
+  function renderEnvelope(panel) {
+    if (!window.FinEnvelope) { panel.innerHTML = msgCard('불러오기 실패', '봉투 스캔 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
+    loading(panel);
+    ensureVouchers().then(function () { window.FinEnvelope.render(panel, envCtx()); }).catch(function (e) { panel.innerHTML = msgCard('불러오기 실패', e.message); });
+  }
+  function renderAiKey(panel) {
+    if (!window.FinEnvelope) { panel.innerHTML = msgCard('불러오기 실패', 'AI 키 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
+    window.FinEnvelope.renderKey(panel, envCtx());
   }
   // 모바일헌금 집금내역(농협 거래내역 파일 → 헌금 전표) — js/finance-mobile.js
   function renderMobile(panel) {
