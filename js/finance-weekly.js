@@ -745,7 +745,7 @@ window.FinWeekly = (function () {
     var order = [];
     inTree.forEach(function (g) { g.items.forEach(function (it) { order.push(it.name); }); });
     var byAcc = {};
-    incV.forEach(function (v) {
+    incV.slice().sort(function (x, y) { return (parseInt(String(x['전표ID']).slice(1), 10) || 0) - (parseInt(String(y['전표ID']).slice(1), 10) || 0); }).forEach(function (v) {   // 입력 순
       var a = v['계정'] || '', nm = String(v['헌금자'] || '').trim() || '무명', key = v['매칭키'] || ('n:' + nm), amt = Number(v['금액']) || 0;
       var A = byAcc[a] = byAcc[a] || { list: [], idx: {} };
       if (A.idx[key] == null) { A.idx[key] = A.list.length; A.list.push({ name: nm, amt: 0 }); }
@@ -754,7 +754,8 @@ window.FinWeekly = (function () {
     var lines = [];
     order.forEach(function (a) {
       var A = byAcc[a]; if (!A) return;
-      var list = A.list.slice().sort(function (x, y) { return x.name.localeCompare(y.name, 'ko'); });
+      // 2026-12-06 담임목사: "헌금자 표기는 입력 순으로 해야 장부와 맞출 수 있다" → 이름순 정렬을 빼고 입력 순(전표 번호 순) 그대로
+      var list = A.list;
       lines.push({ h: true, name: a, amt: list.reduce(function (s, x) { return s + x.amt; }, 0), n: list.length });
       list.forEach(function (x) { lines.push({ name: x.name, amt: x.amt }); });
     });

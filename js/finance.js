@@ -821,7 +821,9 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       loading(box);
       ensureVouchers().then(function () {
         showAccTot();
-        var list = M.vouchers.filter(function (x) { return fmtD(x['일자']) === d && String(x['종류']) === '헌금'; });
+        // 입력한 순서(전표 번호 순) — 2026-12-06 담임목사: "헌금자 표기는 입력 순으로 해야 장부와 맞출 수 있다". 수정해도 번호는 그대로라 자리가 그대로다.
+        var list = M.vouchers.filter(function (x) { return fmtD(x['일자']) === d && String(x['종류']) === '헌금'; })
+          .sort(function (a, b) { return (parseInt(String(a['전표ID']).slice(1), 10) || 0) - (parseInt(String(b['전표ID']).slice(1), 10) || 0); });
         var tot = list.reduce(function (s, x) { return s + (Number(x['금액']) || 0); }, 0);
         if (!list.length) { box.innerHTML = '<div class="fin-card"><b>' + esc(d) + '</b> 헌금 내역이 없습니다.</div>'; return; }
         var byId = {}; list.forEach(function (x) { byId[x['전표ID']] = x; });
