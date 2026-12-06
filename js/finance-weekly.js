@@ -151,6 +151,9 @@ window.FinWeekly = (function () {
       '.wk-pet-ed tr.wk-dragging td{background:#FBEDEA!important}',
       '.wk-x{border:0;background:none;color:#A7A6A3;cursor:pointer;font-size:1rem;padding:2px 6px}.wk-x:hover{color:#C62828}',
       '.wk-nx{font-weight:700}.wk-nx:hover{color:#111}',
+      '.wk-rc-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}',
+      '.wk-rc-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid #E5E4E1;border-radius:2px;padding:0 0 0 6px;font-size:.75rem;background:#fff}.wk-rc-chip a{color:#C62828;text-decoration:none}.wk-rc-chip .wk-x{font-size:.8rem;padding:0 4px}',
+      '.wk-rc-add{display:inline-flex;align-items:center;border:1px dashed #BDBDBD;border-radius:2px;padding:1px 7px;font-size:.75rem;color:#565552;cursor:pointer;white-space:nowrap}.wk-rc-add:hover{border-color:#111;color:#111}',
       '.wk-rt{position:relative;display:block;height:16px;background:#F2F2F2;border-radius:2px;overflow:hidden;min-width:90px}',
       '.wk-rt i{position:absolute;left:0;top:0;bottom:0;background:#BDBDBD}',
       '.wk-rt.over i{background:#C62828}',
@@ -369,6 +372,7 @@ window.FinWeekly = (function () {
       function ledEl() { var e = main.querySelector('#wkLed'); return e && e.isConnected ? e : null; }
       function preview() {
         var rows = petRows(X, online);
+        signDraftReceipts(rows, function () { preview(); var b = main.querySelector('#wkBody'); if (b && b._wk && b._wk.rerender && view === 'petition') b._wk.rerender(); });
         if (shouldSync(X, state.sunday)) ledgerSync(X, state.sunday, rows, ledEl);
         if (!state.fill) rep = buildForm(X, fyR, rows);   // 결의서를 고치면 재정보고서 지출 칸도 따라 바뀐다
         scaler.innerHTML = '<div class="wk-doc">' +
@@ -1086,13 +1090,25 @@ window.FinWeekly = (function () {
     var rows = draftRows(X, sun), dl = datalists(X, esc);
     var savedRaw = (X.M.settings || {})['petition_' + sun], savedAt = '';
     try { savedAt = savedRaw ? (JSON.parse(savedRaw).at || '') : ''; } catch (e) { savedAt = ''; }
+    // 직접 쓴 줄의 영수증 (2026-12-06 담임목사: "직접 지출결의서를 작성하는데 영수증 첨부하는 곳이 없습니다")
+    //   청원 영수증과 같은 곳(fin-receipts, 청원자 · 재정 담당자만 보는 서명 주소)에 올리고, 주소는 그 줄에 담아 결의서와 함께 저장한다.
+    function rcptCell(r, i) {
+      var list = r.receipts || [];
+      return '<div class="wk-rc-l">' + list.map(function (u, j) {
+        var pdf = /\.pdf(\?|$)/i.test(u);
+        return '<span class="wk-rc-chip"><a href="' + esc(rsig(u)) + '" target="_blank" rel="noopener">' + (pdf ? 'PDF' : '영수증') + ' ' + (j + 1) + '</a><button class="wk-x" data-rdel="' + i + ':' + j + '" title="이 영수증 떼기">✕</button></span>';
+      }).join('') +
+        '<label class="wk-rc-add" title="영수증 사진이나 PDF를 붙입니다">📎 영수증 붙이기<input type="file" accept="image/*,application/pdf" multiple data-rup="' + i + '" hidden></label>' +
+        (list.length ? ' <label class="wk-rp" title="끄면 이 줄의 영수증은 인쇄하지 않습니다"><input type="checkbox" data-rnp="' + i + '"' + (r.noRcpt ? '' : ' checked') + '> 영수증 인쇄</label>' : '') +
+        '</div>';
+    }
     function rowHTML(r, i) {
       var ro = String(r.src || '').indexOf('o:') === 0;
       if (ro) return '';
       return '<tr data-i="' + i + '" data-key="' + esc(rowKey(r)) + '">' + mvCell() +
         '<td><input data-k="gwan" list="wkGwanList" value="' + esc(r.gwan) + '"></td>' +
         '<td><input data-k="hang" list="' + hangListId(dl.tree, r.gwan) + '" value="' + esc(r.hang) + '"></td>' +
-        '<td><input data-k="text" value="' + esc(r.text) + '"></td>' +
+        '<td><input data-k="text" value="' + esc(r.text) + '">' + rcptCell(r, i) + '</td>' +
         '<td><input data-k="amount" class="n" inputmode="numeric" value="' + (r.amount ? won(r.amount) : '') + '"></td>' +
         '<td><input data-k="note" value="' + esc(r.note) + '"></td>' +
         '<td class="rate" data-h="' + esc(r.hang) + '"></td>' +
@@ -1166,6 +1182,27 @@ window.FinWeekly = (function () {
         c.refreshRates(); clearTimeout(box._wkPv); box._wkPv = setTimeout(c.preview, 250);
         autoSave(box, 800);
       });
+      box.addEventListener('change', function (e) {   // 직접 쓴 줄: 영수증 올리기 · 인쇄 켜고 끄기
+        var t0 = e.target, c0 = box._wk; if (!c0) return;
+        if (t0.getAttribute && t0.getAttribute('data-rup') != null) {
+          var ri = Number(t0.getAttribute('data-rup')), row = c0.rows[ri], files = [].slice.call(t0.files || []);
+          if (!row || !files.length) return;
+          if (!(window.ChurchUpload && window.ChurchUpload.isReady && window.ChurchUpload.isReady())) { alert('영수증을 올릴 수 없습니다(파일 서버 준비 전). 잠시 뒤 다시 해 주세요.'); return; }
+          var lab = t0.closest('label'); if (lab) lab.firstChild.textContent = '올리는 중… ';
+          files.reduce(function (pr, f) {
+            return pr.then(function () { return window.ChurchUpload.upload(f, { folder: 'fin-receipts', compress: true }).then(function (up) { (row.receipts = row.receipts || []).push(up.url); }); });
+          }, Promise.resolve()).then(function () {
+            autoSave(box, 0); c0.rerender(); c0.preview();
+          }).catch(function (er) { alert('영수증을 올리지 못했습니다: ' + er.message); c0.rerender(); });
+          return;
+        }
+        if (t0.getAttribute && t0.getAttribute('data-rnp') != null) {
+          var r2 = c0.rows[Number(t0.getAttribute('data-rnp'))]; if (!r2) return;
+          if (t0.checked) delete r2.noRcpt; else r2.noRcpt = true;
+          autoSave(box, 0); c0.preview();
+          return;
+        }
+      });
       box.addEventListener('change', function (e) {   // 영수증 인쇄 켜고 끄기
         var t = e.target, id = t.getAttribute && t.getAttribute('data-rp'); if (!id) return;
         var c = box._wk, ov = ovrOf(c.X, c.sun); ov[id] = ov[id] || {};
@@ -1209,6 +1246,12 @@ window.FinWeekly = (function () {
       box.addEventListener('click', function (e) {
         var c = box._wk, t = e.target;
         if (t.getAttribute('data-del') != null) { c.rows.splice(Number(t.getAttribute('data-del')), 1); autoSave(box, 0); c.rerender(); c.preview(); }
+        else if (t.getAttribute('data-rdel') != null) {
+          var pr = t.getAttribute('data-rdel').split(':'), rr = c.rows[Number(pr[0])];
+          if (!rr || !confirm('이 영수증을 이 줄에서 뗄까요?')) return;
+          rr.receipts.splice(Number(pr[1]), 1); if (!rr.receipts.length) { delete rr.receipts; delete rr.noRcpt; }
+          autoSave(box, 0); c.rerender(); c.preview();
+        }
         // 다음 주로 넘기기 (2026-12-06 담임목사: "다음 주로 넘길 수 있는 기능이 있어야 합니다. 이번 주는 지출이 끝났습니다.")
         else if (t.getAttribute('data-nextrow') != null) {
           var ri = Number(t.getAttribute('data-nextrow')), row = c.rows[ri], nx = addDays(c.sun, 7);
@@ -1359,9 +1402,22 @@ window.FinWeekly = (function () {
     return html;
   }
   // ── 영수증 첨부 쪽(세로 A4, 한 쪽에 2장) ──
+  // 직접 쓴 줄의 영수증 주소 → 서명 주소(보일 때만). 온라인 청원 영수증은 읽을 때 이미 바뀌어 온다.
+  var rsigMap = {};
+  function rsig(u) { return rsigMap[u] || u; }
+  function signDraftReceipts(rows, then) {
+    var need = [];
+    (rows || []).forEach(function (r) { if (String(r.src || '').indexOf('o:') === 0) return; (r.receipts || []).forEach(function (u) { if (!rsigMap[u]) need.push(u); }); });
+    if (!need.length || !(window.ChurchUpload && window.ChurchUpload.receiptUrls)) return;
+    window.ChurchUpload.receiptUrls(need).then(function (m) {
+      var got = false; Object.keys(m || {}).forEach(function (k) { rsigMap[k] = m[k]; got = true; });
+      need.forEach(function (u) { if (!rsigMap[u]) rsigMap[u] = u; });
+      if (got && then) then();
+    }).catch(function () { need.forEach(function (u) { rsigMap[u] = u; }); });
+  }
   function receiptPages(X, rows) {
     var won = X.won, esc = X.esc, items = [];
-    rows.forEach(function (r) { if (r.noRcpt) return; (r.receipts || []).forEach(function (u) { items.push({ u: u, r: r }); }); });   // 「영수증 인쇄」를 끈 줄은 뺀다
+    rows.forEach(function (r) { if (r.noRcpt) return; (r.receipts || []).forEach(function (u) { items.push({ u: rsig(u), r: r }); }); });   // 「영수증 인쇄」를 끈 줄은 뺀다
     var html = '';
     for (var i = 0; i < items.length; i += 2) {
       html += '<div class="wk-page wk-pet wk-rcp"><div class="rh">지출결의서 영수증 첨부 · ' + dt(state.sunday).getFullYear() + '년 ' + weekName(state.sunday) + '</div>' +
