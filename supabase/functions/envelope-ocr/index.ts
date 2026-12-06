@@ -6,6 +6,7 @@
 //  · AI 키: 재정관리 ▸ 설정 ▸ AI 키 에서 넣은 것(fin_ai_keys, service role 로만 읽음).
 //    없으면 서버 비밀키 ANTHROPIC_API_KEY / GEMINI_API_KEY (상담 AI 와 같은 키).
 //  · 그림은 저장하지 않는다. 읽은 결과만 돌려준다.
+//  · 매주 헌금봉투(2026-12-07): 1년용 · 달마다 1주~5주 칸. kind=weekly, item, weeks[{month, week, amount, confirmed}].
 //  · 월정 헌금봉투(2026-12-06): 1년용 · 항목마다 한 장(십일조 · 건축헌금 · 선교헌금). kind=yearly, item, months[{month, amount, paid_*, confirmed}].
 //    이름 · 배우자는 「이름 · QR 스티커」(인쇄 글자)로 붙는다 — QR 은 화면(finance-sticker.js)이 따로 읽는다.
 //  · 글씨 학습(2026-12-06): 이름을 달리 읽을 수 있는 후보(name_alts)도 돌려준다. 학습 · 맞추기는 화면(finance-envelope.js)과
@@ -39,13 +40,17 @@ const ITEMS = ["십일조", "감사헌금", "생일감사헌금", "일천번예�
 const YEARLY_ITEMS = ["십일조", "건축헌금", "선교헌금"];
 
 const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니다. 손으로 적은 내용을 읽어 JSON 하나만 돌려주세요(설명 글 없이).
-봉투는 두 가지입니다.
+봉투는 세 가지입니다.
  (가) 공용 「헌금봉투」 — 아래 짜임 그대로. kind 는 "common".
  (나) 1년 동안 쓰는 「월정 헌금」 봉투 — 맨 위 검은 띠 「월정 헌금」, 큰 제목이 항목 하나(${YEARLY_ITEMS.join(" / ")}), 「□□년」,
      그 아래 「이름 · QR 스티커 붙이는 곳」 — 스티커에 인쇄된 「이름」과 그 아래 「(배우자)」를 name · spouse 로 읽습니다(스티커가 없으면 그 자리에 손으로 적은 이름(배우자)). QR 은 읽지 않아도 됩니다.
      표는 1월~12월 열두 줄 [월][금액(손글씨 숫자)][드린 날 □월 □일][확인(재정부 도장)].
      이 봉투면 kind 는 "yearly", item 에 제목 항목, year 에 적힌 해(두 자리면 그대로), months 에 금액이 적힌 달만
      [{"month":1,"amount":300000,"paid_month":1,"paid_day":5,"confirmed":true}] (confirmed = 확인 칸에 도장 · 서명이 있음). items 는 [] 로 둡니다.
+ (다) 1년 동안 쓰는 「매주 헌금」 봉투 — 맨 위 검은 띠 「매주 헌금」, 제목 · 「□□년」 · 이름 · QR 스티커 자리는 (나)와 같습니다.
+     표는 [월(1월~12월)] 줄마다 [1주][2주][3주][4주][5주] 다섯 칸(그 달 몇째 주일). 칸 안에 손글씨 금액, 칸 오른쪽 위 작은 네모는 재정부 확인(✓ · 도장).
+     이 봉투면 kind 는 "weekly", item 에 제목 항목, year 에 적힌 해, weeks 에 금액이 적힌 칸만 [{"month":1,"week":2,"amount":100000,"confirmed":false}]
+     (confirmed = 그 칸의 작은 네모에 표시가 있음). items 와 months 는 [] 로 둡니다.
 봉투 짜임: 「드린 날 □□월 □□일」, 「이름」 네 칸(한 칸에 한 글자), 「배우자」 네 칸(부부가 함께 드릴 때), 「드린 방법 □현금 □온라인(계좌이체)」,
 그리고 표 — 줄마다 [구분(일반헌금 · 특별헌금 · 목적헌금 · 절기헌금 세로 글자, 읽지 않아도 됨)][✓칸][헌금 항목][금액: 한 칸에 숫자 하나 □,□□□,□□□원], 맨 아래 「합 계」 줄.
 인쇄된 항목(위에서부터): ${ITEMS.join(", ")}.
@@ -58,6 +63,7 @@ const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니�
 - 확실하지 않은 글자 · 숫자가 있으면 unclear 배열에 무엇이 불확실한지 짧게 적습니다(예: "십일조 금액 둘째 자리").
 - 봉투가 아니거나 비어 있으면 {"blank": true}.
 형식(공용): {"kind":"common","month":12,"day":6,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":"cash","items":[{"label":"십일조","amount":100000,"other":""}],"total":100000,"unclear":[]}
+형식(매주): {"kind":"weekly","item":"십일조","year":27,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":null,"items":[],"months":[],"weeks":[{"month":1,"week":1,"amount":100000,"confirmed":true}],"unclear":[]}
 형식(월정): {"kind":"yearly","item":"십일조","year":27,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":null,"items":[],"months":[{"month":1,"amount":300000,"paid_month":1,"paid_day":5,"confirmed":true}],"unclear":[]}`;
 
 async function getUser(token: string) {
@@ -96,7 +102,7 @@ async function readAnthropic(key: string, model: string, b64: string) {
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: model || "claude-haiku-5-5", max_tokens: 1200,
+      model: model || "claude-haiku-5-5", max_tokens: 3000,
       messages: [{ role: "user", content: [
         { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } },
         { type: "text", text: PROMPT },
