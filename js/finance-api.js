@@ -309,6 +309,8 @@ window.WPF = (function () {
           '&week_sunday=gte.' + encodeURIComponent(f0) + '&week_sunday=lte.' + encodeURIComponent(t0) + '&status=neq.cancelled&order=week_sunday.desc,id.desc&limit=3000')
           .then(function (rows) { return { ok: true, rows: rows || [] }; });
       }
+      case 'movePetition':   // 온라인 청원을 다른 주 결의서로 (supabase/20261206_1700_fin_petition_move.sql)
+        return rpc('fin_petition_move', { p_id: Number(params.id), p_week: params.week }).then(function (r) { return r || { ok: true }; });
       case 'reviewPetition':
         return rpc('fin_petition_review', { p_id: Number(params.id), p_status: params.status, p_note: params.note || '' }).then(function () { return { ok: true }; });
       case 'markPetitionsPaid':   // 당회장 도장 찍힌 지출결의서 인쇄 → 지급 완료 (supabase/20261124_1000_fin_petition_paid.sql)
