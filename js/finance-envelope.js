@@ -312,7 +312,7 @@ window.FinEnvelope = (function () {
         '<div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px">' +
         '<label style="font-weight:700"><input type="checkbox" data-on' + (env.on ? ' checked' : '') + '> 넣기</label>' +
         (env.kind === 'yearly' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">월정 · 1년용</span>' : '') +
-        (env.kind === 'weekly' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">매주 · 1년용</span>' : '') +
+        (env.kind === 'weekly' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">월정 · 주마다</span>' : '') +
         '<label>이름 <input data-f="name" value="' + esc(env.name) + '" style="width:96px;padding:4px 6px"></label>' + nflag +
         '<label>배우자 <input data-f="spouse" value="' + esc(env.spouse) + '" style="width:96px;padding:4px 6px" placeholder="(없음)"></label>' +
         (sp ? (sp.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : '<span style="color:#B26A00">교적 없음</span>') : '') + howTag(env.spouseHow, env.rawSpouse, env.spouse) + suggTag(env.spouseSugg, 'spouse', env.spouse) +
@@ -395,7 +395,7 @@ window.FinEnvelope = (function () {
         e.items.forEach(function (it) {
           if (!act(it) || !(it.amt > 0)) return;
           vs.push({ date: date, type: '수입', kind: '헌금', account: it.acc, service: svc, payer: e.name + (e.spouse ? ' (' + e.spouse + ')' : ''), memberKey: m ? (m.key || '') : '',
-            amount: it.amt, method: e.method === 'online' ? '통장' : '현금', memo: '봉투 스캔' + (it.fm ? (it.wk ? '(매주 ' + it.fm + '월 ' + it.wk + '주분)' : '(월정 ' + it.fm + '월분)') : '') + (it.other ? ': ' + it.other : '') });
+            amount: it.amt, method: e.method === 'online' ? '통장' : '현금', memo: '봉투 스캔' + (it.fm ? (it.wk ? '(월정 ' + it.fm + '월 ' + it.wk + '주분)' : '(월정 ' + it.fm + '월분)') : '') + (it.other ? ': ' + it.other : '') });
         });
       });
       var dups = p.filter(function (e) { return e.dup; }).length;
@@ -417,7 +417,7 @@ window.FinEnvelope = (function () {
     function yearDup(env, it) {   // 같은 사람 · 계정 · 「N월분」 전표가 이미 있으면
       return (C.M.vouchers || []).some(function (x) {
         return String(x['종류']) === '헌금' && String(x['계정']) === it.acc && String(x['헌금자'] || '').replace(/\s*\(.*\)$/, '').trim() === env.name &&
-          new RegExp(it.wk ? '매주 ' + it.fm + '월 ' + it.wk + '주분' : '월정 ' + it.fm + '월분').test(String(x['적요'] || ''));
+          new RegExp(it.wk ? '(월정|매주) ' + it.fm + '월 ' + it.wk + '주분' : '월정 ' + it.fm + '월분').test(String(x['적요'] || ''));
       });
     }
     function isDup(C2, env) {

@@ -537,15 +537,15 @@
   //   data/envelopes/*.html(봉투 시안)을 불러와 고른 항목 · 연도 · 장수로 바꿔 인쇄(→ PDF 로 저장)한다.
   // ====================================================================
   var ENVS = [
-    { k: 'monthly', t: '월정 헌금봉투', d: '1년용 · 달마다 한 줄 · 105×220mm', items: true },
-    { k: 'weekly', t: '매주 헌금봉투', d: '1년용 · 달마다 1~5주 칸 · 105×220mm', items: true },
+    // 2026-12-07 담임목사: "월정 헌금이라고 해서 매월 한번 하지 않습니다. 매주 십일조를 할 수 있습니다." → 월정 봉투가 달마다 1~5주 칸(따로 있던 매주 봉투는 합침)
+    { k: 'monthly', t: '월정 헌금봉투', d: '1년용 · 달마다 1~5주 칸 · 105×220mm', items: true },
     { k: 'common-small', t: '공용 헌금봉투 (소봉투)', d: '한 번 쓰는 봉투 · 105×220mm' },
     { k: 'common', t: '공용 헌금봉투', d: '한 번 쓰는 봉투 · 105×190mm' }
   ];
   var ENV_ITEMS = ['십일조', '건축헌금', '선교헌금'];
   function envprint(panel) {
     var st = { k: 'monthly', items: ENV_ITEMS.slice(), year: String(C.M.fy % 100), n: 1 };
-    try { var sv = JSON.parse(localStorage.getItem('finEnvPrint') || 'null'); if (sv) { st.k = sv.k || st.k; st.items = sv.items || st.items; st.n = sv.n || 1; } } catch (e) { /* 처음 */ }
+    try { var sv = JSON.parse(localStorage.getItem('finEnvPrint') || 'null'); if (sv) { st.k = (sv.k === 'weekly' ? 'monthly' : sv.k) || st.k; st.items = sv.items || st.items; st.n = sv.n || 1; } } catch (e) { /* 처음 */ }
     function E() { return ENVS.filter(function (x) { return x.k === st.k; })[0]; }
     panel.innerHTML = card('<h3 style="margin:0 0 6px">헌금봉투 인쇄</h3>' + help('봉투를 고르고 「인쇄 / PDF로 저장」을 누르십시오. 인쇄 창에서 프린터 대신 「PDF로 저장」을 고르면 파일로 받습니다(인쇄소에 넘길 때). 인쇄할 때 용지는 봉투 크기, 여백은 「없음」, 배율 100%로 하십시오.') +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:12px">' + ENVS.map(function (x) {
