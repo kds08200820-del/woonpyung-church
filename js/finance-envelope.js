@@ -204,13 +204,22 @@ window.FinEnvelope = (function () {
       env.name = rn.name; env.nameHow = rn.how; env.nameSugg = rn.sugg; env.autoName = rn.name;
       env.spouse = rs.name; env.spouseHow = rs.how; env.spouseSugg = rs.sugg; env.autoSpouse = rs.name;
       env.method = r.method === 'online' ? 'online' : (r.method === 'cash' ? 'cash' : '');
-      env.kind = r.kind === 'monthly' ? 'monthly' : 'common'; env.forMonth = Number(r.for_month) >= 1 && Number(r.for_month) <= 12 ? Number(r.for_month) : null;   // 월정 봉투: 몇 월분
+      env.kind = r.kind === 'yearly' ? 'yearly' : 'common';   // 월정(1년용 · 항목마다 한 장) 봉투
       env.month = r.month; env.day = r.day; env.total = r.total == null ? null : Number(r.total);
       env.unclear = Array.isArray(r.unclear) ? r.unclear : [];
       env.items = (Array.isArray(r.items) ? r.items : []).map(function (it) {
         var a0 = it.amount == null ? 0 : Math.round(Number(it.amount) || 0), c0 = accFor(it.label, it.other, incAccs);
         return { label: String(it.label || ''), other: String(it.other || ''), amt: a0, amt0: a0, acc: c0, acc0: c0 };
       });
+      if (env.kind === 'yearly') {   // 1월~12월 줄 → 달마다 한 줄. 이미 넣은 달 · 확인 도장 찍힌 달은 처음에 끈다(drawCard)
+        var acc = accFor(r.item, '', incAccs);
+        env.items = (Array.isArray(r.months) ? r.months : []).filter(function (m) { return Number(m.month) >= 1 && Number(m.month) <= 12; }).map(function (m) {
+          var a0 = m.amount == null ? 0 : Math.round(Number(m.amount) || 0);
+          return { label: String(r.item || ''), other: '', fm: Number(m.month), amt: a0, amt0: a0, acc: acc, acc0: acc, confirmed: !!m.confirmed,
+            pd: (m.paid_month && m.paid_day) ? m.paid_month + '/' + m.paid_day : '' };
+        });
+        env.total = null;
+      }
       if (!env.items.length) env.items.push({ label: '', other: '', amt: 0, acc: '' });
     }
 
@@ -271,19 +280,22 @@ window.FinEnvelope = (function () {
       var sum1 = env.items.reduce(function (a, it) { return a + (Number(it.amt) || 0); }, 0);
       var bad = [];
       if (env.total != null && env.total !== sum1) bad.push('봉투의 합계 ' + won(env.total) + '원 ≠ 항목 합 ' + won(sum1) + '원');
-      if (env.items.some(function (it) { return !it.acc; })) bad.push('항목(계정)을 골라 주세요');
-      if (env.items.some(function (it) { return !(it.amt > 0); })) bad.push('금액이 없는 줄이 있습니다');
+      if (env.items.some(function (it) { return act(it) && !it.acc; })) bad.push('항목(계정)을 골라 주세요');
+      if (env.items.some(function (it) { return act(it) && !(it.amt > 0); })) bad.push('금액이 없는 줄이 있습니다');
       if (!env.name) bad.push('이름을 적어 주세요');
       if (env.nameHow === 'similar' && env.name === env.autoName) bad.push('비슷한 이름으로 맞췄습니다 — 그림과 비교해 주세요');
       if (!env.method) bad.push('드린 방법 표시 없음(현금으로 넣음)');
-      if (env.kind === 'monthly' && !env.forMonth) bad.push('월정 봉투인데 몇 월분인지 없습니다');
+      if (env.kind === 'yearly') {
+        env.items.forEach(function (it) { if (it.fm && it.on == null) { it.dup = yearDup(env, it); it.on = !it.dup && !it.confirmed; } });
+        if (!env.items.some(function (it) { return it.on; })) bad.push('새로 적은 달이 없습니다(모두 이미 넣었거나 확인 도장이 있음)');
+      }
       if (env.month && env.day && st.date) { var sm = Number(st.date.slice(5, 7)), sd = Number(st.date.slice(8, 10)); if (Number(env.month) !== sm || Number(env.day) !== sd) bad.push('봉투 날짜 ' + env.month + '월 ' + env.day + '일'); }
-      env.dup = isDup(C, env);
+      env.dup = env.kind === 'yearly' ? false : isDup(C, env);
       el.innerHTML = '<div style="' + box + (bad.length || (env.unclear && env.unclear.length) ? ';border-left:4px solid #C62828' : ';border-left:4px solid #2E7D32') + (env.on ? '' : ';opacity:.6') + '">' + pic +
         '<div style="flex:1;min-width:0;font-size:.88rem">' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px">' +
         '<label style="font-weight:700"><input type="checkbox" data-on' + (env.on ? ' checked' : '') + '> 넣기</label>' +
-        (env.kind === 'monthly' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">월정</span><label><select data-f="forMonth" style="padding:4px 6px"><option value="">(월분 없음)</option>' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return '<option value="' + m + '"' + (env.forMonth === m ? ' selected' : '') + '>' + m + '월분</option>'; }).join('') + '</select></label>' : '') +
+        (env.kind === 'yearly' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">월정 · 1년용</span>' : '') +
         '<label>이름 <input data-f="name" value="' + esc(env.name) + '" style="width:96px;padding:4px 6px"></label>' + nflag +
         '<label>배우자 <input data-f="spouse" value="' + esc(env.spouse) + '" style="width:96px;padding:4px 6px" placeholder="(없음)"></label>' +
         (sp ? (sp.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : '<span style="color:#B26A00">교적 없음</span>') : '') + howTag(env.spouseHow, env.rawSpouse, env.spouse) + suggTag(env.spouseSugg, 'spouse', env.spouse) +
@@ -291,7 +303,9 @@ window.FinEnvelope = (function () {
         '<button class="btn" data-reread style="margin-left:auto;padding:4px 10px;font-size:.8rem">다시 읽기</button></div>' +
         '<table class="fin-table" style="font-size:.86rem"><thead><tr><th>봉투 항목</th><th>장부 계정</th><th class="num">금액</th><th></th></tr></thead><tbody>' +
         env.items.map(function (it, k) {
-          return '<tr data-k="' + k + '"><td>' + esc(it.label || '') + (it.other ? ' <small style="color:#565552">(' + esc(it.other) + ')</small>' : '') + '</td>' +
+          var lab = it.fm ? '<label><input type="checkbox" data-f="yon"' + (it.on ? ' checked' : '') + '> <b>' + it.fm + '월</b> ' + esc(it.label || '') + '</label>' + (it.pd ? ' <small style="color:#898885">드린 날 ' + esc(it.pd) + '</small>' : '') +
+            (it.dup ? ' <small style="color:#898885">이미 넣음</small>' : (it.confirmed ? ' <small style="color:#898885">확인 도장 있음</small>' : '')) : esc(it.label || '') + (it.other ? ' <small style="color:#565552">(' + esc(it.other) + ')</small>' : '');
+          return '<tr data-k="' + k + '"' + (it.fm && !it.on ? ' style="opacity:.5"' : '') + '><td>' + lab + '</td>' +
             '<td><select data-f="acc" style="padding:4px 6px' + (it.acc ? '' : ';border-color:#C62828') + '"><option value="">(고르기)</option>' + incAccs.map(function (a) { return '<option' + (a === it.acc ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></td>' +
             '<td class="num"><input data-f="amt" inputmode="numeric" value="' + (it.amt ? won(it.amt) : '') + '" style="width:110px;text-align:right;padding:4px 6px"></td>' +
             '<td><button class="btn" data-del style="padding:2px 8px;font-size:.78rem" title="이 줄 빼기">×</button></td></tr>';
@@ -325,7 +339,7 @@ window.FinEnvelope = (function () {
           if (f === 'name') env.name = inp.value.replace(/\s/g, '');
           else if (f === 'spouse') env.spouse = inp.value.replace(/\s/g, '');
           else if (f === 'method') env.method = inp.value;
-          else if (f === 'forMonth') env.forMonth = inp.value ? Number(inp.value) : null;
+          else if (f === 'yon' && it) it.on = inp.checked;
           else if (f === 'acc' && it) it.acc = inp.value;
           else if (f === 'amt' && it) it.amt = Math.round(Number(String(inp.value).replace(/[^0-9]/g, '')) || 0);
           drawCard(env); sum();
@@ -343,7 +357,7 @@ window.FinEnvelope = (function () {
     function sum() {
       var s = body.querySelector('#ev_sum'); if (!s) return;
       var p = ready(), lines = 0, tot = 0;
-      p.forEach(function (e) { e.items.forEach(function (it) { if (it.amt > 0) { lines++; tot += it.amt; } }); });
+      p.forEach(function (e) { e.items.forEach(function (it) { if (act(it) && it.amt > 0) { lines++; tot += it.amt; } }); });
       var cnt = { ok: 0, blank: 0, err: 0, wait: 0 };
       st.envs.forEach(function (e) { if (e.state === 'ok') cnt.ok++; else if (e.state === 'blank') cnt.blank++; else if (e.state === 'err') cnt.err++; else cnt.wait++; });
       body.querySelector('#ev_cnt').textContent = '읽음 ' + cnt.ok + (cnt.blank ? ' · 빈 쪽 ' + cnt.blank : '') + (cnt.err ? ' · 못 읽음 ' + cnt.err : '') + (cnt.wait ? ' · 남음 ' + cnt.wait : '');
@@ -353,7 +367,7 @@ window.FinEnvelope = (function () {
     function put() {
       var p = ready(), m2 = body.querySelector('#ev_m2');
       var noName = p.filter(function (e) { return !e.name; }).length;
-      var noAcc = p.filter(function (e) { return e.items.some(function (it) { return it.amt > 0 && !it.acc; }); }).length;
+      var noAcc = p.filter(function (e) { return e.items.some(function (it) { return act(it) && it.amt > 0 && !it.acc; }); }).length;
       if (noName || noAcc) { alert((noName ? '이름이 없는 봉투 ' + noName + '장\n' : '') + (noAcc ? '계정을 고르지 않은 봉투 ' + noAcc + '장\n' : '') + '을 고친 뒤 넣어 주세요(넣지 않을 봉투는 「넣기」 칸을 끄세요).'); return; }
       var date = st.date, svc = st.svc || '';
       if (!/^\d{4}-\d\d-\d\d$/.test(date)) { alert('헌금 일자를 골라 주세요.'); return; }
@@ -361,9 +375,9 @@ window.FinEnvelope = (function () {
       p.forEach(function (e) {
         var m = findMem(C, e.name).mem;
         e.items.forEach(function (it) {
-          if (!(it.amt > 0)) return;
+          if (!act(it) || !(it.amt > 0)) return;
           vs.push({ date: date, type: '수입', kind: '헌금', account: it.acc, service: svc, payer: e.name + (e.spouse ? ' (' + e.spouse + ')' : ''), memberKey: m ? (m.key || '') : '',
-            amount: it.amt, method: e.method === 'online' ? '통장' : '현금', memo: '봉투 스캔' + (e.kind === 'monthly' ? '(월정' + (e.forMonth ? ' ' + e.forMonth + '월분' : '') + ')' : '') + (it.other ? ': ' + it.other : '') });
+            amount: it.amt, method: e.method === 'online' ? '통장' : '현금', memo: '봉투 스캔' + (it.fm ? '(월정 ' + it.fm + '월분)' : '') + (it.other ? ': ' + it.other : '') });
         });
       });
       var dups = p.filter(function (e) { return e.dup; }).length;
@@ -376,6 +390,13 @@ window.FinEnvelope = (function () {
         st.envs = st.envs.filter(function (e) { return e.state !== 'done'; });
         return Promise.all([C.reload(), teach(p)]).then(function () { draw(); say('✓ ' + n + '줄 · ' + won(t) + '원을 헌금 전표로 넣었습니다(' + date + '). 고친 글씨는 학습했습니다.', 'green'); });
       }).catch(function (er) { go.disabled = false; m2.style.color = '#A33A2A'; m2.textContent = '넣지 못했습니다: ' + er.message; });
+    }
+    function act(it) { return !(it.fm && !it.on); }   // 월정 봉투에서 끈 달은 넣지 않는다
+    function yearDup(env, it) {   // 같은 사람 · 계정 · 「N월분」 전표가 이미 있으면
+      return (C.M.vouchers || []).some(function (x) {
+        return String(x['종류']) === '헌금' && String(x['계정']) === it.acc && String(x['헌금자'] || '').replace(/\s*\(.*\)$/, '').trim() === env.name &&
+          new RegExp('월정 ' + it.fm + '월분').test(String(x['적요'] || ''));
+      });
     }
     function isDup(C2, env) {
       var tot = env.items.reduce(function (a, it) { return a + (Number(it.amt) || 0); }, 0);
