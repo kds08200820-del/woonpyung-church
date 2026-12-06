@@ -700,7 +700,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<div class="form-field"><label>일자</label><input type="date" id="o_date" value="' + today() + '"></div>' +
       '<div class="form-field"><label>예배</label><select id="o_svc">' + svcOptions() + '</select></div>' +
       '<div class="form-field"><label>계좌</label><select id="o_method"><option>현금</option><option>통장</option></select></div>' +
-      '<div class="form-field"><label>계정이름</label><select id="o_acc">' + accOptions('수입', '헌금') + '</select></div>' +
+      '<div class="form-field"><label>계정이름</label><div id="o_acc_wrap" style="display:flex;gap:0;position:relative;align-items:center"><input type="text" id="o_acc_name" autocomplete="off" lang="ko" inputmode="text" placeholder="계정 이름 → 선택" style="flex:1"><button type="button" class="btn btn-line" id="o_acc_btn" style="padding:4px 9px;margin-right:6px;font-size:.9rem" title="전체 보기">🔍</button></div><input type="hidden" id="o_acc"></div>' +
       '<div class="form-field"><label>이름</label><div style="position:relative"><input type="text" id="o_payer" autocomplete="off" lang="ko" inputmode="text" placeholder="이름 → 선택"></div><input type="hidden" id="o_key"><input type="hidden" id="o_spouseKey"></div>' +
       '<div class="form-field"><label class="sw" style="display:flex;align-items:center;gap:5px;cursor:pointer" title="체크하면 헌금자의 배우자를 자동으로 채웁니다"><input type="checkbox" id="o_couple_top" style="width:auto;margin:0"> 배우자 (부부)</label><div style="position:relative"><input type="text" id="o_spouse" autocomplete="off" lang="ko" inputmode="text" placeholder="부부 함께 시 자동"></div><input type="hidden" id="o_spouse_key"></div>' +
       '<div class="form-field"><label>금액</label><input type="text" id="o_amt" lang="ko" placeholder="0" style="text-align:right;font-weight:700"></div>' +
@@ -709,26 +709,67 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     var payerEl = panel.querySelector('#o_payer'), spouseEl = panel.querySelector('#o_spouse'), coupleTop = panel.querySelector('#o_couple_top');
     var lastPick = null;
     function focusAmt() { setTimeout(function () { var a = panel.querySelector('#o_amt'); if (a) { a.focus(); a.select(); } }, 0); }
-    setupMemberSearch(payerEl, panel.querySelector('#o_key'), function (m) {
+    // 계정이름 찾기 (2026-12-06 담임목사: "계정이름을 입력하여 검색될 수 있도록"). 한 번 고른 계정은 다음 전표에도 그대로 남는다.
+    var incAccs = M.accounts.filter(function (a) { return String(a['구분']) === '수입'; });
+    var accName = panel.querySelector('#o_acc_name'), accHidden = panel.querySelector('#o_acc');
+    function setAcc(nm) { accHidden.value = nm || ''; accName.value = nm || ''; }
+    setupAccountSearch(accName, accHidden, incAccs, panel.querySelector('#o_acc_wrap'), panel.querySelector('#o_acc_btn'), function (a) { accName.value = a['계정명']; setTimeout(function () { payerEl.focus(); }, 0); });
+    if (incAccs.length) setAcc(incAccs[0]['계정명']);
+    function accResolve() {   // 고르지 않고 이름만 친 경우: 같은 이름(또는 하나만 맞는) 계정
+      if (accHidden.value) return accHidden.value;
+      var q = accName.value.trim().replace(/^헌금-/, '');
+      if (!q) return '';
+      var ex = incAccs.filter(function (a) { return a['계정명'] === q; });
+      if (ex.length) return ex[0]['계정명'];
+      var part = incAccs.filter(function (a) { return String(a['계정명']).indexOf(q) >= 0; });
+      return part.length === 1 ? part[0]['계정명'] : '';
+    }
+    // 배우자 찾기 (2026-12-06 담임목사: "부부연동을 누르면 부부연동이 되어야 하는데 안 된다")
+    //   교적의 배우자 칸 → 배우자 열쇠 → 상대가 나를 배우자로 적은 것 → 같은 세대의 세대주 · 배우자 순서로 찾는다.
+    function spouseOf(m) {
+      if (!m) return '';
+      if (m.spouse) return String(m.spouse).trim();
+      var all = M.members || [];
+      if (m.spouseKey) { var k = all.filter(function (x) { return x.key === m.spouseKey; })[0]; if (k) return k.name; }
+      var back = all.filter(function (x) { return x.key !== m.key && ((m.key && x.spouseKey === m.key) || (x.spouse && x.spouse === m.name)); });
+      if (back.length === 1) return back[0].name;
+      if (m.head) {
+        var fam = all.filter(function (x) { return x.key !== m.key && x.head === m.head; });
+        var heads = /^(신앙)?세대주$/, sp = /^배우자$/;
+        var other = heads.test(m.rel || '') ? fam.filter(function (x) { return sp.test(x.rel || ''); }) : (sp.test(m.rel || '') ? fam.filter(function (x) { return heads.test(x.rel || ''); }) : []);
+        if (other.length === 1) return other[0].name;
+      }
+      return '';
+    }
+    function pickPayer(m) {
       panel.querySelector('#o_spouseKey').value = (m && m.spouseKey) || '';
-      lastPick = m ? { name: m.name, spouse: m.spouse || '' } : null;
-      if (coupleTop.checked && m && m.spouse) spouseEl.value = m.spouse;  // 부부 함께 → 배우자칸 자동 채움
-      focusAmt();
+      lastPick = m ? { name: m.name, spouse: spouseOf(m) } : null;
+      if (coupleTop.checked) spouseEl.value = (lastPick && lastPick.spouse) || '';  // 부부 함께 → 배우자칸 자동 채움(없으면 비움)
+    }
+    setupMemberSearch(payerEl, panel.querySelector('#o_key'), function (m) { pickPayer(m); focusAmt(); });
+    // 목록에서 고르지 않고 이름을 다 쳤을 때: 같은 이름이 한 분뿐이면 고른 것으로 본다
+    payerEl.addEventListener('change', function () {
+      if (panel.querySelector('#o_key').value) return;
+      var nm = payerEl.value.trim(), hits = (M.members || []).filter(function (x) { return x.name === nm; });
+      if (hits.length === 1) { panel.querySelector('#o_key').value = hits[0].key || ''; pickPayer(hits[0]); }
     });
     setupMemberSearch(spouseEl, panel.querySelector('#o_spouse_key'), function () { focusAmt(); }); // 배우자 직접 검색/선택
-    coupleTop.addEventListener('change', function () { if (coupleTop.checked && lastPick && lastPick.spouse && !spouseEl.value.trim()) spouseEl.value = lastPick.spouse; });
+    coupleTop.addEventListener('change', function () { if (coupleTop.checked && lastPick && lastPick.spouse && !spouseEl.value.trim()) spouseEl.value = lastPick.spouse; if (!coupleTop.checked) { spouseEl.value = ''; panel.querySelector('#o_spouse_key').value = ''; } });
     var amt = panel.querySelector('#o_amt');
     amt.addEventListener('input', function () { var n = parseNum(amt.value); amt.value = n ? won(n) : ''; });
     function doAddOffering(v) {
       var msg = panel.querySelector('#o_msg');
       msg.style.color = '#898885'; msg.textContent = '저장 중…';
-      WPF.call('addVoucher', { voucher: v }).then(function () { msg.style.color = 'green'; msg.textContent = '✓ 추가됨'; panel.querySelector('#o_payer').value = ''; panel.querySelector('#o_key').value = ''; panel.querySelector('#o_spouseKey').value = ''; panel.querySelector('#o_spouse').value = ''; panel.querySelector('#o_spouse_key').value = ''; amt.value = ''; panel.querySelector('#o_memo').value = ''; M.loaded = false; loadToday(v.date); panel.querySelector('#o_payer').focus(); }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = e.message; });
+      WPF.call('addVoucher', { voucher: v }).then(function () { msg.style.color = 'green'; msg.textContent = '✓ 추가됨'; panel.querySelector('#o_payer').value = ''; panel.querySelector('#o_key').value = ''; panel.querySelector('#o_spouseKey').value = ''; panel.querySelector('#o_spouse').value = ''; panel.querySelector('#o_spouse_key').value = ''; lastPick = null; /* 금액은 남김 */ panel.querySelector('#o_memo').value = ''; M.loaded = false; loadToday(v.date); panel.querySelector('#o_payer').focus(); }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = e.message; });
     }
     function submitOffering() {
       var base = panel.querySelector('#o_payer').value.trim().replace(/\s*\([^)]*\)\s*$/, '');
       var spouse = panel.querySelector('#o_spouse').value.trim();
       var payerName = base + (spouse ? ' (' + spouse + ')' : '');
-      var v = { date: panel.querySelector('#o_date').value, type: '수입', kind: '헌금', account: panel.querySelector('#o_acc').value, service: panel.querySelector('#o_svc').value, payer: payerName, memberKey: panel.querySelector('#o_key').value, amount: parseNum(amt.value), method: panel.querySelector('#o_method').value, memo: panel.querySelector('#o_memo').value.trim() };
+      var acc = accResolve();
+      if (!acc) { var mm = panel.querySelector('#o_msg'); mm.style.color = '#A33A2A'; mm.textContent = '계정이름을 목록에서 고르세요.'; accName.focus(); return; }
+      setAcc(acc);
+      var v = { date: panel.querySelector('#o_date').value, type: '수입', kind: '헌금', account: acc, service: panel.querySelector('#o_svc').value, payer: payerName, memberKey: panel.querySelector('#o_key').value, amount: parseNum(amt.value), method: panel.querySelector('#o_method').value, memo: panel.querySelector('#o_memo').value.trim() };
       var msg = panel.querySelector('#o_msg');
       if (!v.date || !v.amount) { msg.style.color = '#A33A2A'; msg.textContent = '일자와 금액을 입력하세요.'; return; }
       // 교적 매칭 확인: 선택(매칭키)도 없고 이름이 교적에 없으면 → 등록 팝업
