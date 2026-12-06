@@ -143,6 +143,16 @@ window.WPF = (function () {
             services: (res[2] || []).filter(function (s) { return s.active !== false; }).map(function (s) { return { '예배명': s.name }; })
           };
         });
+      // 예배코드관리(2026-12-07): services 표 — 지우지 않고 active 로 숨긴다
+      case 'listServices':
+        return rest('GET', 'services?select=*&order=sort&limit=500').then(function (rows) { return { ok: true, services: rows || [] }; });
+      case 'addService':
+        return rest('POST', 'services', { name: params.name, sort: num(params.sort), active: true }, 'return=minimal').then(function () { return { ok: true }; });
+      case 'updateService': {
+        var sf = params.fields || {}, sp = {};
+        if (sf.name != null) sp.name = String(sf.name); if (sf.sort != null) sp.sort = num(sf.sort); if (sf.active != null) sp.active = !!sf.active;
+        return rest('PATCH', 'services?id=eq.' + encodeURIComponent(params.id), sp, 'return=minimal').then(function () { return { ok: true }; });
+      }
       case 'addAccount':
         return rest('POST', 'budget', { code: params.code, name: params.name, atype: params.atype, budget: num(params.budget), prev_budget: 0, prev_actual: 0 }, 'return=minimal').then(function () { return { ok: true }; });
       case 'updateAccount':

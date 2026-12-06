@@ -145,11 +145,14 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     }
     root.innerHTML = '<p class="qt-loading">권한 확인 중입니다…</p>';
     WPF.call('me').then(function (me) {
+      M.me = me;
       if (!me.canFinance) { root.innerHTML = msgCard('접근 권한이 없습니다', '재정관리는 관리자 승인을 받은 회원만 이용할 수 있습니다.'); return; }
       WPF.call('masters').then(function (m) {
         M.members = m.members || []; M.accounts = m.accounts || []; M.services = m.services || [];
         // 설정(시작 월·이월금·로고)을 먼저 읽은 뒤 회계연도를 정한다
         ensureSettings().then(function () {
+          // 재정장부 브라우저 인증(설정 ▸ 재정장부 브라우저인증관리): 켜져 있으면 등록한 브라우저에서만 연다
+          if (window.FinReports && !window.FinReports.browserAllowed(M, me)) { window.FinReports.browserGate(root, repCtx()); return; }
           M.fy = curFY(); render();
         });
       }).catch(function (e) { root.innerHTML = msgCard('불러오기 실패', e.message); });
@@ -456,17 +459,20 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     ['set:fy', '회계기수/결산'], ['set:carry', '초기이월금 등록'], ['set:lock', '마감관리'], ['set:rcp', '기부금영수증 설정'],
     ['wk_report', '주간 재정보고서'], ['wk_pet', '지출결의서 작성 · 인쇄'], ['wk_claims', '금주 청구 내역'], ['wk_regular', '정기 지출 등록'],
     ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'], ['envscan', '봉투 스캔 입력'], ['envsticker', '성도 QR 라벨인쇄'], ['aikey', 'AI 키'],
+    ['r:items', '항목별명세서'], ['r:summary', '본회계결산서 요약'], ['r:trial', '합계잔액시산표'], ['r:balance', '재무상태표'], ['r:income', '손익계산서'],
+    ['r:weekly', '헌금수입주계표'], ['r:years', '회계연도별 헌금/성도 현황'], ['r:monthly', '월별 헌금 현황'], ['r:fund', '자금명세서'], ['r:rank', '헌금자순위'],
+    ['r:bank', '계좌/외화 코드등록'], ['r:services', '예배코드관리'], ['r:approval', '결재선관리'], ['r:browser', '재정장부 브라우저인증관리'],
     ['go:gyojeok.html', '성도/거래처 목록'], ['go:gyojeok.html#perm', '권한관리']
   ];
   var OLD_TABS = { weekly: 'wk_report', recurring: 'wk_regular' };   // 예전 이름으로 들어와도 열리게
   var GROUPS = [
     { label: '홈', tab: 'home' },
-    { label: '기초코드등록', items: ['acct', 'soon:계좌/외화 코드등록', 'soon:예배코드관리', 'go:gyojeok.html', 'envsticker', 'set:carry', '|', 'depts'] },
+    { label: '기초코드등록', items: ['acct', 'r:bank', 'r:services', 'go:gyojeok.html', 'envsticker', 'set:carry', '|', 'depts'] },
     { label: '예산작성', items: ['budget'] },
     { label: '전표입력', items: ['offering', 'bulk', 'envscan', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
-    { label: '장부관리', items: ['finrep', 'wk_report', 'soon:자금명세서', 'ledger', 'gl', 'soon:헌금자순위', 'bulletin', 'givers', 'receipt', 'receiptlog'] },
-    { label: '결산/보고서', items: ['soon:항목별명세서', 'report', 'soon:본회계결산서 요약', 'soon:합계잔액시산표', 'soon:재무상태표', 'soon:손익계산서', 'soon:헌금수입주계표', 'soon:회계연도별 헌금/성도 현황', 'soon:월별 헌금 현황'] },
-    { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'aikey', 'soon:결재선관리', 'soon:재정장부 브라우저인증관리'] }
+    { label: '장부관리', items: ['finrep', 'wk_report', 'r:fund', 'ledger', 'gl', 'r:rank', 'bulletin', 'givers', 'receipt', 'receiptlog'] },
+    { label: '결산/보고서', items: ['r:items', 'report', 'r:summary', 'r:trial', 'r:balance', 'r:income', 'r:weekly', 'r:years', 'r:monthly'] },
+    { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'aikey', 'r:approval', 'r:browser'] }
   ];
   var tab = 'home', openTabs = ['home'];
   function tabLabel(k) {
@@ -569,6 +575,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     else if (tab === 'missing') renderMissing(p);
     else if (tab === 'envscan') renderEnvelope(p);
     else if (tab === 'envsticker') renderSticker(p);
+    else if (/^r:/.test(tab)) renderRep(p, tab.slice(2));
     else if (tab === 'aikey') renderAiKey(p);
     else if (tab === 'ledger') renderLedger(p);
     else if (tab === 'givers') renderGivers(p);
@@ -656,6 +663,18 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     if (!window.FinSticker) { panel.innerHTML = msgCard('불러오기 실패', '봉투 스티커 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
     loading(panel);
     ensureVouchers().then(function () { window.FinSticker.render(panel, envCtx()); }).catch(function (e) { panel.innerHTML = msgCard('불러오기 실패', e.message); });
+  }
+  // 「준비 중」이던 화면 14개(2026-12-07 담임목사: "준비 중인 것들을 다 활성화 하세요") — js/finance-reports.js
+  function repCtx() {
+    return { M: M, me: M.me, esc: esc, won: won, fmtD: fmtD, pad2: pad2, today: today, call: function (a, q) { return WPF.call(a, q); },
+      ensureVouchers: ensureVouchers, ensureBudget: ensureBudget, ensureSettings: ensureSettings, fyRange: fyRange, fyOfDate: fyOfDate,
+      carryover: carryover, balanceBefore: balanceBefore, carryNote: carryNote, withPrint: withPrint, msgCard: msgCard, loading: loading,
+      saveSetting: saveSetting, weekRange: weekRange, kisuText: kisuText, KISU0: KISU0,
+      reloadMasters: function () { return WPF.call('masters').then(function (m) { M.services = m.services || []; }); } };
+  }
+  function renderRep(panel, kind) {
+    if (!window.FinReports) { panel.innerHTML = msgCard('불러오기 실패', '보고서 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
+    window.FinReports.render(kind, panel, repCtx());
   }
   function renderAiKey(panel) {
     if (!window.FinEnvelope) { panel.innerHTML = msgCard('불러오기 실패', 'AI 키 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }

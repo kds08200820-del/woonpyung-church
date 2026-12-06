@@ -1355,10 +1355,13 @@ window.FinWeekly = (function () {
   // 당회장 도장: 재정관리 ▸ 설정 ▸ 「당회장 도장」(app_settings.rcp_img_chair). 지출결의서 결재란 당회장 칸에 찍는다.
   function chairSeal(X) { return (X.M.settings || {}).rcp_img_chair || ''; }
   // 재정보고서 확인란 — 당회장 칸에 도장(2026-11-25 담임목사 지시)
+  // 결재선(설정 ▸ 결재선관리, 2026-12-07). 없으면 예전 그대로(결의서: 재정부장 · 당회장 / 보고서: 작성자 · 재정부장 · 당회장)
+  function apLine(X) { return window.FinReports ? window.FinReports.approvalLine(X.M) : { pet: ['재정부장', '당회장'], rep: ['작성자', '재정부장', '당회장'], seal: '당회장' }; }
   function signBox(X) {
     var seal = chairSeal(X);
-    return '<div class="wk-gap"></div><div class="wk-sub">확인</div><table class="wk-t wk-sign"><thead><tr><th>작성자</th><th>재정부장</th><th>당회장</th></tr></thead>' +
-      '<tbody><tr><td></td><td></td><td class="sl">' + (seal ? '<img class="seal" src="' + X.esc(seal) + '" alt="당회장 도장">' : '') + '</td></tr></tbody></table>';
+    var ap = apLine(X);
+    return '<div class="wk-gap"></div><div class="wk-sub">확인</div><table class="wk-t wk-sign"><thead><tr>' + ap.rep.map(function (x) { return '<th>' + X.esc(x) + '</th>'; }).join('') + '</tr></thead>' +
+      '<tbody><tr>' + ap.rep.map(function (x) { return x === ap.seal ? '<td class="sl">' + (seal ? '<img class="seal" src="' + X.esc(seal) + '" alt="' + X.esc(x) + ' 도장">' : '') + '</td>' : '<td></td>'; }).join('') + '</tr></tbody></table>';
   }
   function payLine(p, esc) {
     return p.pay_account ? '<div class="memo" style="font-size:.78rem;color:#565552">받는 계좌: ' + esc(p.pay_bank) + ' ' + esc(p.pay_account) + ' (예금주 ' + esc(p.pay_holder) + ')</div>' : '';
@@ -1388,7 +1391,7 @@ window.FinWeekly = (function () {
       html += '<div class="wk-page wk-pet">' +
         '<div class="ph"><div><div class="org"><img src="' + LOGO + '" alt="운평장로교회 로고">운평장로교회 재정부</div>' +
         '<h1>지출결의서</h1><div class="wk">' + sd.getFullYear() + '년 ' + weekName(sun) + (pages > 1 ? ' (' + (pp + 1) + '/' + pages + ')' : '') + '</div></div>' +
-        '<table class="ap"><tr><td class="k" rowspan="2">결<br>재</td><td>재정부장</td><td>당회장</td></tr><tr><td></td><td>' + (chairSeal(X) ? '<img class="seal" src="' + esc(chairSeal(X)) + '" alt="당회장 도장">' : '') + '</td></tr></table></div>' +
+        (function () { var ap = apLine(X); return '<table class="ap"><tr><td class="k" rowspan="2">결<br>재</td>' + ap.pet.map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr><tr>' + ap.pet.map(function (x) { return '<td>' + (x === ap.seal && chairSeal(X) ? '<img class="seal" src="' + esc(chairSeal(X)) + '" alt="' + esc(x) + ' 도장">' : '') + '</td>'; }).join('') + '</tr></table>'; })() + '</div>' +
         '<table class="wk-t"><colgroup><col style="width:21mm"><col style="width:34mm"><col><col style="width:22mm"><col style="width:14mm"><col style="width:31mm"></colgroup>' +
         '<thead><tr><th>관</th><th>항</th><th>지출내역</th><th>금액</th><th>집행률</th><th>비고</th></tr></thead><tbody>' + trs +
         // 2026-11-24 담임목사: 목록의 합계는 적는다(목록 금액을 쉽게 파악). 아래 「합 계 금」만 비워 둔다(수기로 더 적을 수 있게).
