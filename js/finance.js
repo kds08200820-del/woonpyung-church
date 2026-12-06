@@ -445,6 +445,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   //   마우스를 올리면 드롭다운, 그 아래 「연 화면 탭 줄」(열어 본 화면이 쌓이고 × 로 닫음), 오른쪽 위 「회계 기수」.
   //   오직에 있으나 아직 없는 화면은 「준비 중」으로 둔다(soon:이름).
   //   주간 재정보고 · 지출결의서는 오직에 없는 메뉴 → 지출결의서는 전표입력, 주간 재정보고서는 장부관리에 둔다.
+  //   봉투 스티커(성도 이름 · QR 라벨)는 오직의 「성도바코드 라벨인쇄」 자리 — 기초코드등록(2026-12-07 담임목사: "qr 항목이 전표 입력 란에 있는것이 맞나요?").
   //   설정 안의 칸(회계연도 · 이월금 · 마감 · 기부금영수증)은 오직처럼 메뉴마다 따로 연다(set:… → 그 칸만 보임).
   // =====================================================================
   var TABS = [
@@ -454,15 +455,15 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     ['acct', '계정과목등록'], ['budget', '예산작성'], ['depts', '부서 · 부장 청원'], ['settings', '일반관리'],
     ['set:fy', '회계기수/결산'], ['set:carry', '초기이월금 등록'], ['set:lock', '마감관리'], ['set:rcp', '기부금영수증 설정'],
     ['wk_report', '주간 재정보고서'], ['wk_pet', '지출결의서 작성 · 인쇄'], ['wk_claims', '금주 청구 내역'], ['wk_regular', '정기 지출 등록'],
-    ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'], ['envscan', '봉투 스캔 입력'], ['envsticker', '봉투 스티커'], ['aikey', 'AI 키'],
+    ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'], ['envscan', '봉투 스캔 입력'], ['envsticker', '성도 QR 라벨인쇄'], ['aikey', 'AI 키'],
     ['go:gyojeok.html', '성도/거래처 목록'], ['go:gyojeok.html#perm', '권한관리']
   ];
   var OLD_TABS = { weekly: 'wk_report', recurring: 'wk_regular' };   // 예전 이름으로 들어와도 열리게
   var GROUPS = [
     { label: '홈', tab: 'home' },
-    { label: '기초코드등록', items: ['acct', 'soon:계좌/외화 코드등록', 'soon:예배코드관리', 'go:gyojeok.html', 'soon:성도바코드 라벨인쇄', 'set:carry', '|', 'depts'] },
+    { label: '기초코드등록', items: ['acct', 'soon:계좌/외화 코드등록', 'soon:예배코드관리', 'go:gyojeok.html', 'envsticker', 'set:carry', '|', 'depts'] },
     { label: '예산작성', items: ['budget'] },
-    { label: '전표입력', items: ['offering', 'bulk', 'envscan', 'envsticker', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
+    { label: '전표입력', items: ['offering', 'bulk', 'envscan', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
     { label: '장부관리', items: ['finrep', 'wk_report', 'soon:자금명세서', 'ledger', 'gl', 'soon:헌금자순위', 'bulletin', 'givers', 'receipt', 'receiptlog'] },
     { label: '결산/보고서', items: ['soon:항목별명세서', 'report', 'soon:본회계결산서 요약', 'soon:합계잔액시산표', 'soon:재무상태표', 'soon:손익계산서', 'soon:헌금수입주계표', 'soon:회계연도별 헌금/성도 현황', 'soon:월별 헌금 현황'] },
     { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'aikey', 'soon:결재선관리', 'soon:재정장부 브라우저인증관리'] }
