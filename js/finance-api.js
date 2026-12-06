@@ -314,6 +314,11 @@ window.WPF = (function () {
         return rpc('fin_ai_key_status', {});
       case 'aiKeySet':
         return rpc('fin_ai_key_set', { p_provider: params.provider, p_key: params.key || '', p_model: params.model || null });
+      // 봉투 글씨 학습(supabase/20261206_2300_fin_env_learn.sql)
+      case 'envLearnList':
+        return rpc('fin_env_learn_list', {});
+      case 'envLearnSave':
+        return rpc('fin_env_learn_save', { p_learn: params.learn || [], p_log: params.log || [] });
       case 'readEnvelope':
         return fetch(SB() + '/functions/v1/envelope-ocr', { method: 'POST', headers: headers(), body: JSON.stringify({ image: params.image }) })
           .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }

@@ -7,6 +7,11 @@
    · 봉투마다 카드로 보여 주고(그림 옆에 읽은 값), 재정부가 확인 · 고친 뒤 「넣기」를 누르면 헌금 전표로 들어간다.
      봉투 한 장에 항목이 여럿이면 항목마다 전표 한 줄. 수단: 현금 / 온라인 → 통장. 적요: 봉투 스캔.
    · 빈 쪽(봉투 뒷면 등)은 건너뛴다. 합계가 항목 합과 다르거나 AI 가 확실하지 않다고 한 곳은 붉게 표시한다.
+   · 글씨 학습(2026-12-06 담임목사: "사람의 글씨체가 다 다릅니다. 이를 학습해서 매칭하도록. 반복되는 매칭으로 일치율을 높여 가는 시스템"):
+     넣을 때마다 「AI 가 읽은 글자 → 재정부가 확정한 글자」 짝을 fin_env_learn 에 쌓는다(이름 · 봉투 항목 → 계정).
+     다음 스캔에서 같은 글자로 읽히면 가장 많이 확정된 짝으로 바로 맞추고(「학습으로 맞춤」),
+     처음 보는 글자는 AI 의 다른 읽기 후보(name_alts)와 자모 단위로 비슷한 교적 이름을 찾아 맞추거나 「혹시: …」로 보인다.
+     봉투마다 맞았는지를 fin_env_log 에 남겨 일치율(처음 50장 → 최근 50장)을 화면 위에 보인다. 교적 이름은 AI 에 보내지 않는다.
    · AI 키: 설정 ▸ AI 키 에서 넣는다(fin_ai_keys — 화면에서는 다시 읽을 수 없고 끝 4자리만 보인다).
      넣지 않으면 서버에 이미 있는 AI 키(상담 AI 와 같은 키)를 쓴다.
 */
@@ -28,6 +33,7 @@ window.FinEnvelope = (function () {
   function norm(s) { return String(s || '').replace(/\s+/g, ''); }
   function accFor(label, other, incAccs) {
     var has = {}; incAccs.forEach(function (a) { has[norm(a)] = a; });
+    var lf = learned('label', labelKey(label, other)); if (lf && has[norm(lf.final)]) return has[norm(lf.final)];   // 학습한 짝
     var L = norm(label), hit = '';
     LABEL_MAP.some(function (p) { if (norm(p[0]) === L) { p[1].some(function (c) { if (has[norm(c)]) { hit = has[norm(c)]; return true; } return false; }); return true; } return false; });
     if (hit) return hit;
@@ -40,6 +46,42 @@ window.FinEnvelope = (function () {
     var hits = (C.M.members || []).filter(function (x) { return x.name === name; });
     return { mem: hits.length === 1 ? hits[0] : null, many: hits.length > 1 };
   }
+  // ── 글씨 학습 · 비슷한 이름 ──
+  function jamo(str) {   // 한글 음절 → 초 · 중 · 종성 (비슷한 글씨 비교용)
+    var out = [];
+    String(str || '').split('').forEach(function (ch) {
+      var c = ch.charCodeAt(0) - 0xAC00;
+      if (c >= 0 && c < 11172) { out.push('c' + Math.floor(c / 588), 'v' + Math.floor((c % 588) / 28), 't' + (c % 28)); } else out.push(ch);
+    });
+    return out;
+  }
+  function simName(a, b) {
+    var x = jamo(a), y = jamo(b); if (!x.length || !y.length) return 0;
+    var d = [], i, j;
+    for (i = 0; i <= x.length; i++) { d[i] = [i]; }
+    for (j = 0; j <= y.length; j++) d[0][j] = j;
+    for (i = 1; i <= x.length; i++) for (j = 1; j <= y.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    return 1 - d[x.length][y.length] / Math.max(x.length, y.length);
+  }
+  function learned(kind, raw) {   // 같은 글자로 읽혔을 때 가장 많이 확정된 짝
+    var m = (st.learn && st.learn[kind]) || {}, a = m[raw];
+    return a && a.length ? a[0] : null;
+  }
+  // 읽은 이름(+ 다른 후보) → { name, how: read|alt|learn|similar|none, sugg: [이름…] }
+  function resolveName(C, raw, alts) {
+    raw = String(raw || '').replace(/\s/g, ''); if (!raw) return { name: '', how: 'none', sugg: [] };
+    var cands = [raw].concat((alts || []).map(function (a) { return String(a || '').replace(/\s/g, ''); }).filter(Boolean));
+    var mems = C.M.members || [], i, f;
+    if (findMem(C, raw).mem) return { name: raw, how: 'read', sugg: [] };
+    for (i = 0; i < cands.length; i++) { f = learned('name', cands[i]); if (f && (findMem(C, f.final).mem || f.hits >= 2)) return { name: f.final, how: 'learn', sugg: [], hits: f.hits }; }
+    for (i = 1; i < cands.length; i++) if (findMem(C, cands[i]).mem) return { name: cands[i], how: 'alt', sugg: [] };
+    var seen = {}, sc = [];
+    mems.forEach(function (m) { if (!m.name || seen[m.name]) return; seen[m.name] = 1; var b = 0; cands.forEach(function (c) { b = Math.max(b, simName(c, m.name)); }); if (b >= 0.6) sc.push({ n: m.name, s: b }); });
+    sc.sort(function (a, b) { return b.s - a.s; });
+    if (sc.length && sc[0].s >= 0.75 && (sc.length === 1 || sc[0].s - sc[1].s >= 0.1)) return { name: sc[0].n, how: 'similar', sugg: sc.slice(1, 3).map(function (x) { return x.n; }) };
+    return { name: raw, how: 'none', sugg: sc.slice(0, 3).map(function (x) { return x.n; }) };
+  }
+  function labelKey(label, other) { return norm(label) + (other ? '|' + norm(other) : ''); }
   function pad(n) { return ('0' + n).slice(-2); }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function thisSunday() { var d = new Date(); d.setDate(d.getDate() - d.getDay()); return ymd(d); }
@@ -157,12 +199,16 @@ window.FinEnvelope = (function () {
     function fill(env, r) {
       if (r.blank) { env.state = 'blank'; env.on = false; return; }
       env.state = 'ok';
-      env.name = String(r.name || '').replace(/\s/g, ''); env.spouse = String(r.spouse || '').replace(/\s/g, '');
+      env.rawName = String(r.name || '').replace(/\s/g, ''); env.rawSpouse = String(r.spouse || '').replace(/\s/g, '');
+      var rn = resolveName(C, env.rawName, r.name_alts), rs = resolveName(C, env.rawSpouse, r.spouse_alts);
+      env.name = rn.name; env.nameHow = rn.how; env.nameSugg = rn.sugg; env.autoName = rn.name;
+      env.spouse = rs.name; env.spouseHow = rs.how; env.spouseSugg = rs.sugg; env.autoSpouse = rs.name;
       env.method = r.method === 'online' ? 'online' : (r.method === 'cash' ? 'cash' : '');
       env.month = r.month; env.day = r.day; env.total = r.total == null ? null : Number(r.total);
       env.unclear = Array.isArray(r.unclear) ? r.unclear : [];
       env.items = (Array.isArray(r.items) ? r.items : []).map(function (it) {
-        return { label: String(it.label || ''), other: String(it.other || ''), amt: it.amount == null ? 0 : Math.round(Number(it.amount) || 0), acc: accFor(it.label, it.other, incAccs) };
+        var a0 = it.amount == null ? 0 : Math.round(Number(it.amount) || 0), c0 = accFor(it.label, it.other, incAccs);
+        return { label: String(it.label || ''), other: String(it.other || ''), amt: a0, amt0: a0, acc: c0, acc0: c0 };
       });
       if (!env.items.length) env.items.push({ label: '', other: '', amt: 0, acc: '' });
     }
@@ -170,7 +216,7 @@ window.FinEnvelope = (function () {
     function draw() {
       if (!st.envs.length) { body.innerHTML = ''; return; }
       body.innerHTML = '<div class="fin-card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">' +
-        '<b>봉투 ' + st.envs.length + '장</b><span id="ev_cnt" style="font-size:.86rem;color:#565552"></span>' +
+        '<b>봉투 ' + st.envs.length + '장</b><span id="ev_cnt" style="font-size:.86rem;color:#565552"></span>' + statHtml() +
         '<span style="margin-left:auto"></span><button class="btn" id="ev_reset">목록 비우기</button></div>' +
         '<div id="ev_list" style="display:grid;gap:12px"></div>' +
         '<div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:14px;position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #EEEDEA">' +
@@ -180,6 +226,33 @@ window.FinEnvelope = (function () {
       body.querySelector('#ev_reset').onclick = function () { if (st.busy) return; if (confirm('읽은 봉투 목록을 비울까요? (넣은 전표는 그대로입니다)')) { st.envs = []; draw(); } };
       body.querySelector('#ev_go').onclick = put;
       sum();
+    }
+    function statHtml() {
+      var t = st.stat; if (!t) return '';
+      var nl = st.learnN || 0;
+      if (!t.total) return '<span style="font-size:.82rem;color:#898885">· 글씨 학습: 아직 없음(넣을 때마다 배웁니다)</span>';
+      var f = t.first || {}, r = t.recent || {};
+      return '<span style="font-size:.82rem;color:#3E6FB0">· 글씨 학습 ' + nl + '건 · 이름 일치율 ' + (t.total > 50 ? '처음 ' + (f.auto || 0) + '% → 최근 ' : '') + (r.auto || 0) + '% (봉투 ' + t.total + '장)</span>';
+    }
+    function loadLearn() {
+      return C.call('envLearnList').then(function (r) {
+        var L = { name: {}, label: {} };
+        (r.rows || []).forEach(function (x) { var m = L[x.kind]; if (!m) return; (m[x.raw] = m[x.raw] || []).push(x); });
+        Object.keys(L).forEach(function (k) { Object.keys(L[k]).forEach(function (raw) { L[k][raw].sort(function (a, b) { return b.hits - a.hits; }); }); });
+        st.learn = L; st.learnN = (r.rows || []).length; st.stat = r.stat || null;
+      }).catch(function () { st.learn = st.learn || { name: {}, label: {} }; });
+    }
+    function teach(p) {   // 넣은 봉투에서 배운다
+      var L = [], G = [];
+      p.forEach(function (e) {
+        var m = findMem(C, e.name).mem, ms = e.spouse ? findMem(C, e.spouse).mem : null;
+        if (e.rawName && e.name && e.rawName !== e.name) L.push({ kind: 'name', raw: e.rawName, final: e.name, member_key: m ? (m.key || '') : '' });
+        if (e.rawSpouse && e.spouse && e.rawSpouse !== e.spouse) L.push({ kind: 'name', raw: e.rawSpouse, final: e.spouse, member_key: ms ? (ms.key || '') : '' });
+        e.items.forEach(function (it) { if (it.label && it.acc && (it.acc !== it.acc0 || learned('label', labelKey(it.label, it.other)))) L.push({ kind: 'label', raw: labelKey(it.label, it.other), final: it.acc }); });
+        var a0 = e.items.map(function (it) { return it.amt0 || 0; }).filter(Boolean).sort().join(','), a1 = e.items.map(function (it) { return it.amt || 0; }).filter(Boolean).sort().join(',');
+        G.push({ raw_name: e.rawName || '', final_name: e.name, name_ok: e.rawName === e.name, auto_ok: e.autoName === e.name, amount_ok: a0 === a1 });
+      });
+      return C.call('envLearnSave', { learn: L, log: G }).then(loadLearn).catch(function () { /* 학습 표가 없어도 넣기는 된다 */ });
     }
     function cardEl(env) { return body.querySelector('[data-env="' + env.i + '"]'); }
     function drawCard(env) {
@@ -193,12 +266,14 @@ window.FinEnvelope = (function () {
       var nm = findMem(C, env.name), sp = env.spouse ? findMem(C, env.spouse) : null;
       env.mem = nm.mem;
       var nflag = nm.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : (nm.many ? '<span style="color:#C62828">동명이인</span>' : '<span style="color:#B26A00">교적 없음</span>');
+      nflag += howTag(env.nameHow, env.rawName, env.name) + suggTag(env.nameSugg, 'name', env.name);
       var sum1 = env.items.reduce(function (a, it) { return a + (Number(it.amt) || 0); }, 0);
       var bad = [];
       if (env.total != null && env.total !== sum1) bad.push('봉투의 합계 ' + won(env.total) + '원 ≠ 항목 합 ' + won(sum1) + '원');
       if (env.items.some(function (it) { return !it.acc; })) bad.push('항목(계정)을 골라 주세요');
       if (env.items.some(function (it) { return !(it.amt > 0); })) bad.push('금액이 없는 줄이 있습니다');
       if (!env.name) bad.push('이름을 적어 주세요');
+      if (env.nameHow === 'similar' && env.name === env.autoName) bad.push('비슷한 이름으로 맞췄습니다 — 그림과 비교해 주세요');
       if (!env.method) bad.push('드린 방법 표시 없음(현금으로 넣음)');
       if (env.month && env.day && st.date) { var sm = Number(st.date.slice(5, 7)), sd = Number(st.date.slice(8, 10)); if (Number(env.month) !== sm || Number(env.day) !== sd) bad.push('봉투 날짜 ' + env.month + '월 ' + env.day + '일'); }
       env.dup = isDup(C, env);
@@ -208,7 +283,7 @@ window.FinEnvelope = (function () {
         '<label style="font-weight:700"><input type="checkbox" data-on' + (env.on ? ' checked' : '') + '> 넣기</label>' +
         '<label>이름 <input data-f="name" value="' + esc(env.name) + '" style="width:96px;padding:4px 6px"></label>' + nflag +
         '<label>배우자 <input data-f="spouse" value="' + esc(env.spouse) + '" style="width:96px;padding:4px 6px" placeholder="(없음)"></label>' +
-        (sp ? (sp.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : '<span style="color:#B26A00">교적 없음</span>') : '') +
+        (sp ? (sp.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : '<span style="color:#B26A00">교적 없음</span>') : '') + howTag(env.spouseHow, env.rawSpouse, env.spouse) + suggTag(env.spouseSugg, 'spouse', env.spouse) +
         '<label>드린 방법 <select data-f="method" style="padding:4px 6px"><option value="cash"' + (env.method !== 'online' ? ' selected' : '') + '>현금</option><option value="online"' + (env.method === 'online' ? ' selected' : '') + '>온라인(통장)</option></select></label>' +
         '<button class="btn" data-reread style="margin-left:auto;padding:4px 10px;font-size:.8rem">다시 읽기</button></div>' +
         '<table class="fin-table" style="font-size:.86rem"><thead><tr><th>봉투 항목</th><th>장부 계정</th><th class="num">금액</th><th></th></tr></thead><tbody>' +
@@ -225,7 +300,17 @@ window.FinEnvelope = (function () {
         '</div></div>';
       wireCard(env, el);
     }
+    function howTag(how, raw, now) {
+      if (!raw || raw === now) return '';
+      var t = { learn: '학습으로 맞춤', alt: 'AI 다른 읽기', similar: '비슷한 이름' }[how] || '고침';
+      return '<small style="color:#3E6FB0;background:#EEF3FA;padding:1px 6px;border-radius:2px">' + t + ' · 읽음 「' + esc(raw) + '」</small>';
+    }
+    function suggTag(list, f, now) {
+      list = (list || []).filter(function (n) { return n !== now; }); if (!list.length) return '';
+      return '<small style="color:#565552">혹시: ' + list.map(function (n) { return '<a href="#" data-sugg="' + f + '" data-v="' + esc(n) + '" style="color:#C62828">' + esc(n) + '</a>'; }).join(' · ') + '</small>';
+    }
     function wireCard(env, el) {
+      Array.prototype.forEach.call(el.querySelectorAll('[data-sugg]'), function (a) { a.onclick = function (e) { e.preventDefault(); env[a.getAttribute('data-sugg')] = a.getAttribute('data-v'); drawCard(env); sum(); }; });
       var img = el.querySelector('[data-big]'); if (img) img.onclick = function () { zoom(env); };
       var rr = el.querySelector('[data-reread]'); if (rr) rr.onclick = function () { if (st.busy && env.state === 'read') return; readOne(env); };
       var on = el.querySelector('[data-on]'); if (on) on.onchange = function () { env.on = on.checked; drawCard(env); sum(); };
@@ -285,7 +370,7 @@ window.FinEnvelope = (function () {
         var n = r && r.count || vs.length, t = vs.reduce(function (a, v) { return a + v.amount; }, 0);
         p.forEach(function (e) { e.on = false; e.state = 'done'; });
         st.envs = st.envs.filter(function (e) { return e.state !== 'done'; });
-        return C.reload().then(function () { draw(); say('✓ ' + n + '줄 · ' + won(t) + '원을 헌금 전표로 넣었습니다(' + date + ').', 'green'); });
+        return Promise.all([C.reload(), teach(p)]).then(function () { draw(); say('✓ ' + n + '줄 · ' + won(t) + '원을 헌금 전표로 넣었습니다(' + date + '). 고친 글씨는 학습했습니다.', 'green'); });
       }).catch(function (er) { go.disabled = false; m2.style.color = '#A33A2A'; m2.textContent = '넣지 못했습니다: ' + er.message; });
     }
     function isDup(C2, env) {
@@ -296,6 +381,7 @@ window.FinEnvelope = (function () {
         return env.items.some(function (it) { return Number(x['금액']) === it.amt && String(x['계정']) === it.acc; }) || Number(x['금액']) === tot;
       });
     }
+    loadLearn().then(draw);
     draw();
   }
 
@@ -346,5 +432,5 @@ window.FinEnvelope = (function () {
     return pdfP;
   }
 
-  return { render: render, renderKey: renderKey, _t: { accFor: accFor, LABEL_MAP: LABEL_MAP } };
+  return { render: render, renderKey: renderKey, _t: { accFor: accFor, LABEL_MAP: LABEL_MAP, simName: simName, resolveName: resolveName, jamo: jamo, st: st } };
 })();

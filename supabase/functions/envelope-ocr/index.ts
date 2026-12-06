@@ -6,6 +6,8 @@
 //  · AI 키: 재정관리 ▸ 설정 ▸ AI 키 에서 넣은 것(fin_ai_keys, service role 로만 읽음).
 //    없으면 서버 비밀키 ANTHROPIC_API_KEY / GEMINI_API_KEY (상담 AI 와 같은 키).
 //  · 그림은 저장하지 않는다. 읽은 결과만 돌려준다.
+//  · 글씨 학습(2026-12-06): 이름을 달리 읽을 수 있는 후보(name_alts)도 돌려준다. 학습 · 맞추기는 화면(finance-envelope.js)과
+//    fin_env_learn 표에서 한다 — 교적 이름은 AI 에 보내지 않는다.
 //  배포: supabase functions deploy envelope-ocr --no-verify-jwt   (사람 확인은 아래에서 직접 한다)
 // ============================================================
 
@@ -40,10 +42,11 @@ const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니�
 - 금액이 적힌 줄만 items 에 넣습니다(✓만 있고 금액이 없으면 amount 는 null). 금액은 쉼표 없는 정수(원).
 - 「기타 (   )」 줄이면 label 은 "기타", other 에 괄호 안 글자.
 - 이름 · 배우자는 칸의 글자를 그대로 이어 붙입니다. 비어 있으면 "".
+- 사람마다 글씨체가 달라 헷갈리는 글자가 있으면, 이름 · 배우자를 달리 읽을 수 있는 경우를 name_alts · spouse_alts 에 최대 3개 적습니다(가장 그럴듯한 것은 name 에).
 - method: 현금에 ✓ → "cash", 온라인에 ✓ → "online", 없으면 null.
 - 확실하지 않은 글자 · 숫자가 있으면 unclear 배열에 무엇이 불확실한지 짧게 적습니다(예: "십일조 금액 둘째 자리").
 - 봉투가 아니거나 비어 있으면 {"blank": true}.
-형식: {"month":12,"day":6,"name":"","spouse":"","method":"cash","items":[{"label":"십일조","amount":100000,"other":""}],"total":100000,"unclear":[]}`;
+형식: {"month":12,"day":6,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":"cash","items":[{"label":"십일조","amount":100000,"other":""}],"total":100000,"unclear":[]}`;
 
 async function getUser(token: string) {
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY } });
