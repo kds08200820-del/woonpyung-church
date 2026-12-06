@@ -9,7 +9,7 @@
 */
 window.FinMobile = (function () {
   'use strict';
-  var ALIAS = [['십일조', '십일조'], ['감사', '감사헌금'], ['주일', '주일헌금'], ['생일', '생일감사'], ['심방', '심방감사'], ['선교', '선교헌금'], ['건축', '건축헌금'],
+  var ALIAS = [['십일조', '십일조'], ['십일', '십일조'], ['감사', '감사헌금'], ['주일', '주일헌금'], ['생일', '생일감사'], ['심방', '심방감사'], ['선교', '선교헌금'], ['건축', '건축헌금'],
     ['일천', '일천번기도'], ['천번', '일천번기도'], ['차량', '차량헌금'], ['특별', '특별헌금'], ['첫열매', '첫열매'], ['맥추', '맥추절'], ['추수', '추수감사절'],
     ['성탄', '성탄절'], ['송구', '송구영신'], ['부활', '부활절'], ['명절', '명절 가정 감사'], ['유년', '유년부'], ['세례', '총회세례금']];
   var st = { rows: null, head: null, map: null, file: '' };
@@ -56,6 +56,7 @@ window.FinMobile = (function () {
           head.map(function (h, i) { return '<option value="' + i + '"' + (m[key] === i ? ' selected' : '') + '>' + esc(h || (i + 1) + '번째 열') + '</option>'; }).join('') + '</select></label>';
       }
       var items = buildItems(C, rows.slice(hi + 1), m, incAccs);
+      if (st.defAcc == null) st.defAcc = incAccs.indexOf('감사헌금') >= 0 ? '감사헌금' : '';   // 이름만 있으면 기본 감사헌금
       var dateMode = st.dateMode || 'same', defAcc = st.defAcc || '', svc = st.svc != null ? st.svc : (svcs[0] || '');
       items.forEach(function (it) {
         it.vdate = dateMode === 'same' ? it.date : (dateMode === 'prev' ? sundayOf(it.date) : addDays(sundayOf(it.date), 7));
@@ -78,7 +79,7 @@ window.FinMobile = (function () {
           return '<tr data-i="' + i + '"' + (it.dup ? ' style="opacity:.55"' : '') + '><td style="text-align:center"><input type="checkbox" class="mb-ck"' + (it.dup ? '' : ' checked') + '></td>' +
             '<td style="white-space:nowrap">' + esc(it.vdate) + (it.vdate !== it.date ? '<br><small style="color:#A7A6A3">입금 ' + esc(it.date) + '</small>' : '') + '</td>' +
             '<td style="max-width:220px;white-space:normal">' + esc(it.raw) + '</td>' +
-            '<td><input data-f="name" value="' + esc(it.name) + '" style="width:110px;padding:4px 6px"></td>' +
+            '<td><input data-f="name" value="' + esc(it.name) + '" style="width:110px;padding:4px 6px">' + (it.spouse ? '<br><small style="color:#565552">부부: ' + esc(it.spouse) + '</small>' : '') + '</td>' +
             '<td><select data-f="acc" style="padding:4px 6px"><option value="">(고르기)</option>' + incAccs.map(function (a) { return '<option' + (a === it.acc ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></td>' +
             '<td class="num">' + won(it.amt) + '</td><td>' + flag + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
@@ -105,7 +106,7 @@ window.FinMobile = (function () {
         if (!confirm(p.length + '건 · ' + won(p.reduce(function (a, it) { return a + it.amt; }, 0)) + '원을 헌금 전표(통장)로 넣을까요?')) return;
         var svcNow = body.querySelector('#mb_svc').value;
         var vs = p.map(function (it) {
-          return { date: it.vdate, type: '수입', kind: '헌금', account: it.acc, service: svcNow, payer: it.mem ? it.mem.name : (it.name || it.raw), memberKey: it.mem ? (it.mem.key || '') : '', amount: it.amt, method: '통장', memo: '모바일 입금: ' + it.raw };
+          return { date: it.vdate, type: '수입', kind: '헌금', account: it.acc, service: svcNow, payer: (it.mem ? it.mem.name : (it.name || it.raw)) + (it.spouse ? ' (' + it.spouse + ')' : ''), memberKey: it.mem ? (it.mem.key || '') : '', amount: it.amt, method: '통장', memo: '모바일 입금: ' + it.raw };
         });
         var go = body.querySelector('#mb_go'); go.disabled = true; m2.style.color = '#898885'; m2.textContent = '넣는 중…';
         C.call('addVouchersBulk', { vouchers: vs }).then(function (r) {
@@ -122,7 +123,10 @@ window.FinMobile = (function () {
     return f.arrayBuffer().then(function (buf) {
       var u8 = new Uint8Array(buf);
       if (u8[0] === 0x50 && u8[1] === 0x4B) return C.parseXlsx(buf);   // .xlsx(zip)
-      if (u8[0] === 0xD0 && u8[1] === 0xCF) throw new Error('예전 엑셀(.xls) 형식입니다. 엑셀에서 열어 「다른 이름으로 저장 → Excel 통합 문서(.xlsx)」로 저장한 뒤 올려 주세요.');
+      if (u8[0] === 0xD0 && u8[1] === 0xCF) {   // 예전 엑셀(.xls) — 농협 「입출금거래내역」 저장 파일 (js/xls-reader.js)
+        if (!window.XlsReader) throw new Error('예전 엑셀(.xls)을 읽는 부품을 불러오지 못했습니다. 새로고침해 주세요.');
+        return window.XlsReader.read(buf);
+      }
       var text = decode(u8);
       if (/<table/i.test(text)) return htmlRows(text);
       if (/\.csv$/.test(name) || text.indexOf(',') >= 0) return csvRows(text);
@@ -155,7 +159,8 @@ window.FinMobile = (function () {
     return {
       date: find(/거래일|일자|일시|날짜/),
       amt: find(/입금(금)?액|맡기신|입금$/, /입금자|입금인/),
-      who: (function () { var i = find(/입금자|입금인|보낸분|의뢰인/); if (i < 0) i = find(/기재내용|기록사항|적요|거래내용|내용|메모/, /거래후|잔액/); return i; })()
+      // 농협: 「거래내용」은 이체 종류(예: 폰카카오), 「거래기록사항」이 입금자 + 항목 → 기록사항 · 기재내용을 먼저 고른다
+      who: (function () { var i = find(/입금자|입금인|보낸분|의뢰인/); if (i < 0) i = find(/기록사항|기재내용/); if (i < 0) i = find(/적요|메모|거래내용|내용/, /거래후|잔액/); return i; })()
     };
   }
   // ── 입금 줄 → 헌금 후보 ──
@@ -179,7 +184,15 @@ window.FinMobile = (function () {
       var best = mem.reduce(function (a, x) { return x.name.length > a ? x.name.length : a; }, 0);
       mem = mem.filter(function (x) { return x.name.length === best; });
       var names = {}; mem.forEach(function (x) { names[x.name] = (names[x.name] || 0) + 1; });
-      if (mem.length === 1) { it.mem = mem[0]; it.name = mem[0].name; }
+      // 부부: 서로 다른 교적 이름이 둘 들어 있으면(겹치지 않게) 앞 분을 헌금자, 뒤 분을 배우자로
+      var all = (C.M.members || []).filter(function (x) { return x.name && x.name.length >= 2 && t.indexOf(x.name) >= 0; });
+      var uniq = {}; all.forEach(function (x) { if (!uniq[x.name]) uniq[x.name] = []; uniq[x.name].push(x); });
+      var nm2 = Object.keys(uniq).filter(function (n) { return !Object.keys(uniq).some(function (o) { return o !== n && o.length > n.length && o.indexOf(n) >= 0; }); })
+        .sort(function (a, b) { return t.indexOf(a) - t.indexOf(b); });
+      if (nm2.length >= 2 && uniq[nm2[0]].length === 1 && uniq[nm2[1]].length === 1) {
+        it.mem = uniq[nm2[0]][0]; it.name = it.mem.name; it.spouse = uniq[nm2[1]][0].name;
+      }
+      else if (mem.length === 1) { it.mem = mem[0]; it.name = mem[0].name; }
       else if (mem.length > 1) { it.name = mem[0].name; it.many = Object.keys(names).length === 1; if (!it.many) it.name = ''; }
       else { var rest = t; ALIAS.forEach(function (p) { rest = rest.split(p[0]).join(''); }); incAccs.forEach(function (a) { rest = rest.split(a.replace(/\s/g, '')).join(''); }); it.name = rest.replace(/헌금|[0-9]/g, '') || raw; }
       out.push(it);
