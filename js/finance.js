@@ -889,6 +889,17 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       });
     }
     if (!document.getElementById('oAccCss')) { var st = document.createElement('style'); st.id = 'oAccCss'; st.textContent = '.o-acc{color:inherit;text-decoration:underline dotted #BDBDBD;text-underline-offset:3px;cursor:pointer}.o-acc:hover{color:#C62828;text-decoration-color:#C62828}'; document.head.appendChild(st); }
+    // 항목 합계를 화면 아래에 띄우는 칸(헌금전표입력 화면을 떠나면 저절로 감춤)
+    function floatBar() {
+      var fl = document.getElementById('o_pickfloat');
+      if (!fl) {
+        fl = document.createElement('div'); fl.id = 'o_pickfloat';
+        fl.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:150;display:none;align-items:baseline;gap:8px;background:#111;color:#fff;padding:11px 18px;border-radius:2px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:.95rem;white-space:nowrap';
+        document.body.appendChild(fl);
+        (function watch() { if (!document.querySelector('#o_pickinfo')) { fl.style.display = 'none'; } setTimeout(watch, 800); })();
+      }
+      return fl;
+    }
     var pickedAcc = '';   // 목록에서 누른 항목 — 다시 그려도(추가 · 수정 · 삭제) 남는다
     function accSum(d, a) {
       var n = 0, t = 0;
@@ -914,9 +925,14 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
             var a = tr.querySelector('.o-acc'), on = !!pickedAcc && a && a.getAttribute('data-acc') === pickedAcc;
             tr.style.background = on ? '#FBEDEA' : '';
           });
-          if (!pickedAcc) { info.innerHTML = '<span style="color:#A7A6A3">항목을 누르면 그 항목 합계</span>'; return; }
+          var fl = floatBar();
+          if (!pickedAcc) { info.innerHTML = '<span style="color:#A7A6A3">항목을 누르면 그 항목 합계</span>'; fl.style.display = 'none'; return; }
           var r = accSum(d, pickedAcc);
           if (!r.n) { pickedAcc = ''; showPick(); return; }
+          // 아래로 내려도 보이게 — 화면 아래에 떠 있는 합계 (2026-12-06 담임목사: "스크롤해서 내려가면 헌금 항목의 내역이 보이지 않는다")
+          fl.innerHTML = '<span style="color:#BDBDBD">' + esc(d.slice(5).replace('-', '.')) + '</span> <b>' + esc(pickedAcc) + '</b> ' + r.n + '건 · <b style="color:#FFB4A8;font-size:1.1rem">' + won(r.t) + '원</b> <a href="#" style="color:#BDBDBD;margin-left:10px;text-decoration:none" title="끄기">✕</a>';
+          fl.querySelector('a').onclick = function (e) { e.preventDefault(); pickedAcc = ''; showPick(); };
+          fl.style.display = 'flex';
           info.innerHTML = '<b>' + esc(pickedAcc) + '</b> ' + r.n + '건 · <b style="color:#C62828">' + won(r.t) + '원</b> <a href="#" id="o_pickoff" style="color:#A7A6A3;margin-left:6px;font-size:.8rem">✕</a>';
           info.querySelector('#o_pickoff').onclick = function (e) { e.preventDefault(); pickedAcc = ''; showPick(); };
         }
