@@ -93,9 +93,33 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         return addLedgerSkip('wk:' + lv.replace(/^wkx?:/, '')).then(function () { return window.WPF.call(action, { id: q.id }); });
       }
       if (q.fromSync) params = { id: q.id };
-      return window.WPF.call(action, params);
+      return window.WPF.call(action, params).then(function (res) { patchLocal(action, params || {}, res); return res; });
     }
   };
+  // 2026-12-06 담임목사: "금액을 입력하고 저장되는 구간에서 로딩하는 레이턴시가 있다. 거의 없는 수준으로"
+  //   예전에는 전표 하나를 넣고 고치고 지울 때마다 장부 전체(한 해 헌금 · 지출 수천 건)를 다시 받았다.
+  //   이제는 서버가 돌려준 그 전표만 화면 장부에 끼워 넣고 · 바꾸고 · 빼서 바로 다시 그린다.
+  //   다른 분이 넣은 전표는 마지막으로 고친 뒤 15초쯤 지나 조용히 새로 받아 반영한다.
+  function patchLocal(action, p, res) {
+    M.localEdit = false;   // 이번에 그 자리에서 고쳤을 때만 true → 아니면 예전처럼 장부를 다시 받는다
+    if (!M.loaded || !M.vouchers) return;
+    var v = res && res.voucher, i;
+    if (action === 'addVoucher' && v) M.vouchers.push(v);
+    else if (action === 'updateVoucher' && v) { for (i = 0; i < M.vouchers.length; i++) if (String(M.vouchers[i]['전표ID']) === String(v['전표ID'])) { M.vouchers[i] = v; break; } }
+    else if (action === 'deleteVoucher') M.vouchers = M.vouchers.filter(function (x) { return String(x['전표ID']) !== String(p.id); });
+    else return;
+    M.localEdit = true;
+    clearTimeout(M._bgT);
+    M._bgT = setTimeout(bgRefresh, 15000);
+  }
+  function bgRefresh() {
+    window.WPF.call('listVouchers', {}).then(function (r) {
+      M.vouchers = r.vouchers || []; M.loaded = true; M.localEdit = false;
+      if (typeof M.onRefresh === 'function') { try { M.onRefresh(); } catch (e) { /* 화면이 바뀜 */ } }
+    }).catch(function () { /* 다음에 */ });
+  }
+  // 전표를 바꾼 뒤 장부를 다시 받을지: 그 자리에서 고쳤으면 다시 받지 않는다
+  function afterChange() { if (!M.localEdit) M.loaded = false; }
   function autoBadge(x) {
     var l = String(x['연결'] || '');
     if (/^wk:/.test(l)) return ' <span class="fin-pill" style="background:#F2F2F2;color:#565552" title="「지출 자동 입력」으로 지출결의서에서 들어온 전표">자동 입력</span>';
@@ -203,7 +227,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     if (!ids.length) { alert('선택된 항목이 없습니다. 삭제할 항목을 체크해 주세요.'); return; }
     if (!confirm('선택한 ' + ids.length + '건을 삭제할까요?')) return;
     Promise.all(ids.map(function (id) { return WPF.call('deleteVoucher', { id: id }); }))
-      .then(function () { M.loaded = false; after(); })
+      .then(function () { afterChange(); after(); })
       .catch(function (e) { alert('삭제 중 오류: ' + e.message); M.loaded = false; after(); });
   }
   // 체크박스 목록 공통 배선(전체선택 + 선택삭제)
@@ -839,7 +863,17 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     function doAddOffering(v) {
       var msg = panel.querySelector('#o_msg');
       msg.style.color = '#898885'; msg.textContent = '저장 중…';
-      WPF.call('addVoucher', { voucher: v }).then(function () { msg.style.color = 'green'; msg.textContent = '✓ 추가됨'; panel.querySelector('#o_payer').value = ''; panel.querySelector('#o_key').value = ''; panel.querySelector('#o_spouseKey').value = ''; panel.querySelector('#o_spouse').value = ''; panel.querySelector('#o_spouse_key').value = ''; lastPick = null; /* 금액은 남김 */ panel.querySelector('#o_memo').value = ''; M.loaded = false; loadToday(v.date); panel.querySelector('#o_payer').focus(); }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = e.message; });
+      // 누르자마자 칸을 비우고 다음 이름으로 — 저장은 뒤에서(실패하면 칸을 되돌린다)
+      var keep = { payer: panel.querySelector('#o_payer').value, key: panel.querySelector('#o_key').value, sk: panel.querySelector('#o_spouseKey').value, sp: panel.querySelector('#o_spouse').value, spk: panel.querySelector('#o_spouse_key').value, memo: panel.querySelector('#o_memo').value };
+      panel.querySelector('#o_payer').value = ''; panel.querySelector('#o_key').value = ''; panel.querySelector('#o_spouseKey').value = ''; panel.querySelector('#o_spouse').value = ''; panel.querySelector('#o_spouse_key').value = ''; lastPick = null; /* 금액은 남김 */ panel.querySelector('#o_memo').value = '';
+      panel.querySelector('#o_payer').focus();
+      WPF.call('addVoucher', { voucher: v }).then(function () {
+        msg.style.color = 'green'; msg.textContent = '✓ 추가됨 — ' + (v.payer || '') + ' ' + won(v.amount) + '원';
+        afterChange(); loadToday(v.date);
+      }).catch(function (e) {
+        msg.style.color = '#A33A2A'; msg.textContent = '저장하지 못했습니다(' + (v.payer || '') + ' ' + won(v.amount) + '원): ' + e.message;
+        if (!panel.querySelector('#o_payer').value) { panel.querySelector('#o_payer').value = keep.payer; panel.querySelector('#o_key').value = keep.key; panel.querySelector('#o_spouseKey').value = keep.sk; panel.querySelector('#o_spouse').value = keep.sp; panel.querySelector('#o_spouse_key').value = keep.spk; panel.querySelector('#o_memo').value = keep.memo; amt.value = won(v.amount); }
+      });
     }
     function submitOffering() {
       var base = panel.querySelector('#o_payer').value.trim().replace(/\s*\([^)]*\)\s*$/, '');
@@ -907,7 +941,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       return { n: n, t: t };
     }
     function loadToday(d) {
-      loading(box);
+      if (!M.loaded) loading(box);   // 화면 장부가 있으면 깜빡이지 않게 바로 다시 그림
       ensureVouchers().then(function () {
         showAccTot();
         // 입력한 순서(전표 번호 순) — 2026-12-06 담임목사: "헌금자 표기는 입력 순으로 해야 장부와 맞출 수 있다". 수정해도 번호는 그대로라 자리가 그대로다.
@@ -941,7 +975,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         });
         showPick();
         Array.prototype.forEach.call(box.querySelectorAll('[data-edit]'), function (b) { b.onclick = function () { openEditor(byId[b.dataset.edit], function () { loadToday(d); }); }; });
-        Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { if (!confirm('삭제할까요?')) return; WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { M.loaded = false; loadToday(d); }); }; });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { if (!confirm('삭제할까요?')) return; WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { afterChange(); loadToday(d); }); }; });
+        M.onRefresh = function () { if (box.isConnected) loadToday(d); };
       }).catch(function (e) { box.innerHTML = msgCard('조회 실패', e.message); });
     }
     panel.querySelector('#o_date').addEventListener('change', function () { loadToday(this.value); });
@@ -1072,7 +1107,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       var msg = ov.querySelector('#ed_msg');
       if (!v.date || !v.amount) { msg.style.color = '#A33A2A'; msg.textContent = '일자·금액을 확인하세요.'; return; }
       msg.style.color = '#898885'; msg.textContent = '저장 중…';
-      WPF.call('updateVoucher', { id: x['전표ID'], voucher: v }).then(function () { M.loaded = false; close(); if (onSaved) onSaved(); }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = e.message; });
+      WPF.call('updateVoucher', { id: x['전표ID'], voucher: v }).then(function () { afterChange(); close(); if (onSaved) onSaved(); }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = e.message; });
     };
   }
 
@@ -1393,13 +1428,13 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       var msg = panel.querySelector('#e_msg');
       if (!v.date || !v.account || !v.amount) { msg.style.color = '#A33A2A'; msg.textContent = '일자·계정·금액을 입력하세요. (계정은 목록에서 선택)'; return; }
       msg.style.color = '#898885'; msg.textContent = '저장 중…';
-      WPF.call('addVoucher', { voucher: v }).then(function () { msg.style.color = 'green'; msg.textContent = '✓ 추가됨'; emEl.value = ''; epEl.value = ''; amt.value = ''; accName.value = ''; accHidden.value = ''; M.loaded = false; loadExp(v.date); accName.focus(); }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = e.message; });
+      WPF.call('addVoucher', { voucher: v }).then(function () { msg.style.color = 'green'; msg.textContent = '✓ 추가됨'; emEl.value = ''; epEl.value = ''; amt.value = ''; accName.value = ''; accHidden.value = ''; afterChange(); loadExp(v.date); accName.focus(); }).catch(function (e) { msg.style.color = '#A33A2A'; msg.textContent = e.message; });
     }
     amt.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitExpense(); } else if (e.key === 'Tab' && !e.shiftKey && !emOn.checked && !epOn.checked) { e.preventDefault(); submitExpense(); } });
     panel.querySelector('#e_add').onclick = submitExpense;
     var ebox = panel.querySelector('#e_today');
     function loadExp(d) {
-      loading(ebox);
+      if (!M.loaded) loading(ebox);
       ensureVouchers().then(function () {
         var list = M.vouchers.filter(function (x) { return fmtD(x['일자']) === d && String(x['구분']) === '지출'; });
         var tot = list.reduce(function (s, x) { return s + (Number(x['금액']) || 0); }, 0);
@@ -1413,7 +1448,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         Array.prototype.forEach.call(ebox.querySelectorAll('[data-del]'), function (b) { b.onclick = function () {
           var auto = /^wk/.test(voucherLink(b.dataset.del));
           if (!confirm(auto ? '「지출 자동 입력」으로 들어간 전표입니다. 지우면 이 주에는 다시 눌러도 넣지 않습니다. 삭제할까요?' : '삭제할까요?')) return;
-          WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { M.loaded = false; loadExp(d); }); }; });
+          WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { afterChange(); loadExp(d); }); }; });
       }).catch(function (e) { ebox.innerHTML = msgCard('조회 실패', e.message); });
     }
     panel.querySelector('#e_date').addEventListener('change', function () { loadExp(this.value); });
@@ -1447,7 +1482,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         var byId = {}; list.forEach(function (x) { byId[x['전표ID']] = x; });
         wireChecks(out, draw);
         Array.prototype.forEach.call(out.querySelectorAll('[data-edit]'), function (b) { b.onclick = function () { openEditor(byId[b.dataset.edit], draw); }; });
-        Array.prototype.forEach.call(out.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { if (!confirm('삭제할까요?')) return; WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { M.loaded = false; draw(); }); }; });
+        Array.prototype.forEach.call(out.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { if (!confirm('삭제할까요?')) return; WPF.call('deleteVoucher', { id: b.dataset.del }).then(function () { afterChange(); draw(); }); }; });
       }).catch(function (e) { out.innerHTML = msgCard('조회 실패', e.message); });
     }
     panel.querySelector('#l_go').onclick = draw; draw();

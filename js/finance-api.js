@@ -209,8 +209,9 @@ window.WPF = (function () {
           .then(function (rows) { return { ok: true, rows: (rows || []).map(expOut) }; });
       case 'addVoucher': {
         var v = params.voucher || {};
-        if (v.type === '지출') return rest('POST', 'expenses', toExpense(v), 'return=minimal').then(function () { return { ok: true }; });
-        return rest('POST', 'offerings', toOffering(v), 'return=minimal').then(function () { return { ok: true }; });
+        // 넣은 전표를 돌려받는다(2026-12-06: 화면이 장부 전체를 다시 받지 않고 이것만 끼워 넣게)
+        if (v.type === '지출') return rest('POST', 'expenses', toExpense(v), 'return=representation').then(function (rows) { return { ok: true, voucher: rows && rows[0] ? expOut(rows[0]) : null }; });
+        return rest('POST', 'offerings', toOffering(v), 'return=representation').then(function (rows) { return { ok: true, voucher: rows && rows[0] ? offOut(rows[0]) : null }; });
       }
       case 'addVouchersBulk': {
         var vs = params.vouchers || [];
@@ -223,8 +224,8 @@ window.WPF = (function () {
       }
       case 'updateVoucher': {
         var id = String(params.id || ''), vv = params.voucher || {};
-        if (id.charAt(0) === 'E') return rest('PATCH', 'expenses?id=eq.' + id.slice(1), toExpense(vv), 'return=minimal').then(function () { return { ok: true }; });
-        return rest('PATCH', 'offerings?id=eq.' + id.slice(1), toOffering(vv), 'return=minimal').then(function () { return { ok: true }; });
+        if (id.charAt(0) === 'E') return rest('PATCH', 'expenses?id=eq.' + id.slice(1), toExpense(vv), 'return=representation').then(function (rows) { return { ok: true, voucher: rows && rows[0] ? expOut(rows[0]) : null }; });
+        return rest('PATCH', 'offerings?id=eq.' + id.slice(1), toOffering(vv), 'return=representation').then(function (rows) { return { ok: true, voucher: rows && rows[0] ? offOut(rows[0]) : null }; });
       }
       case 'deleteVoucher': {
         var did = String(params.id || '');
