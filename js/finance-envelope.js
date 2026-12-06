@@ -14,6 +14,8 @@
      봉투마다 맞았는지를 fin_env_log 에 남겨 일치율(처음 50장 → 최근 50장)을 화면 위에 보인다. 교적 이름은 AI 에 보내지 않는다.
    · AI 키: 설정 ▸ AI 키 에서 넣는다(fin_ai_keys — 화면에서는 다시 읽을 수 없고 끝 4자리만 보인다).
      넣지 않으면 서버에 이미 있는 AI 키(상담 AI 와 같은 키)를 쓴다.
+   · 월정 봉투의 이름 · QR 스티커(봉투 스티커 화면에서 뽑음 — finance-sticker.js): 그림에서 QR 을 찾으면 이름 · 배우자를
+     글씨 대신 QR 로 맞춘다(동명이인도 정확히). QR 을 못 읽으면 지금처럼 글씨로 맞춘다.
 */
 window.FinEnvelope = (function () {
   'use strict';
@@ -189,20 +191,26 @@ window.FinEnvelope = (function () {
     }
     function readOne(env) {
       env.state = 'read'; env.err = ''; drawCard(env);
-      return C.call('readEnvelope', { image: env.img.replace(/^data:image\/\w+;base64,/, '') }).then(function (r) {
-        fill(env, (r && r.result) || {});
+      var qr = window.FinSticker ? window.FinSticker.read(env.img, C.M.members) : Promise.resolve(null);
+      return Promise.all([C.call('readEnvelope', { image: env.img.replace(/^data:image\/\w+;base64,/, '') }), qr]).then(function (a) {
+        fill(env, (a[0] && a[0].result) || {}, a[1]);
       }).catch(function (e) {
         env.state = 'err'; env.err = e.message || String(e);
         if (e.needKey || /AI 키가 없습니다/.test(env.err)) { st.stop = true; say('AI 키가 없습니다. 설정 ▸ AI 키 에서 넣어 주세요.', '#A33A2A'); }
       }).then(function () { drawCard(env); sum(); });
     }
-    function fill(env, r) {
-      if (r.blank) { env.state = 'blank'; env.on = false; return; }
+    function fill(env, r, qr) {
+      env.qrMem = null; env.qrSp = null;
+      if (r.blank && !qr) { env.state = 'blank'; env.on = false; return; }
       env.state = 'ok';
       env.rawName = String(r.name || '').replace(/\s/g, ''); env.rawSpouse = String(r.spouse || '').replace(/\s/g, '');
       var rn = resolveName(C, env.rawName, r.name_alts), rs = resolveName(C, env.rawSpouse, r.spouse_alts);
       env.name = rn.name; env.nameHow = rn.how; env.nameSugg = rn.sugg; env.autoName = rn.name;
       env.spouse = rs.name; env.spouseHow = rs.how; env.spouseSugg = rs.sugg; env.autoSpouse = rs.name;
+      if (qr && qr.mem) {   // 스티커 QR — 글씨보다 앞선다
+        env.qrMem = qr.mem; env.name = qr.mem.name; env.nameHow = 'qr'; env.nameSugg = []; env.autoName = env.name;
+        if (qr.spouse) { env.qrSp = qr.spouse; env.spouse = qr.spouse.name; env.spouseHow = 'qr'; env.spouseSugg = []; env.autoSpouse = env.spouse; }
+      }
       env.method = r.method === 'online' ? 'online' : (r.method === 'cash' ? 'cash' : '');
       env.kind = r.kind === 'yearly' ? 'yearly' : 'common';   // 월정(1년용 · 항목마다 한 장) 봉투
       env.month = r.month; env.day = r.day; env.total = r.total == null ? null : Number(r.total);
@@ -273,7 +281,7 @@ window.FinEnvelope = (function () {
       if (env.state === 'wait' || env.state === 'read') { el.innerHTML = '<div style="' + box + '">' + pic + '<div style="color:#898885;padding-top:8px">' + (env.state === 'read' ? 'AI 가 읽는 중…' : '기다리는 중') + '</div></div>'; wireCard(env, el); return; }
       if (env.state === 'err') { el.innerHTML = '<div style="' + box + ';border-color:#E8B4AC">' + pic + '<div style="padding-top:6px"><div style="color:#A33A2A;margin-bottom:8px">읽지 못했습니다: ' + esc(env.err) + '</div><button class="btn" data-reread>다시 읽기</button></div></div>'; wireCard(env, el); return; }
       if (env.state === 'blank') { el.innerHTML = '<div style="' + box + ';opacity:.6">' + pic + '<div style="padding-top:6px;color:#898885">빈 쪽(봉투가 아니거나 뒷면) — 건너뜁니다. <button class="btn" data-reread style="margin-left:6px">다시 읽기</button></div></div>'; wireCard(env, el); return; }
-      var nm = findMem(C, env.name), sp = env.spouse ? findMem(C, env.spouse) : null;
+      var nm = memOf(env), sp = env.spouse ? (env.qrSp && env.qrSp.name === env.spouse ? { mem: env.qrSp } : findMem(C, env.spouse)) : null;
       env.mem = nm.mem;
       var nflag = nm.mem ? '<span style="color:#2E7D32">교적 ✓</span>' : (nm.many ? '<span style="color:#C62828">동명이인</span>' : '<span style="color:#B26A00">교적 없음</span>');
       nflag += howTag(env.nameHow, env.rawName, env.name) + suggTag(env.nameSugg, 'name', env.name);
@@ -318,6 +326,7 @@ window.FinEnvelope = (function () {
       wireCard(env, el);
     }
     function howTag(how, raw, now) {
+      if (how === 'qr') return '<small style="color:#2E7D32;background:#EAF4EA;padding:1px 6px;border-radius:2px">스티커 QR' + (raw && raw !== now ? ' · 글씨 「' + esc(raw) + '」' : '') + '</small>';
       if (!raw || raw === now) return '';
       var t = { learn: '학습으로 맞춤', alt: 'AI 다른 읽기', similar: '비슷한 이름' }[how] || '고침';
       return '<small style="color:#3E6FB0;background:#EEF3FA;padding:1px 6px;border-radius:2px">' + t + ' · 읽음 「' + esc(raw) + '」</small>';
@@ -373,7 +382,7 @@ window.FinEnvelope = (function () {
       if (!/^\d{4}-\d\d-\d\d$/.test(date)) { alert('헌금 일자를 골라 주세요.'); return; }
       var vs = [];
       p.forEach(function (e) {
-        var m = findMem(C, e.name).mem;
+        var m = memOf(e).mem;
         e.items.forEach(function (it) {
           if (!act(it) || !(it.amt > 0)) return;
           vs.push({ date: date, type: '수입', kind: '헌금', account: it.acc, service: svc, payer: e.name + (e.spouse ? ' (' + e.spouse + ')' : ''), memberKey: m ? (m.key || '') : '',
@@ -390,6 +399,10 @@ window.FinEnvelope = (function () {
         st.envs = st.envs.filter(function (e) { return e.state !== 'done'; });
         return Promise.all([C.reload(), teach(p)]).then(function () { draw(); say('✓ ' + n + '줄 · ' + won(t) + '원을 헌금 전표로 넣었습니다(' + date + '). 고친 글씨는 학습했습니다.', 'green'); });
       }).catch(function (er) { go.disabled = false; m2.style.color = '#A33A2A'; m2.textContent = '넣지 못했습니다: ' + er.message; });
+    }
+    function memOf(env) {   // 스티커 QR 로 맞춘 사람이면 그 사람(동명이인이어도), 아니면 이름으로
+      if (env.qrMem && env.qrMem.name === env.name) return { mem: env.qrMem, many: false };
+      return findMem(C, env.name);
     }
     function act(it) { return !(it.fm && !it.on); }   // 월정 봉투에서 끈 달은 넣지 않는다
     function yearDup(env, it) {   // 같은 사람 · 계정 · 「N월분」 전표가 이미 있으면

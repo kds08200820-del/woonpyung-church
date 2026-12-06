@@ -6,7 +6,8 @@
 //  · AI 키: 재정관리 ▸ 설정 ▸ AI 키 에서 넣은 것(fin_ai_keys, service role 로만 읽음).
 //    없으면 서버 비밀키 ANTHROPIC_API_KEY / GEMINI_API_KEY (상담 AI 와 같은 키).
 //  · 그림은 저장하지 않는다. 읽은 결과만 돌려준다.
-//  · 월정 헌금봉투(2026-12-06): 1년용 · 항목마다 한 장. kind=yearly, item, months[{month, amount, paid_*, confirmed}].
+//  · 월정 헌금봉투(2026-12-06): 1년용 · 항목마다 한 장(십일조 · 건축헌금 · 선교헌금). kind=yearly, item, months[{month, amount, paid_*, confirmed}].
+//    이름 · 배우자는 「이름 · QR 스티커」(인쇄 글자)로 붙는다 — QR 은 화면(finance-sticker.js)이 따로 읽는다.
 //  · 글씨 학습(2026-12-06): 이름을 달리 읽을 수 있는 후보(name_alts)도 돌려준다. 학습 · 맞추기는 화면(finance-envelope.js)과
 //    fin_env_learn 표에서 한다 — 교적 이름은 AI 에 보내지 않는다.
 //  배포: supabase functions deploy envelope-ocr --no-verify-jwt   (사람 확인은 아래에서 직접 한다)
@@ -35,12 +36,13 @@ function json(body: unknown, status: number, origin: string) {
 const ITEMS = ["십일조", "감사헌금", "생일감사헌금", "일천번예물", "특별헌금", "선교헌금", "건축헌금", "차량헌금",
   "부활절 감사헌금", "맥추절 감사헌금", "추수감사주일 감사 헌금", "성탄절 감사헌금", "신년감사헌금", "송구영신 감사 헌금", "명절 가정예배 헌금", "기타"];
 
-const YEARLY_ITEMS = ["십일조", "선교헌금", "건축헌금", "차량헌금"];
+const YEARLY_ITEMS = ["십일조", "건축헌금", "선교헌금"];
 
 const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니다. 손으로 적은 내용을 읽어 JSON 하나만 돌려주세요(설명 글 없이).
 봉투는 두 가지입니다.
  (가) 공용 「헌금봉투」 — 아래 짜임 그대로. kind 는 "common".
- (나) 1년 동안 쓰는 「월정 헌금」 봉투 — 맨 위 검은 띠 「월정 헌금 · 1년 동안 쓰는 봉투」, 큰 제목이 항목 하나(${YEARLY_ITEMS.join(" / ")}), 「□□년」, 이름 · 배우자 칸, 오른쪽 위 QR 자리,
+ (나) 1년 동안 쓰는 「월정 헌금」 봉투 — 맨 위 검은 띠 「월정 헌금」, 큰 제목이 항목 하나(${YEARLY_ITEMS.join(" / ")}), 「□□년」,
+     그 아래 「이름 · QR 스티커 붙이는 곳」 — 스티커에 인쇄된 「이름」과 그 아래 「(배우자)」를 name · spouse 로 읽습니다(스티커가 없으면 그 자리에 손으로 적은 이름(배우자)). QR 은 읽지 않아도 됩니다.
      표는 1월~12월 열두 줄 [월][금액(손글씨 숫자)][드린 날 □월 □일][확인(재정부 도장)].
      이 봉투면 kind 는 "yearly", item 에 제목 항목, year 에 적힌 해(두 자리면 그대로), months 에 금액이 적힌 달만
      [{"month":1,"amount":300000,"paid_month":1,"paid_day":5,"confirmed":true}] (confirmed = 확인 칸에 도장 · 서명이 있음). items 는 [] 로 둡니다.
