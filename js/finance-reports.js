@@ -532,7 +532,86 @@
     }).catch(fail(panel));
   }
 
-  var SCREENS = { items: items, summary: summary, trial: trial, balance: balance, income: income, weekly: weekly, years: years, monthly: monthly, fund: fund, rank: rank, bank: bank, services: services, approval: approval, browser: browser };
+  // ====================================================================
+  //  헌금봉투 인쇄 (2026-12-07 담임목사: "봉투 시안 다운이 안 됩니다. 봉투를 홈페이지에서 생성할 수 있도록")
+  //   data/envelopes/*.html(봉투 시안)을 불러와 고른 항목 · 연도 · 장수로 바꿔 인쇄(→ PDF 로 저장)한다.
+  // ====================================================================
+  var ENVS = [
+    { k: 'monthly', t: '월정 헌금봉투', d: '1년용 · 달마다 한 줄 · 105×220mm', items: true },
+    { k: 'weekly', t: '매주 헌금봉투', d: '1년용 · 달마다 1~5주 칸 · 105×220mm', items: true },
+    { k: 'common-small', t: '공용 헌금봉투 (소봉투)', d: '한 번 쓰는 봉투 · 105×220mm' },
+    { k: 'common', t: '공용 헌금봉투', d: '한 번 쓰는 봉투 · 105×190mm' }
+  ];
+  var ENV_ITEMS = ['십일조', '건축헌금', '선교헌금'];
+  function envprint(panel) {
+    var st = { k: 'monthly', items: ENV_ITEMS.slice(), year: String(C.M.fy % 100), n: 1 };
+    try { var sv = JSON.parse(localStorage.getItem('finEnvPrint') || 'null'); if (sv) { st.k = sv.k || st.k; st.items = sv.items || st.items; st.n = sv.n || 1; } } catch (e) { /* 처음 */ }
+    function E() { return ENVS.filter(function (x) { return x.k === st.k; })[0]; }
+    panel.innerHTML = card('<h3 style="margin:0 0 6px">헌금봉투 인쇄</h3>' + help('봉투를 고르고 「인쇄 / PDF로 저장」을 누르십시오. 인쇄 창에서 프린터 대신 「PDF로 저장」을 고르면 파일로 받습니다(인쇄소에 넘길 때). 인쇄할 때 용지는 봉투 크기, 여백은 「없음」, 배율 100%로 하십시오.') +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:12px">' + ENVS.map(function (x) {
+        return '<label style="border:1px solid #D9D8D5;padding:10px 12px;cursor:pointer;display:flex;gap:8px;align-items:flex-start"><input type="radio" name="ep_k" value="' + x.k + '"' + (x.k === st.k ? ' checked' : '') + '><span><b>' + x.t + '</b><br><small style="color:#898885">' + x.d + '</small></span></label>';
+      }).join('') + '</div>' +
+      '<div id="ep_opt" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:12px"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px"><button class="btn btn-solid" id="ep_print">🖨 인쇄 / PDF로 저장</button><a class="btn btn-line" id="ep_pdf" download>⬇ 견본 PDF 받기</a><span class="fin-msg" id="ep_msg"></span></div>') +
+      card('<b>미리 보기</b> <small style="color:#898885">(실제 크기의 절반쯤)</small><div id="ep_prev" style="margin-top:10px;overflow:auto"></div>');
+    function opts() {
+      var e = E();
+      $(panel, '#ep_opt').innerHTML = (e.items ? '<span><b>항목</b> ' + ENV_ITEMS.map(function (it) { return '<label style="margin-right:10px"><input type="checkbox" data-it="' + it + '"' + (st.items.indexOf(it) >= 0 ? ' checked' : '') + '> ' + it + '</label>'; }).join('') + '</span>' +
+        '<label><b>연도</b> <input id="ep_y" value="' + C.esc(st.year) + '" maxlength="2" inputmode="numeric" style="width:46px;padding:4px 6px;text-align:center"> 년 <small style="color:#898885">(비우면 빈칸으로 인쇄)</small></label>' : '') +
+        '<label><b>장수</b> ' + (e.items ? '항목마다 ' : '') + '<input id="ep_n" type="number" min="1" max="300" value="' + st.n + '" style="width:70px;padding:4px 6px"> 장</label>';
+      $$(panel, '[data-it]').forEach(function (c) { c.onchange = function () { st.items = $$(panel, '[data-it]').filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.it; }); preview(); }; });
+      var y = $(panel, '#ep_y'); if (y) y.oninput = function () { st.year = y.value.replace(/\D/g, '').slice(0, 2); preview(); };
+      $(panel, '#ep_n').oninput = function () { st.n = Math.max(1, Math.min(300, Number(this.value) || 1)); };
+      $(panel, '#ep_pdf').href = 'data/envelopes/' + e.k + '.pdf';
+      $(panel, '#ep_pdf').setAttribute('download', '헌금봉투_' + e.t.replace(/\s+/g, '') + '_견본.pdf');
+    }
+    var cache = {};
+    function build(n) {
+      var e = E();
+      var p = cache[e.k] ? Promise.resolve(cache[e.k]) : fetch('data/envelopes/' + e.k + '.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('봉투 시안을 불러오지 못했습니다(' + r.status + ')'); return r.text(); }).then(function (t) { cache[e.k] = t; return t; });
+      return p.then(function (t) {
+        var doc = new DOMParser().parseFromString(t, 'text/html'), body = doc.body;
+        var sheets = Array.prototype.slice.call(doc.querySelectorAll('.sheet'));
+        if (e.items) {
+          sheets = sheets.filter(function (s) { var it = s.querySelector('.title .it'); return it && st.items.indexOf(it.textContent.trim()) >= 0; });
+          sheets.forEach(function (s) { var b = s.querySelectorAll('.title .boxes i'); if (b.length === 2) { b[0].textContent = st.year.charAt(0) || ''; b[1].textContent = st.year.charAt(1) || ''; Array.prototype.forEach.call(b, function (i) { i.style.cssText += ';text-align:center;font-size:5mm;font-weight:700;line-height:7.4mm;font-style:normal'; }); } });
+        }
+        Array.prototype.forEach.call(doc.querySelectorAll('.sheet'), function (s) { s.parentNode.removeChild(s); });
+        sheets.forEach(function (s) { for (var i = 0; i < n; i++) body.appendChild(s.cloneNode(true)); });
+        return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, count: sheets.length * n };
+      });
+    }
+    function preview() {
+      var box = $(panel, '#ep_prev');
+      if (E().items && !st.items.length) { box.innerHTML = '<p class="help">항목을 하나 이상 고르십시오.</p>'; return; }
+      build(1).then(function (r) {
+        box.innerHTML = '<iframe id="ep_if" style="border:0;width:' + (E().items ? Math.min(3, st.items.length) * 440 + 40 : 480) + 'px;height:920px;zoom:.62;-moz-transform:scale(.62);-moz-transform-origin:0 0;display:block"></iframe>';
+        var f = $(panel, '#ep_if'); f.srcdoc = r.html.replace('</head>', '<style>@media screen{body{display:flex;gap:6mm;align-items:flex-start;padding:4mm!important}.sheet{margin:0!important;flex:none}}</style></head>');
+      }).catch(function (er) { box.innerHTML = '<p style="color:#C62828">' + C.esc(er.message) + '</p>'; });
+    }
+    $$(panel, 'input[name=ep_k]').forEach(function (r) { r.onchange = function () { st.k = r.value; opts(); preview(); }; });
+    $(panel, '#ep_print').onclick = function () {
+      var msg = $(panel, '#ep_msg');
+      if (E().items && !st.items.length) { msg.textContent = '항목을 하나 이상 고르십시오.'; return; }
+      try { localStorage.setItem('finEnvPrint', JSON.stringify({ k: st.k, items: st.items, n: st.n })); } catch (e) { /* 저장 못 함 */ }
+      msg.textContent = '인쇄 준비 중…'; msg.style.color = '';
+      build(st.n).then(function (r) {
+        var old = document.getElementById('ep_printframe'); if (old) old.remove();
+        var f = document.createElement('iframe'); f.id = 'ep_printframe';
+        f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+        document.body.appendChild(f);
+        f.onload = function () {
+          var w = f.contentWindow, go = function () { msg.textContent = '봉투 ' + r.count + '장 — 인쇄 창이 열렸습니다.'; w.focus(); w.print(); };
+          var fonts = w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve();
+          Promise.race([fonts, new Promise(function (ok) { setTimeout(ok, 2500); })]).then(function () { setTimeout(go, 300); });
+        };
+        f.srcdoc = r.html;
+      }).catch(function (er) { msg.textContent = er.message; msg.style.color = '#C62828'; });
+    };
+    opts(); preview();
+  }
+
+  var SCREENS = { envprint: envprint, items: items, summary: summary, trial: trial, balance: balance, income: income, weekly: weekly, years: years, monthly: monthly, fund: fund, rank: rank, bank: bank, services: services, approval: approval, browser: browser };
   window.FinReports = {
     render: function (kind, panel, ctx) { C = ctx; (SCREENS[kind] || function (p) { p.innerHTML = C.msgCard('화면 없음', kind); })(panel); },
     approvalLine: approvalLine,
