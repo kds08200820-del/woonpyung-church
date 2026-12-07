@@ -553,6 +553,12 @@
   // 세례교인 1인 금액 · 특별헌금 목적/목표/기간은 서버 설정(fin_env_opts)에 두어 모든 기기가 같은 값을 쓴다.
   // 세례교인 의무금은 보통 1인 10,000원(2026-12-07 담임목사) — 저장한 값이 없으면 10,000원.
   function envOpts() { var o = json('fin_env_opts', {}); o.sp = o.sp || {}; o.ic = o.ic || {}; if (o.fee == null) o.fee = '10000'; return o; }
+  // 「프린트 할 때 거꾸로 나옵니다. 뒤집어서 할 수 있도록」(2026-12-07 담임목사)
+  //   봉투를 넣는 방향이 프린터마다 달라 컴퓨터마다 저장한다(localStorage). 켜면 봉투를 180° 돌려 인쇄한다.
+  function envFlip() { try { return localStorage.getItem('finEnvFlip') === '1'; } catch (e) { return false; } }
+  function flipHtml(h) { return envFlip() ? h.replace('</head>', '<style>@media print{.sheet{transform:rotate(180deg)}}</style></head>') : h; }
+  function flipBox(id) { return '<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #D9D8D5;padding:5px 10px;cursor:pointer"><input type="checkbox" id="' + id + '"' + (envFlip() ? ' checked' : '') + '> <b>거꾸로 인쇄(180°)</b> <small style="color:#898885">봉투가 거꾸로 나오면 체크 · 이 컴퓨터에 저장</small></label>'; }
+  function flipWire(el) { if (el) el.onchange = function () { try { localStorage.setItem('finEnvFlip', el.checked ? '1' : '0'); } catch (e) { /* 저장 못 함 */ } }; }
   function won(v) { var n = String(v || '').replace(/[^\d]/g, ''); return n ? Number(n).toLocaleString('ko-KR') : ''; }
   var ENV_ITEMS = ['십일조', '건축헌금', '선교헌금'];
   function envprint(panel) {
@@ -565,7 +571,7 @@
         return '<label style="border:1px solid #D9D8D5;padding:10px 12px;cursor:pointer;display:flex;gap:8px;align-items:flex-start"><input type="radio" name="ep_k" value="' + x.k + '"' + (x.k === st.k ? ' checked' : '') + '><span><b>' + x.t + '</b><br><small style="color:#898885">' + x.d + '</small></span></label>';
       }).join('') + '</div>' +
       '<div id="ep_opt" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:12px"></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px"><button class="btn btn-solid" id="ep_print">🖨 인쇄 / PDF로 저장</button><a class="btn btn-line" id="ep_pdf" download>⬇ 견본 PDF 받기</a><span class="fin-msg" id="ep_msg"></span></div>') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px"><button class="btn btn-solid" id="ep_print">🖨 인쇄 / PDF로 저장</button><a class="btn btn-line" id="ep_pdf" download>⬇ 견본 PDF 받기</a>' + flipBox('ep_flip') + '<span class="fin-msg" id="ep_msg"></span></div>') +
       card('<b>미리 보기</b> <small style="color:#898885">(실제 크기의 절반쯤)</small><div id="ep_prev" style="margin-top:10px;overflow:auto"></div>');
     function opts() {
       var e = E();
@@ -645,9 +651,10 @@
           var fonts = w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve();
           Promise.race([fonts, new Promise(function (ok) { setTimeout(ok, 2500); })]).then(function () { setTimeout(go, 300); });
         };
-        f.srcdoc = r.html;
+        f.srcdoc = flipHtml(r.html);
       }).catch(function (er) { msg.textContent = er.message; msg.style.color = '#C62828'; });
     };
+    flipWire($(panel, '#ep_flip'));
     opts(); preview();
   }
 
@@ -749,7 +756,7 @@
       var w = f.contentWindow, fonts = w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve();
       Promise.race([fonts, new Promise(function (ok) { setTimeout(ok, 2500); })]).then(function () { setTimeout(function () { w.focus(); w.print(); if (done) setTimeout(done, 400); }, 300); });
     };
-    f.srcdoc = html;
+    f.srcdoc = flipHtml(html);
   }
   function envreq(panel) {
     var st = { all: false, batch: '', sel: {} };
@@ -769,7 +776,7 @@
         '<select id="er_b" style="margin-left:auto;padding:4px 6px"><option value="">모든 마감 달</option>' + batches.map(function (b) { return '<option value="' + C.esc(b) + '"' + (b === st.batch ? ' selected' : '') + '>' + C.esc(erBatchText(b)) + '</option>'; }).join('') + '</select>' +
         '<label style="font-size:.85rem"><input type="checkbox" id="er_all"' + (st.all ? ' checked' : '') + ' style="width:auto"> 지난 신청(기록)도 보기</label></div>' +
         help('성도님이 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것입니다. <b>매월 25일 마감 · 다음 달 둘째 주 배포.</b> 고른 신청을 「인쇄」하면 공용 봉투에는 이름(한 칸에 한 글자) · QR(교적과 연결), 회비 봉투에는 기관 · 이름 · 연도가 들어가 장수만큼 나옵니다. 프린터는 다목적 트레이 · 봉투(사용자 정의 100×190mm) · 여백 없음 · 배율 100%. 지난 신청은 「다시 뽑기」로 바로 뽑습니다.') +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 6px"><button class="btn btn-solid" id="er_print">🖨 고른 신청 인쇄</button><span class="fin-msg" id="er_msg"></span></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 6px"><button class="btn btn-solid" id="er_print">🖨 고른 신청 인쇄</button>' + flipBox('er_flip') + '<span class="fin-msg" id="er_msg"></span></div>' +
         (rows.length ? '<div style="overflow:auto"><table class="fin-table"><thead><tr><th><input type="checkbox" id="er_ck" style="width:auto"></th><th>신청일</th><th>마감</th><th>신청자</th><th>봉투</th><th>이름</th><th class="num">장수</th><th>QR</th><th>상태 · 답</th><th></th></tr></thead><tbody>' +
           rows.map(function (x) {
             var s = ER_ST[x.status] || [x.status, '#555'], p = people[x.id];
@@ -783,6 +790,7 @@
               (x.status === 'printed' ? '<button class="btn btn-solid" style="padding:3px 9px;font-size:.78rem" data-st="done" data-id="' + x.id + '">나눠 줌</button> ' : '') +
               (x.status === 'open' ? '<button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-st="rejected" data-id="' + x.id + '">반려</button>' : '<button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-st="open" data-id="' + x.id + '">다시 열기</button>') + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<p style="margin:10px 0 0">' + (st.all ? '신청이 없습니다.' : '인쇄 기다리는 신청이 없습니다.') + '</p>'));
+      flipWire($(panel, '#er_flip'));
       $(panel, '#er_all').onchange = function (e) { st.all = e.target.checked; draw(all); };
       $(panel, '#er_b').onchange = function (e) { st.batch = e.target.value; draw(all); };
       var ck = $(panel, '#er_ck'); if (ck) ck.onchange = function () { rows.forEach(function (x) { st.sel[x.id] = ck.checked; }); draw(all); };
