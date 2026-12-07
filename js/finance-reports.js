@@ -777,10 +777,12 @@
   function erText(s, sel, v) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }
   // 봉투 한 장에 이름(공용 · 월정은 QR 도) 넣기 — 「모든 봉투는 개인의 이름이 생성될 수 있어야 합니다」(2026-12-07 담임목사)
   //   신청 · 일괄 제작 · 「헌금봉투 인쇄」가 모두 이 함수를 쓴다.
+  // 「이름을 기록하는데 배우자가 기록되지 않으면 봉투에 배우자 란이 없어야」(2026-12-07 담임목사). 빈 봉투에는 그대로 둔다.
+  function erDropRow(box) { var row = box && box.closest('.row'); if (row) row.parentNode.removeChild(row); }
   function erNames(doc, s, env, n1, n2, qr, code) {
     if (!n1) return;
     if (env === 'hoebi' || env === 'baptism') { erFill(s.querySelector('.nb'), n1); }
-    else if (env === 'special') { var nb = s.querySelectorAll('.row .nb'); erFill(nb[0], n1); erFill(nb[1], n2 || ''); }
+    else if (env === 'special') { var nb = s.querySelectorAll('.row .nb'); erFill(nb[0], n1); if (n2) erFill(nb[1], n2); else erDropRow(nb[1]); }
     else if (env === 'ilcheon') { erText(s, '.ic-name', n1); }
     else if (env === 'monthly') {
       var stk = s.querySelector('.stk');
@@ -794,7 +796,7 @@
       }
     } else {
       var rows = s.querySelectorAll('.who .rows .row .boxes');
-      erFill(rows[0], n1); erFill(rows[1], n2 || '');
+      erFill(rows[0], n1); if (n2) erFill(rows[1], n2); else erDropRow(rows[1]);
       if (code) {
         var d = erQrDiv(doc, qr, code, 19); d.style.cssText += ';align-self:center;margin-left:auto;margin-right:1mm';
         var who = s.querySelector('.who'); if (who) who.appendChild(d);
