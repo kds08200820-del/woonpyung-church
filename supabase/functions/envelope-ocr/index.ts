@@ -73,7 +73,7 @@ const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니�
 - 확실하지 않은 글자 · 숫자가 있으면 unclear 배열에 무엇이 불확실한지 짧게 적습니다(예: "십일조 금액 둘째 자리").
 - 봉투가 아니거나 비어 있으면 {"blank": true}.
 형식(특별): {"kind":"special","item":"","name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":null,"items":[],"rows":[{"row":1,"month":5,"day":3,"amount":100000,"confirmed":true}],"unclear":[]}
-형식(감사 · 절기 · 세례교인): {"kind":"common","checked":true,"month":null,"day":null,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":"cash","items":[{"label":"십일조","amount":100000,"other":""}],"total":100000,"unclear":[]}
+형식(감사 · 절기 — 세례교인은 같은 꼴에 kind 만 "baptism"): {"kind":"common","checked":true,"month":null,"day":null,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":"cash","items":[{"label":"십일조","amount":100000,"other":""}],"total":100000,"unclear":[]}
 형식(매주): {"kind":"weekly","item":"십일조","year":27,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":null,"items":[],"months":[],"weeks":[{"month":1,"week":1,"amount":100000,"confirmed":true}],"unclear":[]}
 형식(월정): {"kind":"yearly","item":"십일조","year":27,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":null,"items":[],"months":[{"month":1,"amount":300000,"paid_month":1,"paid_day":5,"confirmed":true}],"unclear":[]}`;
 
