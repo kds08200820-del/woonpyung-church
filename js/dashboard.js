@@ -2557,14 +2557,14 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
           var ym = monthKey(todayStr());
           var mQt = rows.filter(function (r) { return r.stype === 'QT' && monthKey(r.sub_date) === ym; }).length;
           var mPil = rows.filter(function (r) { return r.stype === '필사' && monthKey(r.sub_date) === ym; }).length;
-          // QT는 하루 한 번 — 이미 올렸으면 버튼을 '완료'로 바꿔 헛걸음을 막는다. 필사는 제한 없음(2026-12-07), 달란트만 한 주 한 번
+          // QT는 하루 한 번 — 이미 올렸으면 버튼을 '완료'로 바꿔 헛걸음을 막는다. 필사는 제한 없음(2026-12-07), 달란트는 과마다 한 번
           var td = todayStr();
           function doneToday(t) { return rows.filter(function (r) { return r.stype === t && r.sub_date === td; }).length > 0; }
           // 이번 주 일요일 — 주일학교의 '한 주'는 주일에 시작(서버 ss_week_start와 같은 기준)
           var wsD = new Date(td + 'T00:00:00'); wsD.setDate(wsD.getDate() - wsD.getDay());
           var weekStart = wsD.getFullYear() + '-' + pad2(wsD.getMonth() + 1) + '-' + pad2(wsD.getDate());
           function doneThisWeek(t) { return rows.filter(function (r) { return r.stype === t && r.sub_date >= weekStart; }).length > 0; }
-          var doneQt = doneToday('QT'), donePil = doneThisWeek('필사');
+          var doneQt = doneToday('QT');
           // 이번 주 미션으로 올린 내 인증들
           var msMine = mission ? rows.filter(function (r) { return r.stype === '미션' && String(r.mission_id) === String(mission.id); }) : [];
           // 연속미션(daily_days>0): 하루 1장씩 n일 채우면 성공 / 일반(0): 주 1회 한 번에
@@ -2590,7 +2590,7 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
           container.innerHTML =
             (opts.bare ? '<div>' : '<div class="form-card" style="padding:16px 18px;">') +
             '<h3 style="margin:0 0 4px;font-size:1rem;color:var(--accent,#111111);">QT·필사·미션 인증</h3>' +
-            '<p style="color:var(--ink-soft);font-size:.82rem;margin:0 0 12px;">QT는 <b>하루에 한 번</b>, 미션은 <b>한 주에 한 번</b>, 필사는 <b>몇 번이든</b> 올릴 수 있어요(필사 달란트는 한 주에 한 번). 올리면 <b style="color:#777673;">달란트가 자동 지급</b>되고, 홈 화면 <b>‘주일학교 성장기’</b> 섹션에 게시됩니다. 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b></p>' +
+            '<p style="color:var(--ink-soft);font-size:.82rem;margin:0 0 12px;">QT는 <b>하루에 한 번</b>, 미션은 <b>한 주에 한 번</b>, 필사는 <b>몇 번이든</b> 올릴 수 있어요(필사 달란트는 새 과를 올릴 때마다). 올리면 <b style="color:#777673;">달란트가 자동 지급</b>되고, 홈 화면 <b>‘주일학교 성장기’</b> 섹션에 게시됩니다. 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b></p>' +
             calParts.cal +   // 달력을 맨 위로(2026-08-25 요청) — 미션·버튼은 그 아래
             (mission ?
               '<div style="border:1px solid #D6D5D2;background:#FBFAF7;border-radius:2px;padding:12px 14px;margin-bottom:12px;">' +
@@ -2800,7 +2800,8 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
                   ? '✓ QT 인증이 올라갔어요! 연속 QT 미션 ' + stDays.length + '일 완료 — 추가 달란트 ' + stAmt + '개 지급'
                   : '✓ QT 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료 · 연속 QT 미션 ' + sGot + '/' + stDays.length + '일');
               } else {
-                flash(true, curType === '필사' && donePil ? '✓ 필사 인증이 올라갔어요! 성장기 게시 완료 (이번 주 필사 달란트는 이미 받았어요)' : '✓ ' + curType + ' 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료');
+                var lessonNow = container.querySelector('#sscLesson');
+                flash(true, curType === '필사' && lessonNow && pilDone[lessonNow.value] ? '✓ 필사 인증이 올라갔어요! 성장기 게시 완료 (이 과 달란트는 이미 받았어요)' : '✓ ' + curType + ' 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료');
               }
               draw(); if (onChange) onChange();
             })
