@@ -558,19 +558,38 @@
   // 「프린트 할 때 거꾸로 나옵니다. 뒤집어서 할 수 있도록」(2026-12-07 담임목사)
   //   봉투를 넣는 방향이 프린터마다 달라 컴퓨터마다 저장한다(localStorage). 켜면 봉투를 180° 돌려 인쇄한다.
   function envFlip() { try { return localStorage.getItem('finEnvFlip') === '1'; } catch (e) { return false; } }
-  function flipHtml(h) { return envFlip() ? h.replace('</head>', '<style>@media print{.sheet{transform:rotate(180deg)}}</style></head>') : h; }
-  function flipBox(id) { return '<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #D9D8D5;padding:5px 10px;cursor:pointer"><input type="checkbox" id="' + id + '"' + (envFlip() ? ' checked' : '') + '> <b>거꾸로 인쇄(180°)</b> <small style="color:#898885">봉투가 거꾸로 나오면 체크 · 이 컴퓨터에 저장</small></label>'; }
-  function flipWire(el) { if (el) el.onchange = function () { try { localStorage.setItem('finEnvFlip', el.checked ? '1' : '0'); } catch (e) { /* 저장 못 함 */ } }; }
+  // 「봉투 글씨 컬러를 정할 수 있도록 — 블루, 검정」(2026-12-07 담임목사). 컴퓨터마다 저장한다.
+  //   파랑: 글씨 · 선 · 로고를 파랑으로. QR 과 네 귀퉁이 표시(■●)는 스캔이 잘 되게 검정 그대로.
+  var ENV_BLUE = '#0B3D91';
+  function envBlue() { try { return localStorage.getItem('finEnvColor') === 'blue'; } catch (e) { return false; } }
+  function colorHtml(h) {
+    if (!envBlue()) return h;
+    return h.replace(/finance-logo-bw\.png/g, 'finance-logo-blue.png').replace('</head>', '<style>.sheet,.sheet *:not(.mk),.sheet *::before,.sheet *::after{color:' + ENV_BLUE + '!important;border-color:' + ENV_BLUE + '!important}</style></head>');
+  }
+  function flipHtml(h) { h = colorHtml(h); return envFlip() ? h.replace('</head>', '<style>@media print{.sheet{transform:rotate(180deg)}}</style></head>') : h; }
+  function flipBox(id) {
+    return '<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #D9D8D5;padding:5px 10px"><b>글씨 색</b> <select id="' + id + 'c" style="padding:2px 6px"><option value="black">검정</option><option value="blue"' + (envBlue() ? ' selected' : '') + '>파랑</option></select></label>' +
+      '<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #D9D8D5;padding:5px 10px;cursor:pointer"><input type="checkbox" id="' + id + '"' + (envFlip() ? ' checked' : '') + '> <b>거꾸로 인쇄(180°)</b> <small style="color:#898885">봉투가 거꾸로 나오면 체크 · 이 컴퓨터에 저장</small></label>';
+  }
+  function flipWire(el, onColor) {
+    if (!el) return;
+    el.onchange = function () { try { localStorage.setItem('finEnvFlip', el.checked ? '1' : '0'); } catch (e) { /* 저장 못 함 */ } };
+    var c = el.ownerDocument.getElementById(el.id + 'c');
+    if (c) c.onchange = function () { try { localStorage.setItem('finEnvColor', c.value); } catch (e) { /* 저장 못 함 */ } if (onColor) onColor(); };
+  }
   function won(v) { var n = String(v || '').replace(/[^\d]/g, ''); return n ? Number(n).toLocaleString('ko-KR') : ''; }
   var ENV_ITEMS = ['십일조', '건축헌금', '선교헌금'];
   var SEASONS = ['부활절 감사헌금', '맥추절 감사헌금', '추수감사주일 감사 헌금', '성탄절 감사헌금', '신년감사헌금', '송구영신 감사 헌금', '명절 가정예배 헌금'];
+  // 「절기헌금은 절기 이름만 써 주세요」(2026-12-07 담임목사) — 화면 · 봉투에는 절기 이름만, 저장 값(신청 기록)은 그대로
+  var SEASON_SHORT = { '부활절 감사헌금': '부활절', '맥추절 감사헌금': '맥추절', '추수감사주일 감사 헌금': '추수감사주일', '성탄절 감사헌금': '성탄절', '신년감사헌금': '신년', '송구영신 감사 헌금': '송구영신', '명절 가정예배 헌금': '명절 가정예배' };
+  function seName(x) { return SEASON_SHORT[x] || x; }
   // 절기를 하나 고르면 그 절기 전용 봉투(제목 = 절기, 줄 하나)
   function seasonOnly(s, item) {
     if (!item || SEASONS.indexOf(item) < 0) return;
-    var b = s.querySelector('.band'); if (b) { b.textContent = item; if (item.length > 7) b.style.cssText += ';font-size:6.8mm;letter-spacing:.6mm'; }
+    var b = s.querySelector('.band'); if (b) { b.textContent = seName(item); if (seName(item).length > 7) b.style.cssText += ';font-size:6.8mm;letter-spacing:.6mm'; }
     Array.prototype.forEach.call(s.querySelectorAll('tbody tr'), function (tr) {
       var nm = tr.querySelector('td.nm');
-      if (!nm || nm.textContent.trim() !== item) tr.parentNode.removeChild(tr);
+      if (!nm || nm.textContent.trim() !== seName(item)) tr.parentNode.removeChild(tr);
       else { var c = tr.querySelector('td.ck span'); if (c) { c.textContent = '✓'; c.style.cssText += ';line-height:4.8mm;font-size:5mm;font-weight:700'; } Array.prototype.forEach.call(tr.children, function (td) { td.style.height = '22mm'; }); }
     });
   }
@@ -593,7 +612,7 @@
         (two() ? '<label><b>배우자</b> <input id="ep_n2" list="ep_names" value="' + C.esc(st.n2) + '" maxlength="8" placeholder="없으면 비움" style="width:130px;padding:4px 6px"></label>' : '') +
         '<datalist id="ep_names">' + (C.M.members || []).map(function (m) { return '<option value="' + C.esc(m.name) + '">'; }).join('') + '</datalist>' +
         '<small style="color:#898885">여러 분을 한 번에 뽑으려면 「연말 봉투 일괄 제작」</small></span>';
-      if (e.se) who += '<label><b>절기</b> <select id="ep_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option' + (x === st.season ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>';
+      if (e.se) who += '<label><b>절기</b> <select id="ep_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>';
       $(panel, '#ep_opt').innerHTML = who + (e.items ? '<span><b>항목</b> ' + ENV_ITEMS.map(function (it) { return '<label style="margin-right:10px"><input type="checkbox" data-it="' + it + '"' + (st.items.indexOf(it) >= 0 ? ' checked' : '') + '> ' + it + '</label>'; }).join('') + '</span>' +
         '' : '') + (e.year ? '<label><b>연도</b> <input id="ep_y" value="' + C.esc(st.year) + '" maxlength="2" inputmode="numeric" style="width:46px;padding:4px 6px;text-align:center"> 년 <small style="color:#898885">(비우면 빈칸으로 인쇄)</small></label>' : '') +
         (e.fee ? '<label><b>헌금액</b> <input id="ep_fee" value="' + C.esc(won(eo.fee)) + '" inputmode="numeric" placeholder="예: 10,000" style="width:110px;padding:4px 6px;text-align:right"> 원</label>' : '') +
@@ -672,7 +691,7 @@
       if (E().items && !st.items.length) { box.innerHTML = '<p class="help">항목을 하나 이상 고르십시오.</p>'; return; }
       build(1).then(function (r) {
         box.innerHTML = '<iframe id="ep_if" style="border:0;width:' + (E().items ? Math.min(3, st.items.length) * 440 + 40 : 480) + 'px;height:920px;zoom:.62;-moz-transform:scale(.62);-moz-transform-origin:0 0;display:block"></iframe>';
-        var f = $(panel, '#ep_if'); f.srcdoc = r.html.replace('</head>', '<style>@media screen{body{display:flex;gap:6mm;align-items:flex-start;padding:4mm!important}.sheet{margin:0!important;flex:none}}</style></head>');
+        var f = $(panel, '#ep_if'); f.srcdoc = colorHtml(r.html).replace('</head>', '<style>@media screen{body{display:flex;gap:6mm;align-items:flex-start;padding:4mm!important}.sheet{margin:0!important;flex:none}}</style></head>');
       }).catch(function (er) { box.innerHTML = '<p style="color:#C62828">' + C.esc(er.message) + '</p>'; });
     }
     $$(panel, 'input[name=ep_k]').forEach(function (r) { r.onchange = function () { st.k = r.value; opts(); preview(); }; });
@@ -694,7 +713,7 @@
         f.srcdoc = flipHtml(r.html);
       }).catch(function (er) { msg.textContent = er.message; msg.style.color = '#C62828'; });
     };
-    flipWire($(panel, '#ep_flip'));
+    flipWire($(panel, '#ep_flip'), preview);
     opts(); preview();
   }
 
@@ -748,7 +767,7 @@
   function erQrEnv(r) { return !r.env || r.env === 'common' || r.env === 'monthly' || r.env === 'season'; }
   function erLabel(r) {
     var o = r.opts || {}, who = r.kind === 'couple' ? '부부' : '개인';
-    if (r.env === 'season') return (o.item || '절기헌금') + ' · ' + who;
+    if (r.env === 'season') return (seName(o.item) || '절기헌금') + ' · ' + who;
     if (r.env === 'hoebi') return (r.org || '') + ' 회비';
     if (r.env === 'monthly') return '월정 ' + (o.item || '') + ' · ' + who;
     if (r.env === 'baptism') return '세례교인 의무금' + (o.jik ? ' · ' + o.jik : '');
@@ -996,7 +1015,7 @@
         '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
         '<label><b>연도</b> <input id="eb_y" type="number" min="2026" max="2099" value="' + st.year + '" style="width:80px;padding:4px 6px"></label>' +
         '<label><b>봉투</b> <select id="eb_k" style="padding:4px 6px">' + EB_KINDS.map(function (x) { var n = (store[st.year + '|' + x.k] || []).length; return '<option value="' + x.k + '"' + (x.k === st.k ? ' selected' : '') + '>' + x.t + (n ? ' (' + n + ')' : '') + '</option>'; }).join('') + '</select></label>' +
-        (kind.env === 'season' ? '<label><b>절기</b> <select id="eb_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option' + (x === st.season ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' : '') +
+        (kind.env === 'season' ? '<label><b>절기</b> <select id="eb_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>' : '') +
         '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button></div>') +
         card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
           '<input id="eb_find" list="eb_names" placeholder="교적에서 이름 찾아 추가" value="' + C.esc(st.find) + '" style="width:190px;padding:5px 8px"><datalist id="eb_names">' +
