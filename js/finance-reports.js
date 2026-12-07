@@ -538,18 +538,18 @@
   // ====================================================================
   var ENVS = [
     // 2026-12-07 담임목사: "월정 헌금이라고 해서 매월 한번 하지 않습니다. 매주 십일조를 할 수 있습니다." → 월정 봉투가 달마다 1~5주 칸(따로 있던 매주 봉투는 합침)
-    // 2026-12-07 담임목사: "220은 너무 커요" → "100×190으로" — 네 봉투 모두 100×190mm(구형 2×8 봉투, 무지 · 주문 인쇄 다 됨). 공용은 하나만.
-    { k: 'monthly', t: '월정 헌금봉투', d: '1년용 · 달마다 1~5주 칸 · 100×190mm', items: true, year: true },
-    { k: 'common', t: '공용 헌금봉투', d: '한 번 쓰는 봉투 · 100×190mm' },
+    // 2026-12-07 담임목사: "220x105 사이즈로 변경 · 글씨를 더 키워 · 이름과 헌금 항목 글씨 크기가 같게" — 일곱 봉투 모두 105×220mm.
+    { k: 'monthly', t: '월정 헌금봉투', d: '1년용 · 달마다 1~5주 칸 · 105×220mm', items: true, year: true },
+    { k: 'common', t: '공용 헌금봉투', d: '한 번 쓰는 봉투 · 105×220mm' },
     // "총회세례의무금 헌금 봉투도 하나 만들어주세요. 1년에 한 번 합니다. 금액을 설정할 수 있도록"
-    { k: 'baptism', t: '세례교인 의무금', d: '한 사람 · 1년에 한 번 · 헌금액(보통 10,000원) · 100×190mm', fee: true },
+    { k: 'baptism', t: '세례교인 의무금', d: '한 사람 · 1년에 한 번 · 헌금액(보통 10,000원) · 105×220mm', fee: true },
     // "특별헌금 봉투도 만들 수 있도록 해주세요. 특별헌금 목적과 목표 금액 등을 설정할 수 있도록"
-    { k: 'special', t: '특별헌금 봉투', d: '목적 · 목표 금액 · 기간 설정 · 100×190mm', sp: true },
+    { k: 'special', t: '특별헌금 봉투', d: '목적 · 목표 금액 · 기간 설정 · 105×220mm', sp: true },
     // "회비 봉투, 일천번예물 봉투도 만들어주세요" · "회비는 기관을 변경 할 수 있도록. 일천번은 이름 제목 기간 말씀을 설정 할 수 있도록"
     // 「절기헌금은 분류해서 따로 제작. 공용 헌금에서 제거」(2026-12-07 담임목사)
-    { k: 'season', t: '절기헌금 봉투', d: '부활절 · 맥추 · 추수 · 성탄 · 신년 · 송구영신 · 명절 · 100×190mm', se: true },
-    { k: 'hoebi', t: '회비 봉투', d: '기관 설정 · 1년용 · 달마다 한 줄 · 100×190mm', hb: true, year: true },
-    { k: 'ilcheon', t: '일천번기도 봉헌', d: '이름 · 기도제목 · 기간 · 말씀 설정 · 한 장 100번 · 100×190mm', ic: true }
+    { k: 'season', t: '절기헌금 봉투', d: '부활절 · 맥추 · 추수 · 성탄 · 신년 · 송구영신 · 명절 · 105×220mm', se: true },
+    { k: 'hoebi', t: '회비 봉투', d: '기관 설정 · 1년용 · 달마다 한 줄 · 105×220mm', hb: true, year: true },
+    { k: 'ilcheon', t: '일천번기도 봉헌', d: '이름 · 기도제목 · 기간 · 말씀 설정 · 한 장 100번 · 105×220mm', ic: true }
   ];
   var ORGS = ['권사회', '남전도회', '여전도회', '구제선교위원회', '안수집사회', '청년회', '성가대'];
   // 세례교인 1인 금액 · 특별헌금 목적/목표/기간은 서버 설정(fin_env_opts)에 두어 모든 기기가 같은 값을 쓴다.
@@ -567,11 +567,11 @@
   // 절기를 하나 고르면 그 절기 전용 봉투(제목 = 절기, 줄 하나)
   function seasonOnly(s, item) {
     if (!item || SEASONS.indexOf(item) < 0) return;
-    var b = s.querySelector('.band'); if (b) { b.textContent = item; if (item.length > 7) b.style.cssText += ';font-size:5.2mm;letter-spacing:.6mm'; }
+    var b = s.querySelector('.band'); if (b) { b.textContent = item; if (item.length > 7) b.style.cssText += ';font-size:6.8mm;letter-spacing:.6mm'; }
     Array.prototype.forEach.call(s.querySelectorAll('tbody tr'), function (tr) {
       var nm = tr.querySelector('td.nm');
       if (!nm || nm.textContent.trim() !== item) tr.parentNode.removeChild(tr);
-      else { var c = tr.querySelector('td.ck span'); if (c) { c.textContent = '✓'; c.style.cssText += ';line-height:3.6mm;font-weight:700'; } Array.prototype.forEach.call(tr.children, function (td) { td.style.height = '16mm'; }); }
+      else { var c = tr.querySelector('td.ck span'); if (c) { c.textContent = '✓'; c.style.cssText += ';line-height:4.8mm;font-size:5mm;font-weight:700'; } Array.prototype.forEach.call(tr.children, function (td) { td.style.height = '22mm'; }); }
     });
   }
   function envprint(panel) {
@@ -641,16 +641,16 @@
         if (e.items) {
           sheets = sheets.filter(function (s) { var it = s.querySelector('.title .it'); return it && st.items.indexOf(it.textContent.trim()) >= 0; });
         }
-        if (e.year) sheets.forEach(function (s) { var b = s.querySelectorAll('.title .boxes i, .boxes.yr i'); if (b.length === 2) { b[0].textContent = st.year.charAt(0) || ''; b[1].textContent = st.year.charAt(1) || ''; Array.prototype.forEach.call(b, function (i) { i.style.cssText += ';text-align:center;font-size:4.6mm;font-weight:700;line-height:6.4mm;font-style:normal'; }); } });
+        if (e.year) sheets.forEach(function (s) { var b = s.querySelectorAll('.title .boxes i, .boxes.yr i'); if (b.length === 2) { b[0].textContent = st.year.charAt(0) || ''; b[1].textContent = st.year.charAt(1) || ''; Array.prototype.forEach.call(b, function (i) { i.classList.add('fill'); }); } });
         function put(sel, v) { sheets.forEach(function (s) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }); }
         if (e.se) sheets.forEach(function (s) { seasonOnly(s, st.season); });
         if (e.fee) put('.fee .v', won(eo.fee));
         if (e.hb) put('.hb-org', eo.org);
-        if (e.ic) { put('.ic-t', eo.ic.t); put('.ic-per', eo.ic.per); put('.ic-v', eo.ic.v); }
+        if (e.ic) { put('.ic-t', eo.ic.t); put('.ic-per', eo.ic.per); put('.ic-v', eo.ic.v); sheets.forEach(icFit); }
         if (e.sp) {
           put('.sp-t', eo.sp.t); put('.sp-goal', won(eo.sp.goal)); put('.sp-per', eo.sp.per);
           if (!eo.sp.per) sheets.forEach(function (s) { var w = s.querySelector('.sp-perw'); if (w) w.style.display = 'none'; });
-          if (eo.sp.t && eo.sp.t.length > 10) sheets.forEach(function (s) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '5.2mm'; });
+          if (eo.sp.t && eo.sp.t.length > 10) sheets.forEach(function (s) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '6.6mm'; });
         }
         function done() {
           Array.prototype.forEach.call(doc.querySelectorAll('.sheet'), function (s) { s.parentNode.removeChild(s); });
@@ -740,7 +740,7 @@
     var chars = Array.from(String(name || '')), cells = box.querySelectorAll('i');
     for (var i = cells.length; i < chars.length; i++) box.appendChild(box.ownerDocument.createElement('i'));
     cells = box.querySelectorAll('i');
-    Array.prototype.forEach.call(cells, function (c, i) { c.textContent = chars[i] || ''; c.style.cssText += ';text-align:center;font-style:normal;font-weight:700;font-size:4.8mm;line-height:' + (c.offsetHeight ? c.offsetHeight + 'px' : '7.6mm'); });
+    Array.prototype.forEach.call(cells, function (c, i) { c.textContent = chars[i] || ''; c.classList.add('fill'); });   // 글씨 크기는 봉투 시안의 CSS(= 헌금 항목 크기)
   }
   // 「공용 헌금 등 모든 헌금 봉투에 개인 맞춤형 제작이 가능하도록」(2026-12-07 담임목사) — 여섯 봉투 모두 신청 내용을 채워 인쇄
   //   QR 은 공용 · 월정에만(세례교인 · 특별헌금은 「QR 코드 넣는 곳을 빼 주세요」)
@@ -772,8 +772,10 @@
   }
   function erYear(s, batch) {
     var y = String(erUseYear(batch) % 100), yb = s.querySelectorAll('.title .boxes i, .boxes.yr i');
-    if (yb.length === 2) { yb[0].textContent = y.charAt(0); yb[1].textContent = y.charAt(1); Array.prototype.forEach.call(yb, function (i) { i.style.cssText += ';text-align:center;font-style:normal;font-weight:700;font-size:4.6mm;line-height:6.4mm'; }); }
+    if (yb.length === 2) { yb[0].textContent = y.charAt(0); yb[1].textContent = y.charAt(1); Array.prototype.forEach.call(yb, function (i) { i.classList.add('fill'); }); }
   }
+  // 일천번 기도제목 · 말씀이 길면 글씨를 조금 줄여 한 장에 담는다
+  function icFit(s) { Array.prototype.forEach.call(s.querySelectorAll('.ic-t, .ic-v'), function (x) { if (x.textContent.length > 55) x.style.fontSize = '3.6mm'; }); }
   function erText(s, sel, v) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }
   // 봉투 한 장에 이름(공용 · 월정은 QR 도) 넣기 — 「모든 봉투는 개인의 이름이 생성될 수 있어야 합니다」(2026-12-07 담임목사)
   //   신청 · 일괄 제작 · 「헌금봉투 인쇄」가 모두 이 함수를 쓴다.
@@ -789,16 +791,16 @@
       if (stk) {
         stk.innerHTML = '';
         stk.style.cssText += ';flex-direction:row;gap:5mm;border-style:solid;border-width:.3mm;color:#111';
-        var nm = doc.createElement('div'); nm.style.cssText = 'font-size:6mm;font-weight:700;letter-spacing:1mm;line-height:1.55;text-align:center';
+        var nm = doc.createElement('div'); nm.className = 'stk-nm';
         [n1, n2].forEach(function (n) { if (!n) return; var l = doc.createElement('div'); l.textContent = n; nm.appendChild(l); });
         stk.appendChild(nm);
-        if (code) stk.appendChild(erQrDiv(doc, qr, code, 25));
+        if (code) stk.appendChild(erQrDiv(doc, qr, code, 28));
       }
     } else {
       var rows = s.querySelectorAll('.who .rows .row .boxes');
       erFill(rows[0], n1); if (n2) erFill(rows[1], n2); else erDropRow(rows[1]);
       if (code) {
-        var d = erQrDiv(doc, qr, code, 19); d.style.cssText += ';align-self:center;margin-left:auto;margin-right:1mm';
+        var d = erQrDiv(doc, qr, code, 24); d.style.cssText += ';align-self:center;margin-left:auto;margin-right:1mm';
         var who = s.querySelector('.who'); if (who) who.appendChild(d);
       }
     }
@@ -813,19 +815,19 @@
       seasonOnly(s, o.item);
     } else if (env === 'hoebi') {
       erText(s, '.hb-org', r.org);
-      if ((r.org || '').length > 4) { var b = s.querySelector('.band'); if (b) b.style.cssText += ';font-size:5.4mm;letter-spacing:1mm'; }
+      if ((r.org || '').length > 4) { var b = s.querySelector('.band'); if (b) b.style.cssText += ';font-size:7mm;letter-spacing:1mm'; }
       erYear(s, r.batch);
     } else if (env === 'monthly') {
       erYear(s, r.batch);
     } else if (env === 'baptism') {
-      var ln = s.querySelector('.jik .ln'); if (ln && o.jik) { ln.textContent = o.jik; ln.style.cssText += ';text-align:center;font-weight:700;font-size:4mm;line-height:10mm;white-space:nowrap'; }
+      var ln = s.querySelector('.jik .ln'); if (ln && o.jik) { ln.textContent = o.jik; ln.classList.add('fill'); }
       erText(s, '.fee .v', won(eo.fee));
     } else if (env === 'special') {
       erText(s, '.sp-t', eo.sp.t); erText(s, '.sp-goal', won(eo.sp.goal)); erText(s, '.sp-per', eo.sp.per);
       if (!eo.sp.per) { var w = s.querySelector('.sp-perw'); if (w) w.style.display = 'none'; }
-      if (eo.sp.t && eo.sp.t.length > 10) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '5.2mm'; }
+      if (eo.sp.t && eo.sp.t.length > 10) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '6.6mm'; }
     } else if (env === 'ilcheon') {
-      erText(s, '.ic-t', o.t); erText(s, '.ic-per', o.per); erText(s, '.ic-v', o.v);
+      erText(s, '.ic-t', o.t); erText(s, '.ic-per', o.per); erText(s, '.ic-v', o.v); icFit(s);
     }
     return s;
   }
@@ -875,7 +877,7 @@
         '<span style="color:#898885;font-size:.88rem">인쇄 기다림 <b style="color:#C62828">' + nOpen + '</b>건</span>' +
         '<select id="er_b" style="margin-left:auto;padding:4px 6px"><option value="">모든 마감 달</option>' + batches.map(function (b) { return '<option value="' + C.esc(b) + '"' + (b === st.batch ? ' selected' : '') + '>' + C.esc(erBatchText(b)) + '</option>'; }).join('') + '</select>' +
         '<label style="font-size:.85rem"><input type="checkbox" id="er_all"' + (st.all ? ' checked' : '') + ' style="width:auto"> 지난 신청(기록)도 보기</label></div>' +
-        help('성도님이 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것입니다. <b>매월 25일 마감 · 다음 달 둘째 주 배포.</b> 고른 신청을 「인쇄」하면 이름 · 신청 내용이 들어가 장수만큼 나옵니다(공용 · 월정 봉투에는 교적과 연결된 QR 도). 세례교인 금액 · 특별헌금 목적은 「헌금봉투 인쇄」에서 저장한 값을 씁니다. 프린터는 다목적 트레이 · 봉투(사용자 정의 100×190mm) · 여백 없음 · 배율 100%. 지난 신청은 「다시 뽑기」로 바로 뽑습니다.') +
+        help('성도님이 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것입니다. <b>매월 25일 마감 · 다음 달 둘째 주 배포.</b> 고른 신청을 「인쇄」하면 이름 · 신청 내용이 들어가 장수만큼 나옵니다(공용 · 월정 봉투에는 교적과 연결된 QR 도). 세례교인 금액 · 특별헌금 목적은 「헌금봉투 인쇄」에서 저장한 값을 씁니다. 프린터는 다목적 트레이 · 봉투(사용자 정의 105×220mm) · 여백 없음 · 배율 100%. 지난 신청은 「다시 뽑기」로 바로 뽑습니다.') +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 6px"><button class="btn btn-solid" id="er_print">🖨 고른 신청 인쇄</button>' + flipBox('er_flip') + '<span class="fin-msg" id="er_msg"></span></div>' +
         (rows.length ? '<div style="overflow:auto"><table class="fin-table"><thead><tr><th><input type="checkbox" id="er_ck" style="width:auto"></th><th>신청일</th><th>마감</th><th>신청자</th><th>봉투</th><th>이름</th><th class="num">장수</th><th>QR</th><th>상태 · 답</th><th></th></tr></thead><tbody>' +
           rows.map(function (x) {

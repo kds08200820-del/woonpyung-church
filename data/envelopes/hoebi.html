@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
-<title>운평장로교회 회비 봉투 (기관 · 1년용 · 100×190mm)</title>
+<title>운평장로교회 회비 봉투 (기관 · 1년용 · 105×220mm)</title>
 <style>
   /* 매주 헌금봉투 — 매주 드리는 분용, 1년 동안 한 봉투 (2026-12-07 담임목사: "어떤 사람은 매주 십일조를 하기도 합니다" → 「1년 봉투 만들기」)
      · 월정 봉투와 같은 크기 · 같은 스티커 자리. 표만 다르다: 달마다 한 줄, 그 줄을 1주 ~ 5주 다섯 칸(그 달 몇째 주일)으로 나눈다.
@@ -16,7 +16,7 @@
        스티커 자리는 붙일 때 조금 어긋나도 되도록 67×36mm. 스티커가 없으면 그 자리에 이름(배우자)을 손으로 적는다.
      · 매달 그 달 줄에 금액과 드린 날을 적어 내고, 재정부는 「확인」 칸에 도장을 찍어 돌려준다.
      · 금액은 넓은 칸에 자유롭게 적는다(숫자 칸을 나누면 작아져 어르신들이 쓰기 어렵다).
-     크기: 인쇄소 규격 소봉투 100×190mm. */
+     크기: 인쇄소 규격 소봉투 105×220mm. */
   @page { size: 100mm 190mm; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -103,6 +103,33 @@
   td.dt2 { width: 36mm; text-align: center; font-size: 2.6mm; color: #565552; }
   td.m2 { width: 11mm; text-align: center; font-size: 3.1mm; font-weight: 700; background: #F6F6F6; }
 </style>
+<style id="big220">
+  @page { size: 105mm 220mm; margin: 0; }
+  .sheet { width: 105mm; height: 220mm; padding: 22.5mm 5.5mm 0; }
+  .band { font-size: 8.6mm; letter-spacing: 2.4mm; padding: 1mm 0 1.2mm 2.4mm; }
+  .lab { font-size: 4.8mm; color: #111; }
+  .row { margin-top: 2.2mm; gap: 2mm; }
+  .boxes i, .nb i, .nb.big i { width: 11mm; height: 11mm; }
+  .boxes i.fill, .nb i.fill, .nb.big i.fill { font-style: normal; font-weight: 700; text-align: center; color: #111; font-size: 6mm; line-height: 10.4mm; }
+  .title .boxes i, .boxes.yr i { width: 8mm; height: 9.4mm; }
+  .title .boxes i.fill, .boxes.yr i.fill { font-size: 6mm; line-height: 8.8mm; }
+  .opt { font-size: 4.6mm; font-weight: 700; gap: 1.6mm; margin-right: 3mm; }
+  .opt .cb { width: 5.6mm; height: 5.6mm; }
+  .hint2 { font-size: 3.2mm; }
+  th { font-size: 4.2mm; color: #111; }
+  .foot { font-size: 3.1mm; word-break: keep-all; }
+  table th:first-child { white-space: nowrap; }
+  .church { bottom: 5.6mm; font-size: 4mm; }
+  .church img { height: 6.4mm; }
+
+  .row .lab { width: auto !important; }
+  table.hb td { height: 11.5mm; }
+  td.dt2 { font-size: 4.2mm; color: #333; }
+  td.m2 { font-size: 5mm; white-space: nowrap; padding: 0; letter-spacing: -.2mm; }
+  .dw { margin-left: 10mm; }
+  td.won::after { font-size: 4mm; }
+  tr.sum td { font-size: 5.4mm; }
+  </style>
 </head>
 <body>
 <div class="sheet">
@@ -111,7 +138,7 @@
   <div class="row"><span class="lab" style="width:13mm">이름</span><span class="nb"><i></i><i></i><i></i></span><span style="margin-left:auto" class="boxes yr"><i></i><i></i></span><span class="lab">년</span></div>
   <div class="hint2">· 이름은 정자로 한 칸에 한 글자씩 적어 주세요.</div>
   <table class="hb">
-    <colgroup><col style="width:11mm"><col style="width:36mm"><col><col style="width:11mm"></colgroup>
+    <colgroup><col style="width:14mm"><col style="width:34mm"><col><col style="width:11mm"></colgroup>
     <thead><tr><th>달</th><th>드린 날</th><th>금액</th><th>확인</th></tr></thead>
     <tbody>
       <tr><td class="m2">1월</td><td class="dt2"><span class="dw">월</span><span class="dw">일</span></td><td class="won" style="width:auto"></td><td class="ok2"></td></tr>
