@@ -17,7 +17,7 @@
    · 월정 봉투의 이름 · QR 스티커(봉투 스티커 화면에서 뽑음 — finance-sticker.js): 그림에서 QR 을 찾으면 이름 · 배우자를
      글씨 대신 QR 로 맞춘다(동명이인도 정확히). QR 을 못 읽으면 지금처럼 글씨로 맞춘다.
    · 재정부 확인 칸(2026-12-07 담임목사: "이 박스에 체크 되어 있는 것을 수입으로" · "o 또는 v"): 감사 · 절기 · 세례교인 봉투는
-     칸에 O · V 가 있는 봉투만, 특별헌금 봉투는 칸에 표시가 있는 줄만 「넣기」가 켜진다(재정부가 화면에서 켤 수는 있다).
+     칸에 O · V 가 있는 봉투만, 특별헌금 · 월정 봉투는 확인 칸에 표시가 있는 줄 · 주만 「넣기」가 켜진다(재정부가 화면에서 켤 수는 있다).
      확인 칸이 없는 예전 봉투(checked = null)는 지금까지처럼 넣는다.
 */
 window.FinEnvelope = (function () {
@@ -227,7 +227,7 @@ window.FinEnvelope = (function () {
         var a0 = it.amount == null ? 0 : Math.round(Number(it.amount) || 0), c0 = accFor(it.label, it.other, incAccs);
         return { label: String(it.label || ''), other: String(it.other || ''), amt: a0, amt0: a0, acc: c0, acc0: c0 };
       });
-      if (env.kind === 'yearly') {   // 1월~12월 줄 → 달마다 한 줄. 이미 넣은 달 · 확인 도장 찍힌 달은 처음에 끈다(drawCard)
+      if (env.kind === 'yearly') {   // 1월~12월 줄 → 달마다 한 줄. 확인 표시가 있고 아직 넣지 않은 달만 켠다(drawCard)
         var acc = accFor(r.item, '', incAccs);
         env.items = (Array.isArray(r.months) ? r.months : []).filter(function (m) { return Number(m.month) >= 1 && Number(m.month) <= 12; }).map(function (m) {
           var a0 = m.amount == null ? 0 : Math.round(Number(m.amount) || 0);
@@ -319,8 +319,8 @@ window.FinEnvelope = (function () {
       if (env.nameHow === 'similar' && env.name === env.autoName) bad.push('비슷한 이름으로 맞췄습니다 — 그림과 비교해 주세요');
       if (!env.method) bad.push('드린 방법 표시 없음(현금으로 넣음)');
       if (env.kind === 'yearly' || env.kind === 'weekly') {
-        env.items.forEach(function (it) { if (it.fm && it.on == null) { it.dup = yearDup(env, it); it.on = !it.dup && !it.confirmed; } });
-        if (!env.items.some(function (it) { return it.on; })) bad.push('새로 적은 ' + (env.kind === 'weekly' ? '주' : '달') + '이 없습니다(모두 이미 넣었거나 확인 표시가 있음)');
+        env.items.forEach(function (it) { if (it.fm && it.on == null) { it.dup = yearDup(env, it); it.on = it.confirmed && !it.dup; } });
+        if (!env.items.some(function (it) { return it.on; })) bad.push('새로 적은 ' + (env.kind === 'weekly' ? '주' : '달') + '이 없습니다(재정부 확인 표시가 없거나 이미 넣음)');
       }
       if (env.chk === false && !env.on) bad.push('재정부 확인 칸에 표시가 없어 넣지 않습니다(금액을 확인했으면 「넣기」를 켜세요)');
       if (env.kind === 'special') {
@@ -346,7 +346,7 @@ window.FinEnvelope = (function () {
         '<table class="fin-table" style="font-size:.86rem"><thead><tr><th>봉투 항목</th><th>장부 계정</th><th class="num">금액</th><th></th></tr></thead><tbody>' +
         env.items.map(function (it, k) {
           var lab = it.fm ? '<label><input type="checkbox" data-f="yon"' + (it.on ? ' checked' : '') + '> <b>' + it.fm + '월' + (it.wk ? ' ' + it.wk + '주' : '') + '</b> ' + esc(it.label || '') + '</label>' + (it.pd ? ' <small style="color:#898885">드린 날 ' + esc(it.pd) + '</small>' : '') +
-            (it.dup ? ' <small style="color:#898885">이미 넣음</small>' : (it.confirmed ? ' <small style="color:#898885">확인 도장 있음</small>' : '')) : esc(it.label || '') + (it.other ? ' <small style="color:#565552">(' + esc(it.other) + ')</small>' : '');
+            (it.dup ? ' <small style="color:#898885">이미 넣음</small>' : (it.confirmed ? ' <small style="color:#2E7D32">재정부 확인 ✓</small>' : ' <small style="color:#C62828">확인 없음</small>')) : esc(it.label || '') + (it.other ? ' <small style="color:#565552">(' + esc(it.other) + ')</small>' : '');
           if (it.rw) lab = '<label><input type="checkbox" data-f="yon"' + (it.on ? ' checked' : '') + '> <b>' + it.rw + '째 줄</b> ' + esc(it.pd) + ' ' + esc(it.other || it.label) + '</label>' +
             (it.dup ? ' <small style="color:#898885">이미 넣음</small>' : (it.confirmed ? ' <small style="color:#2E7D32">재정부 확인 ✓</small>' : ' <small style="color:#C62828">확인 없음</small>'));
           return '<tr data-k="' + k + '"' + (act(it) ? '' : ' style="opacity:.5"') + '><td>' + lab + '</td>' +
