@@ -129,6 +129,13 @@
   td.won::after { font-size: 4mm; }
   tr.sum td { font-size: 5.4mm; height: 11mm; }
   </style>
+<style id="finbox">
+  th.fc { font-size: 3.4mm; line-height: 1.15; padding: .4mm 0; }
+  td.ok2 { padding: 0; text-align: center; }
+  td.ok2::after { content: ""; display: inline-block; width: 6mm; height: 6mm; border: .4mm solid #111; vertical-align: middle; }
+  td.dt { width: 33mm; }
+  td, td.dt { height: 8.6mm; }
+</style>
 </head>
 <body>
 <div class="sheet">
@@ -141,8 +148,8 @@
   <div class="hint2">· 이름은 정자로 한 칸에 한 글자씩 적어 주세요.</div>
   <div class="pledge">작정 금액<span class="ln"></span>원</div>
   <table>
-    <colgroup><col style="width:36mm"><col><col style="width:11mm"></colgroup>
-    <thead><tr><th>드린 날</th><th>금액</th><th>확인</th></tr></thead>
+    <colgroup><col style="width:36mm"><col><col style="width:14mm"></colgroup>
+    <thead><tr><th>드린 날</th><th>금액</th><th class="fc">재정부<br>확인</th></tr></thead>
     <tbody>
       <tr><td class="dt"><span class="dw">월</span><span class="dw">일</span></td><td class="won" style="width:auto"></td><td class="ok2"></td></tr>
       <tr><td class="dt"><span class="dw">월</span><span class="dw">일</span></td><td class="won" style="width:auto"></td><td class="ok2"></td></tr>
@@ -155,7 +162,7 @@
       <tr class="sum"><td style="text-align:center">합 계</td><td class="won" style="width:auto"></td><td></td></tr>
     </tbody>
   </table>
-  <div class="foot">· 한 번에 드려도, 나누어 드려도 됩니다. 드린 날과 금액을 적어 주세요.</div>
+  <div class="foot">· 나누어 드릴 때마다 한 줄씩 적어 주세요.<br>· 재정부는 금액이 맞으면 확인 칸에 O 또는 V</div>
   <div class="church"><img src="/images/finance-logo-bw.png" alt="">대한예수교장로회 운평장로교회</div>
 </div>
 </body>

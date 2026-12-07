@@ -97,6 +97,14 @@
   .digits u { font-size: 4mm; width: 1.4mm; }
   .digits b { font-size: 3.8mm; margin-left: .6mm; }
   </style>
+<style id="finbox">
+  .finchk { display: flex; align-items: center; gap: 2.4mm; margin-top: 2.4mm; border: .6mm solid #111; border-radius: 2mm; padding: 1.2mm 2.4mm; }
+  .finchk .bx { width: 10mm; height: 10mm; border: .6mm solid #111; flex: none; }
+  .finchk b { font-size: 5.4mm; white-space: nowrap; }
+  .finchk small { font-size: 3.4mm; margin-left: auto; white-space: nowrap; }
+  .finchk em { font-style: normal; font-weight: 700; font-size: 4.2mm; }
+  td { height: 10.9mm; }
+</style>
 </head>
 <body>
 <div class="sheet">
@@ -131,6 +139,7 @@
       <tr class="gs"><td class="tot" colspan="1"></td><td class="nm tot">합 계</td><td class="amt tot"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
     </tbody>
   </table>
+  <div class="finchk"><span class="bx"></span><b>재정부 확인</b><small>금액이 맞으면 <em>O</em> 또는 <em>V</em></small></div>
 
   <div class="foot">· 드리는 항목에 <b>✓</b> 하고 금액은 한 칸에 숫자 하나씩 적어 주세요.</div>
   <div class="church"><img src="/images/finance-logo-bw.png" alt="">대한예수교장로회 운평장로교회</div>
