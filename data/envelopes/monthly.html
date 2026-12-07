@@ -72,11 +72,17 @@
   table th:first-child { white-space: nowrap; }
   .church { bottom: 5mm; font-size: 4.9mm; }
   .church img { height: 8.4mm; }
+  /* 실제 인쇄에서 양옆 약 5.5mm 가 잘림(2026-12-07 담임목사 사진) — 글 · 선 · 네 귀퉁이 표시를 모두 가장자리에서 7mm 넘게 안쪽으로 */
+  .sheet { padding-left: 8.5mm; padding-right: 8.5mm; }
+  .mk.tl, .mk.bl { left: 7.5mm; } .mk.tr, .mk.br { right: 7.5mm; }
+  .church { left: 11.5mm; right: 11.5mm; letter-spacing: 0; white-space: nowrap; gap: 1.6mm; font-size: 4.75mm; }
+  .opt { margin-right: 1.2mm; }
+  .sheet > .foot[style] { left: 8.5mm !important; right: 8.5mm !important; }
 
   .title { padding: 2mm 0 1.4mm; }
   .title .it { font-size: 9mm; }
   .title .sub { font-size: 4.8mm; }
-  .stk { width: 80mm; height: 34mm; margin-top: 2mm; font-size: 3.4mm; }
+  .stk { width: 78mm; height: 34mm; margin-top: 2mm; font-size: 3.4mm; }
   .stk b { font-size: 4.6mm; }
   .stk-nm { font-size: 9mm; font-weight: 700; letter-spacing: 1mm; line-height: 1.5; text-align: center; }
   table { margin-top: 2mm; }

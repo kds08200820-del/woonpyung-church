@@ -121,6 +121,12 @@
   table th:first-child { white-space: nowrap; }
   .church { bottom: 5mm; font-size: 4.9mm; }
   .church img { height: 8.4mm; }
+  /* 실제 인쇄에서 양옆 약 5.5mm 가 잘림(2026-12-07 담임목사 사진) — 글 · 선 · 네 귀퉁이 표시를 모두 가장자리에서 7mm 넘게 안쪽으로 */
+  .sheet { padding-left: 8.5mm; padding-right: 8.5mm; }
+  .mk.tl, .mk.bl { left: 7.5mm; } .mk.tr, .mk.br { right: 7.5mm; }
+  .church { left: 11.5mm; right: 11.5mm; letter-spacing: 0; white-space: nowrap; gap: 1.6mm; font-size: 4.75mm; }
+  .opt { margin-right: 1.2mm; }
+  .sheet > .foot[style] { left: 8.5mm !important; right: 8.5mm !important; }
 
   .itb td { font-size: 4.6mm; padding: 1.4mm 2mm; }
   .itb td.h { width: 23mm; font-size: 4.6mm; }
