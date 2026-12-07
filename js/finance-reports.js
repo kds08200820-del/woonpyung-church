@@ -691,7 +691,7 @@
     return { a: a, b: b };
   }
   function erPayload(r) {
-    var p = erPeople(r);
+    var p = r._people || erPeople(r);
     if (!p.a || !window.FinSticker) return Promise.resolve(null);
     return window.FinSticker._t.payload(p.a, r.kind === 'couple' ? p.b : null);
   }
@@ -877,7 +877,144 @@
     load();
   }
 
-  var SCREENS = { envreq: envreq, envprint: envprint, items: items, summary: summary, trial: trial, balance: balance, income: income, weekly: weekly, years: years, monthly: monthly, fund: fund, rank: rank, bank: bank, services: services, approval: approval, browser: browser };
+  // ====================================================================
+  //  연말 봉투 일괄 제작 (2026-12-07 담임목사)
+  //   "연말이 되면 봉투를 일괄 제작 할 수 있도록. 십일조, 건축, 선교, 권사회, 여전도회, 구제선교위원회 등은 각자 개인 명의로 된 봉투를
+  //    일괄 프린트. 교적을 토대로 봉투를 제작하고, 선택을 통해 수정 삭제 할 수 있도록"
+  //   교적에서 명단을 만들고 → 고치고 · 빼고 · 더한 뒤 「명단 저장」(app_settings fin_env_bulk, 재정 권한만 읽음) → 이름 · QR 넣어 한 번에 인쇄.
+  var EB_KINDS = [
+    { k: 'tithe', t: '십일조 (월정)', env: 'monthly', item: '십일조', pair: true },
+    { k: 'build', t: '건축헌금 (월정)', env: 'monthly', item: '건축헌금', pair: true },
+    { k: 'mission', t: '선교헌금 (월정)', env: 'monthly', item: '선교헌금', pair: true },
+    { k: 'h1', t: '권사회 회비', env: 'hoebi', org: '권사회', pick: function (m) { return /권사/.test(m.role || '') && !/남/.test(m.sex || ''); } },
+    { k: 'h2', t: '남전도회 회비', env: 'hoebi', org: '남전도회', pick: function (m) { return /남전도/.test((m.belong || '') + ' ' + (m.group || '')); } },
+    { k: 'h3', t: '여전도회 회비', env: 'hoebi', org: '여전도회', pick: function (m) { return /여전도/.test((m.belong || '') + ' ' + (m.group || '')); } },
+    { k: 'h4', t: '구제선교위원회 회비', env: 'hoebi', org: '구제선교위원회', pick: function (m) { return /구제/.test((m.belong || '') + ' ' + (m.group || '')); } },
+    { k: 'bap', t: '세례교인 의무금', env: 'baptism', pick: function (m) { return /세례|입교/.test(m.grade || '') && !/유아/.test(m.grade || ''); } },
+    { k: 'common', t: '공용 헌금봉투', env: 'common', pair: true, qty: 30 },
+    { k: 'special', t: '특별헌금', env: 'special', pair: true },
+    { k: 'ilcheon', t: '일천번기도', env: 'ilcheon', pick: function () { return false; } }
+  ];
+  function ebGone(m) { return /이명|별세|소천|사망|제적|타교/.test(m.status || ''); }
+  function ebName(x) { return String(x || '').replace(/\s/g, ''); }
+  // 교적 → 명단. 부부 봉투는 세대주 · 배우자를 한 줄로(스티커와 같은 짝 찾기), 개인 봉투는 조건에 맞는 사람마다 한 줄.
+  function ebFromRegistry(kind) {
+    var all = (C.M.members || []).filter(function (m) { return m && m.name && !ebGone(m); });
+    var q = kind.qty || 1, out = [], seen = {};
+    var sorted = all.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); });
+    if (!kind.pair) return sorted.filter(kind.pick).map(function (m) { return { id: m.id || '', n1: ebName(m.name), n2: '', q: q }; });
+    var heads = sorted.filter(function (m) { return /^(신앙)?세대주$/.test(m.rel || ''); });
+    var rest = sorted.filter(function (m) { return heads.indexOf(m) < 0 && (/^배우자$/.test(m.rel || '') || !m.head || m.head === m.name); });
+    heads.concat(rest).forEach(function (m) {
+      var key = m.id || m.key || m.name; if (seen[key]) return;
+      var sp = window.FinSticker && window.FinSticker._t.spouseOf(all, m);
+      seen[key] = 1; if (sp) seen[sp.id || sp.key || sp.name] = 1;
+      out.push({ id: m.id || '', n1: ebName(m.name), n2: sp ? ebName(sp.name) : '', q: q });
+    });
+    return out.sort(function (a, b) { return a.n1.localeCompare(b.n1, 'ko'); });
+  }
+  // 명단 한 줄 → 인쇄 신청 모양. 교적 번호로 사람을 정확히 맞춰 QR 을 넣는다(동명이인도).
+  function ebReq(kind, row, year) {
+    var all = C.M.members || [];
+    function byName(n) { var h = all.filter(function (m) { return ebName(m.name) === n; }); return h.length === 1 ? h[0] : null; }
+    var a = row.id ? all.filter(function (m) { return String(m.id) === String(row.id) && ebName(m.name) === row.n1; })[0] : null;
+    a = a || byName(row.n1);
+    var b = null;
+    if (kind.pair && row.n2) { var sp = a && window.FinSticker && window.FinSticker._t.spouseOf(all, a); b = sp && sp.key && ebName(sp.name) === row.n2 ? sp : byName(row.n2); }
+    return { env: kind.env, org: kind.org || null, opts: kind.item ? { item: kind.item } : {}, kind: kind.pair && row.n2 ? 'couple' : 'single',
+      name1: row.n1, name2: row.n2 || null, qty: row.q || 1, batch: year + '-01', _people: { a: a, b: b } };
+  }
+  function envbulk(panel) {
+    var now = new Date(), all = (C.M.members || []);
+    var st = { k: 'tithe', year: now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear(), sel: {}, find: '', dirty: false };
+    var store = json('fin_env_bulk', {});
+    function K() { return EB_KINDS.filter(function (x) { return x.k === st.k; })[0]; }
+    function key() { return st.year + '|' + st.k; }
+    function list() { return store[key()] || []; }
+    function set(rows) { store[key()] = rows; st.dirty = true; }
+    function draw(note) {
+      var kind = K(), rows = list(), has = !!store[key()];
+      var sheets = rows.reduce(function (s, r) { return s + (r.q || 1); }, 0);
+      var selN = rows.filter(function (r, i) { return st.sel[i]; }).length;
+      panel.innerHTML = card('<h3 style="margin:0 0 6px">연말 봉투 일괄 제작</h3>' +
+        help('봉투와 연도를 고르고 「교적에서 명단 만들기」를 누른 뒤, 이름 · 장수를 고치고 필요 없는 줄은 체크해서 빼십시오. 「명단 저장」을 하면 다음에 그대로 불러옵니다. 인쇄하면 줄마다 이름(월정 · 공용은 QR 도)이 들어간 봉투가 나옵니다.') +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
+        '<label><b>연도</b> <input id="eb_y" type="number" min="2026" max="2099" value="' + st.year + '" style="width:80px;padding:4px 6px"></label>' +
+        '<label><b>봉투</b> <select id="eb_k" style="padding:4px 6px">' + EB_KINDS.map(function (x) { var n = (store[st.year + '|' + x.k] || []).length; return '<option value="' + x.k + '"' + (x.k === st.k ? ' selected' : '') + '>' + x.t + (n ? ' (' + n + ')' : '') + '</option>'; }).join('') + '</select></label>' +
+        '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button></div>') +
+        card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+          '<input id="eb_find" list="eb_names" placeholder="교적에서 이름 찾아 추가" value="' + C.esc(st.find) + '" style="width:190px;padding:5px 8px"><datalist id="eb_names">' +
+          all.map(function (m) { return '<option value="' + C.esc(m.name) + '">' + C.esc((m.role || '') + (m.head ? ' · ' + m.head + ' 가정' : '')) + '</option>'; }).join('') + '</datalist>' +
+          '<button class="btn btn-line" id="eb_add" style="padding:5px 12px">+ 추가</button>' +
+          '<button class="btn btn-line" id="eb_del" style="padding:5px 12px;color:#A33A2A">고른 줄 빼기' + (selN ? ' (' + selN + ')' : '') + '</button>' +
+          '<button class="btn btn-line" id="eb_save" style="padding:5px 12px">💾 명단 저장' + (st.dirty ? ' *' : '') + '</button>' +
+          '<span style="margin-left:auto;color:#898885;font-size:.88rem">' + rows.length + '줄 · 봉투 <b style="color:#111">' + sheets + '</b>장</span></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px"><button class="btn btn-solid" id="eb_print">🖨 ' + (selN ? '고른 ' + selN + '줄 인쇄' : '전체 인쇄') + '</button>' + flipBox('eb_flip') + '<span class="fin-msg" id="eb_msg">' + C.esc(note || '') + '</span></div>' +
+          (rows.length ? '<div style="overflow:auto;max-height:560px"><table class="fin-table"><thead><tr><th><input type="checkbox" id="eb_ck" style="width:auto"' + (selN === rows.length ? ' checked' : '') + '></th><th>번호</th><th>이름</th>' + (kind.pair ? '<th>배우자</th>' : '') + '<th>장수</th><th>교적 · QR</th></tr></thead><tbody>' +
+            rows.map(function (r, i) {
+              var p = ebReq(kind, r, st.year)._people;
+              var mark = !p.a ? '<small style="color:#C62828">교적에 없음(이름만)</small>' : '<span style="color:#2E7D32">✓</span>' + (kind.pair && r.n2 && !p.b ? '<small style="color:#B26A00"> 배우자 교적 없음</small>' : '');
+              return '<tr><td><input type="checkbox" data-sel="' + i + '"' + (st.sel[i] ? ' checked' : '') + ' style="width:auto"></td><td>' + (i + 1) + '</td>' +
+                '<td><input data-f="n1" data-i="' + i + '" value="' + C.esc(r.n1) + '" maxlength="8" style="width:100px;padding:3px 6px"></td>' +
+                (kind.pair ? '<td><input data-f="n2" data-i="' + i + '" value="' + C.esc(r.n2 || '') + '" maxlength="8" style="width:100px;padding:3px 6px"></td>' : '') +
+                '<td><input data-f="q" data-i="' + i + '" type="number" min="1" max="200" value="' + (r.q || 1) + '" style="width:66px;padding:3px 6px"></td><td>' + mark + '</td></tr>';
+            }).join('') + '</tbody></table></div>' :
+            '<p style="margin:10px 0 0;color:#898885">' + (has ? '교적에서 맞는 분을 찾지 못했습니다. 위에서 이름을 찾아 추가하십시오(회비 명단은 교적의 직책 · 소속그룹을 보고 만듭니다).' : '아직 명단이 없습니다. 「교적에서 명단 만들기」를 누르십시오.') + '</p>'));
+      wire();
+    }
+    function msg(t, bad) { var m = $(panel, '#eb_msg'); if (m) { m.textContent = t; m.style.color = bad ? '#C62828' : ''; } }
+    function wire() {
+      var kind = K();
+      flipWire($(panel, '#eb_flip'));
+      $(panel, '#eb_y').onchange = function (e) { st.year = Number(e.target.value) || st.year; st.sel = {}; draw(); };
+      $(panel, '#eb_k').onchange = function (e) { st.k = e.target.value; st.sel = {}; draw(); };
+      $(panel, '#eb_make').onclick = function () {
+        if (list().length && !confirm('지금 명단을 교적 내용으로 새로 바꿀까요? 고치거나 더한 줄은 없어집니다.')) return;
+        set(ebFromRegistry(kind)); st.sel = {}; draw('교적에서 ' + list().length + '줄을 만들었습니다. 확인한 뒤 「명단 저장」을 누르십시오.');
+      };
+      $(panel, '#eb_find').oninput = function (e) { st.find = e.target.value; };
+      $(panel, '#eb_add').onclick = function () {
+        var n = ebName(st.find); if (!n) { msg('추가할 이름을 적으십시오.', true); return; }
+        var h = all.filter(function (m) { return ebName(m.name) === n; }), m = h[0];
+        if (h.length > 1 && !confirm('「' + n + '」 이름이 교적에 ' + h.length + '명 있습니다. 첫 번째 분(' + (m.head ? m.head + ' 가정' : m.role || '') + ')을 넣을까요?')) return;
+        var sp = kind.pair && m && window.FinSticker && window.FinSticker._t.spouseOf(all, m);
+        set(list().concat([{ id: m && m.id || '', n1: n, n2: sp ? ebName(sp.name) : '', q: kind.qty || 1 }])); st.find = ''; draw(n + ' 님을 더했습니다.');
+      };
+      $(panel, '#eb_del').onclick = function () {
+        var n = list().filter(function (r, i) { return st.sel[i]; }).length;
+        if (!n) { msg('뺄 줄을 체크하십시오.', true); return; }
+        if (!confirm(n + '줄을 명단에서 뺄까요? (교적은 그대로입니다)')) return;
+        set(list().filter(function (r, i) { return !st.sel[i]; })); st.sel = {}; draw(n + '줄을 뺐습니다. 「명단 저장」을 눌러야 남습니다.');
+      };
+      $(panel, '#eb_save').onclick = function () {
+        msg('저장 중…');
+        C.saveSetting('fin_env_bulk', JSON.stringify(store)).then(function () { st.dirty = false; draw('저장했습니다.'); }, function (e) { msg('저장하지 못했습니다: ' + e.message, true); });
+      };
+      var ck = $(panel, '#eb_ck'); if (ck) ck.onchange = function () { list().forEach(function (r, i) { st.sel[i] = ck.checked; }); draw(); };
+      $$(panel, '[data-sel]').forEach(function (c) { c.onchange = function () { st.sel[c.dataset.sel] = c.checked; draw(); }; });
+      $$(panel, '[data-f]').forEach(function (x) {
+        x.onchange = function () {
+          var r = list()[x.dataset.i], f = x.dataset.f;
+          if (f === 'q') r.q = Math.max(1, Math.min(200, Number(x.value) || 1)); else r[f] = ebName(x.value);
+          st.dirty = true; draw();
+        };
+      });
+      $(panel, '#eb_print').onclick = function () {
+        var rows = list(), picked = rows.filter(function (r, i) { return st.sel[i]; });
+        var go = (picked.length ? picked : rows).filter(function (r) { return r.n1; });
+        if (!go.length) { msg('인쇄할 줄이 없습니다.', true); return; }
+        var n = go.reduce(function (s, r) { return s + (r.q || 1); }, 0);
+        if (n > 20 && !confirm('봉투 ' + n + '장을 인쇄합니다. 다목적 트레이에 봉투를 넣었습니까?')) return;
+        msg('봉투 ' + n + '장 만드는 중…');
+        erBuild(go.map(function (r) { return ebReq(kind, r, st.year); }), kind.env).then(function (r) {
+          msg('봉투 ' + r.count + '장 — 인쇄 창이 열렸습니다.'); erPrint(r.html);
+        }).catch(function (e) { msg(e.message, true); });
+      };
+    }
+    draw();
+  }
+
+  var SCREENS = { envbulk: envbulk, envreq: envreq, envprint: envprint, items: items, summary: summary, trial: trial, balance: balance, income: income, weekly: weekly, years: years, monthly: monthly, fund: fund, rank: rank, bank: bank, services: services, approval: approval, browser: browser };
   window.FinReports = {
     render: function (kind, panel, ctx) { C = ctx; (SCREENS[kind] || function (p) { p.innerHTML = C.msgCard('화면 없음', kind); })(panel); },
     approvalLine: approvalLine,
