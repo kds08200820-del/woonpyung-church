@@ -756,6 +756,26 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
 
   /* ── 홈 대시보드 ── */
+  // 「헌금봉투 신청이 들어왔는데, 재정관리 홈에서 보여야 합니다」(2026-12-07 담임목사)
+  //   인쇄를 기다리는 신청(open)과 인쇄해 두고 아직 나눠 주지 않은 것(printed). 없으면 칸을 만들지 않는다.
+  function homeEnvReqs(box) {
+    if (!box) return;
+    WPF.call('listEnvReqs', {}).then(function (r) {
+      var all = (r && r.rows) || [], open = all.filter(function (x) { return x.status === 'open'; }), printed = all.filter(function (x) { return x.status === 'printed'; });
+      if (!open.length && !printed.length) { box.innerHTML = ''; return; }
+      var EN = { common: '공용', season: '절기', monthly: '월정', baptism: '세례교인 의무금', special: '특별', hoebi: '회비', ilcheon: '일천번' };
+      function line(x) {
+        return '<tr><td style="white-space:nowrap">' + esc(String(x.created_at || '').slice(5, 10)) + '</td><td><b>' + esc(x.name1 + (x.name2 ? ' · ' + x.name2 : '')) + '</b></td><td>' + esc((EN[x.env] || '공용') + (x.org ? ' · ' + x.org : '')) + (x.kind === 'couple' ? ' · 부부' : ' · 개인') + '</td><td class="num">' + esc(String(x.qty)) + '장</td><td style="color:#565552">' + esc(x.memo || '') + '</td></tr>';
+      }
+      box.innerHTML = '<div class="fin-card" style="border-left:4px solid #C62828"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<b style="font-size:1.05rem">✉ 헌금봉투 신청</b>' +
+        '<span>인쇄 기다림 <b style="color:#C62828">' + open.length + '</b>건' + (printed.length ? ' · 인쇄해 둠(나눠 주기 전) <b>' + printed.length + '</b>건' : '') + '</span>' +
+        '<button type="button" class="btn btn-solid" data-envreq style="margin-left:auto;padding:6px 14px">신청 보기 · 인쇄 →</button></div>' +
+        (open.length ? '<div style="overflow:auto;margin-top:8px"><table class="fin-table" style="font-size:.88rem"><thead><tr><th>신청일</th><th>이름</th><th>봉투</th><th class="num">장수</th><th>남긴 말</th></tr></thead><tbody>' + open.slice(0, 8).map(line).join('') + '</tbody></table></div>' +
+          (open.length > 8 ? '<p style="margin:6px 0 0;color:#898885;font-size:.84rem">외 ' + (open.length - 8) + '건</p>' : '') : '') + '</div>';
+      box.querySelector('[data-envreq]').onclick = function () { openTab('r:envreq'); };
+    }).catch(function () { box.innerHTML = ''; });
+  }
   function renderHome(panel) {
     loading(panel);
     Promise.all([ensureVouchers(), ensureBudget(), ensureSettings()]).then(function () {
@@ -858,6 +878,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       function wkRight(l, t) { return '<span style="color:#A7A6A3">지난주</span> <b>' + won(l) + '</b> <span style="color:#A7A6A3">· 이번주</span> <b>' + won(t) + '</b>'; }
       function cardHead(title, color, right) { return '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><b style="color:' + color + '">' + title + '</b><span style="font-size:.85rem">' + right + '</span></div>'; }
       panel.innerHTML =
+        '<div id="homeEnvReq"></div>' +
         // 월별 차트 + 도넛 (상단)
         '<div class="fin-card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:24px">' +
           '<div><b>📊 월별 수입·지출</b> <span style="font-size:.76rem"><span style="color:#34C759">● 수입</span> <span style="color:#FF3B30">● 지출</span> <span style="color:#A7A6A3">· 막대+추세선</span></span>' +
@@ -878,6 +899,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           '<div class="fin-card">' + cardHead('수입 (연간 누계)', '#111111', '<b style="color:#111111">' + won(incFYt) + '원</b>') + statusTable('수입', [{ label: '금액', from: fyR.from, to: fyR.to }]) + '</div>' +
           '<div class="fin-card">' + cardHead('지출 (연간 누계)', '#A33A2A', '<b style="color:#A33A2A">' + won(expFYt) + '원</b>') + statusTable('지출', [{ label: '금액', from: fyR.from, to: fyR.to }]) + '</div>' +
         '</div>';
+      homeEnvReqs(panel.querySelector('#homeEnvReq'));
       var mcWrap = panel.querySelector('#mcWrap'), mcTip = panel.querySelector('#mcTip');
       if (mcWrap && mcTip) Array.prototype.forEach.call(mcWrap.querySelectorAll('.mc-hit'), function (h) {
         function show(e) {
