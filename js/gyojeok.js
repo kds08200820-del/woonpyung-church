@@ -463,6 +463,22 @@ console.log('[gyojeok.js] v20261201oj1 (오직 교적처럼: 홈 · 성도관리
   }
   function eduLabel(r) { return esc(r.title) + (r.cohort ? ' · ' + esc(r.cohort) : '') + (r.class_name ? ' · ' + esc(r.class_name) : ''); }
 
+  // 헌금봉투 QR — 교적에 정해 둔 고유번호(2026-12-07 담임목사: "개인 또는 부부의 qr은 고유 데이터로 교적에서 관리")
+  function showQr(el, cur) {
+    if (!el || !cur['QR번호'] || !window.FinSticker) return;
+    function mem(x) { return { name: x['이름'], key: x['매칭키'], qr: x['QR번호'], spouse: x['배우자'], spouseKey: x['배우자매칭키'], head: x['세대주'], rel: x['관계'] }; }
+    var me = mem(cur), sp = FinSticker._t.spouseOf(ALL.map(mem), me);
+    var list = [['개인', me, null]]; if (sp && sp.qr) list.push(['부부', me, sp]);
+    var lib = window.qrcode ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    lib.then(function () { return Promise.all(list.map(function (x) { return FinSticker._t.payload(x[1], x[2]); })); }).then(function (codes) {
+      el.innerHTML = '<div style="color:#898885;font-size:.85rem;margin-bottom:5px">헌금봉투 QR (교적 고유번호 — 이름 · 생년월일을 고쳐도 바뀌지 않습니다)</div><div style="display:flex;gap:22px;flex-wrap:wrap">' + codes.map(function (c, i) {
+        var q = window.qrcode(0, 'M'); q.addData(c); q.make();
+        var who = list[i][2] ? list[i][1].name + ' · ' + list[i][2].name : list[i][1].name;
+        return '<div style="text-align:center"><div style="width:92px;height:92px;margin:auto">' + q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }) + '</div><div style="font-size:.82rem;margin-top:4px"><b>' + list[i][0] + '</b> ' + esc(who) + '</div><div style="font-size:.7rem;color:#898885;font-family:monospace">' + esc(c.slice(5)) + '</div></div>';
+      }).join('') + '</div>';
+    }).catch(function () { el.innerHTML = '<small style="color:#898885">QR 을 만들지 못했습니다(인터넷 연결 확인).</small>'; });
+  }
+
   function showDetail(m) {
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:9999;padding:24px 16px;overflow:auto';
@@ -488,6 +504,7 @@ console.log('[gyojeok.js] v20261201oj1 (오직 교적처럼: 홈 · 성도관리
         '</div><div style="flex:1;min-width:240px">' +
         row('세대주', cur['세대주']) + row('세대주와 관계', cur['관계']) + row('배우자', cur['배우자']) + row('회원상태', cur['회원상태']) + row('임직일', cur['임직일']) + row('주일학교', cur['주일학교']) +
         '</div></div>' + (cur['주소'] ? row('주소', cur['주소']) : '') + (groupsOf(cur).length ? '<div style="margin-top:12px"><div style="color:#898885;font-size:.85rem;margin-bottom:5px">소속 그룹</div>' + groupsOf(cur).map(function (g) { return '<span class="fin-pill" style="background:#F9F8F5;color:#62615E;margin:0 6px 6px 0;display:inline-block">' + esc(g) + '</span>'; }).join('') + '</div>' : '') +
+        '<div id="gd_qr" style="margin-top:12px"></div>' +
         '<div id="gd_edu" style="margin-top:12px"></div>' +
         '<div id="gd_class" style="margin-top:12px"></div>' +
         '<div id="gd_more" style="margin-top:14px"></div>' +
@@ -496,6 +513,7 @@ console.log('[gyojeok.js] v20261201oj1 (오직 교적처럼: 홈 · 성도관리
       box.querySelector('#gd_edit').onclick = function () { editMode(cur); };
       box.querySelector('#gd_del').onclick = function () { showDelete(cur, function () { close(); renderMembers(document.getElementById('gjPanel')); }); };
       box.querySelector('#gd_family').onclick = function () { familyMode(cur); };
+      showQr(box.querySelector('#gd_qr'), cur);
       if (window.GJX && GJX.ext) GJX.ext.detailTabs(box.querySelector('#gd_more'), cur, close);
       Array.prototype.forEach.call(box.querySelectorAll('.gd-fam'), function (a) { a.onclick = function (e) { e.preventDefault(); var f = byRid(ALL, a.dataset.rid); if (f) viewMode(f); }; });
       loadOngoingEdu().then(function () {

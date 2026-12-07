@@ -41,9 +41,12 @@ window.FinSticker = (function () {
       return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 12).toUpperCase();
     });
   }
+  // 2026-12-07 담임목사: "개인 또는 부부의 qr은 고유 데이터로 교적에서 관리" — 교적에 정해 둔 번호(m.qr)를 쓰고, 없을 때만 계산
+  function codeOf(m) { return m.qr ? Promise.resolve(m.qr) : code(m.key); }
+  function has(m) { return !!(m && (m.qr || m.key)); }
   function payload(m, sp) {
-    if (!m || !m.key) return Promise.resolve(null);   // 교적에 없는 이름 — QR 없음
-    return Promise.all([code(m.key), sp && sp.key ? code(sp.key) : Promise.resolve('')]).then(function (a) { return 'WPC1:' + a[0] + (a[1] ? '.' + a[1] : ''); });
+    if (!has(m)) return Promise.resolve(null);   // 교적에 없는 이름 — QR 없음
+    return Promise.all([codeOf(m), has(sp) ? codeOf(sp) : Promise.resolve('')]).then(function (a) { return 'WPC1:' + a[0] + (a[1] ? '.' + a[1] : ''); });
   }
   function parse(t) {
     var m = /^WPC1:([0-9A-F]{12})(?:\.([0-9A-F]{12}))?$/.exec(String(t || '').trim().toUpperCase());
@@ -52,9 +55,10 @@ window.FinSticker = (function () {
   var idx = { src: null, map: null };
   function index(members) {
     if (idx.src === members && idx.map) return Promise.resolve(idx.map);
-    var list = (members || []).filter(function (m) { return m && m.key; });
+    var list = (members || []).filter(has);
     return Promise.all(list.map(function (m) { return code(m.key); })).then(function (cs) {
       var map = {}; cs.forEach(function (c, i) { map[c] = list[i]; });
+      list.forEach(function (m) { if (m.qr) map[m.qr] = m; });   // 교적 번호가 우선
       idx.src = members; idx.map = map; return map;
     });
   }

@@ -92,7 +92,11 @@ window.WPF = (function () {
   var GJ_MAP = { '이름': 'name', '생년월일': 'birth', '매칭키': 'member_key', '세대주': 'head', '관계': 'relation', '배우자': 'spouse', '배우자매칭키': 'spouse_key', '그룹': 'groups', '직책': 'role', '신급': 'grade', '성별': 'sex', '휴대폰': 'phone', '주소': 'address', '회원상태': 'status', '사진': 'photo', '세례일': 'baptism_date', '임직일': 'ordination_date', '소속그룹': 'belong_groups', '부모세대': 'origin_head', '주일학교': 'ss_role', '등록일': 'reg_date', '학습일': 'learn_date',
     /* 오직 교적처럼(20261201_0900) */ '교인구분': 'member_type', '이메일': 'email', '영문이름': 'eng_name', '혈액형': 'blood', '전화번호': 'tel', '결혼상태': 'marriage', '결혼기념일': 'wedding_date', '환영일': 'welcome_date', '인도자': 'inducer', '임직교회': 'ordain_church', '집례교회': 'baptism_church', '집례자': 'baptism_by', '이전교회': 'prev_church', '직장': 'job', '학교': 'school', '차량': 'car', '특이사항': 'memo', '보안특이사항': 'memo_secure' };
   var GJ_DATECOLS = { birth: 1, baptism_date: 1, ordination_date: 1, reg_date: 1, learn_date: 1, wedding_date: 1, welcome_date: 1 };
-  function memOut(r) { return { name: r.name, key: r.member_key, birth: r.birth, group: r.groups, role: r.role, spouse: r.spouse, spouseKey: r.spouse_key, head: r.head, rel: r.relation, address: r.address || '' }; }
+  // 교적 QR 고유번호(supabase/20261207_1300_gyojeok_qr.sql) — { 교적 행 번호: 번호 }. 못 읽으면 빈 표(예전 방식으로 계산)
+  function qrCodes() {
+    return rest('GET', 'gyojeok_qr?select=gj_id,code&limit=20000').then(function (rows) { var m = {}; (rows || []).forEach(function (r) { m[r.gj_id] = r.code; }); return m; }, function () { return {}; });
+  }
+  function memOut(r) { return { id: r.id, name: r.name, key: r.member_key, birth: r.birth, group: r.groups, role: r.role, spouse: r.spouse, spouseKey: r.spouse_key, head: r.head, rel: r.relation, address: r.address || '' }; }
   function recOut(r) { return { id: r.id, no: r.receipt_no, fy: r.fy, key: r.member_key, name: r.donor_name, birth: r.donor_birth, rrn: r.donor_rrn, addr: r.donor_addr, includedKeys: r.included_keys || [], detail: r.detail, spouse: r.spouse, period: r.period_label, amount: r.amount, cnt: r.cnt, method: r.method, status: r.status, issuedBy: r.issued_by, issuedAt: r.issued_at, cancelledAt: r.cancelled_at }; }
   function accOut(r) { return { '구분': r.atype, '분류': (r.atype === '수입' ? '헌금' : (r.category || '')), '계정명': r.name, '계정코드': r.code, '상위': r.category }; }
   function offOut(r) { return { '전표ID': 'O' + r.id, '일자': r.offer_date, '구분': '수입', '종류': '헌금', '계정': r.category || '', '예배': r.service || '', '헌금자': r.giver || '', '매칭키': r.member_key || '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '' }; }
@@ -127,7 +131,8 @@ window.WPF = (function () {
         return Promise.all([
           rest('GET', 'gyojeok?select=*&order=name&limit=20000'),
           rest('GET', 'budget?select=code,name,atype&order=code&limit=5000'),
-          rest('GET', 'services?select=*&order=sort&limit=500')
+          rest('GET', 'services?select=*&order=sort&limit=500'),
+          qrCodes()
         ]).then(function (res) {
           // 계정과목(드롭다운)은 budget 테이블 단일 소스에서 파생: 0000(항) 제외, 목만.
           var bud = res[1] || [], nameByCode = {};
@@ -138,7 +143,7 @@ window.WPF = (function () {
           });
           return {
             ok: true,
-            members: (res[0] || []).map(memOut),
+            members: (res[0] || []).map(function (r) { var o = memOut(r); o.qr = res[3][r.id] || ''; return o; }),
             accounts: accounts,
             services: (res[2] || []).filter(function (s) { return s.active !== false; }).map(function (s) { return { '예배명': s.name }; })
           };
@@ -162,7 +167,7 @@ window.WPF = (function () {
       case 'deleteAccountTree': // 항 + 하위 목(같은 앞 3자리)을 한 번에 삭제
         return rest('DELETE', 'budget?code=like.' + String(params.code || '').slice(0, 3) + '*', null, 'return=representation').then(function (rows) { return { ok: true, deleted: (rows || []).length }; });
       case 'listGyojeok':
-        return rest('GET', 'gyojeok?select=*&order=name&limit=20000').then(function (rows) { return { ok: true, members: (rows || []).map(gjOut) }; });
+        return Promise.all([rest('GET', 'gyojeok?select=*&order=name&limit=20000'), qrCodes()]).then(function (a) { return { ok: true, members: (a[0] || []).map(function (r) { var o = gjOut(r); o['QR번호'] = a[1][r.id] || ''; return o; }) }; });
       // 계정 연결 점검·복구 (supabase/20260930_0900_gyojeok_rekey.sql). SQL 을 아직 안 돌렸으면 PGRST202 오류가 난다.
       case 'ssLinkCheck':
         return rpc('ss_link_check').then(function (rows) { return { ok: true, rows: rows || [] }; });
