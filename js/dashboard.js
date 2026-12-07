@@ -3150,7 +3150,13 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
               if (ln) ln.innerHTML = likeLine(r);
               b.disabled = false;
             })
-            .catch(function (e) { b.disabled = false; ssFlash(el, false, '좋아요 실패: ' + e.message); });
+            .catch(function (e) {
+              b.disabled = false;
+              if (String(e.message).indexOf('인증 기록을 찾을 수 없') >= 0) {   // 그사이 지워진 인증 — 줄을 걷는다
+                rows.splice(rows.indexOf(r), 1); render(true); ssFlash(el, false, '지워진 인증이라 목록에서 뺐습니다.'); return;
+              }
+              ssFlash(el, false, '좋아요 실패: ' + e.message);
+            });
         };
       });
       Array.prototype.forEach.call(box.querySelectorAll('.ssct-ok'), function (b) {
