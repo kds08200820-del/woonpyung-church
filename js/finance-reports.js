@@ -1003,10 +1003,15 @@
     var st = { k: 'tithe', year: now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear(), sel: {}, find: '', dirty: false, season: '' };
     var store = json('fin_env_bulk', {});
     function K() { return EB_KINDS.filter(function (x) { return x.k === st.k; })[0]; }
-    function key() { return st.year + '|' + st.k; }
+    function grp(k) { return k === 'build' || k === 'mission' ? 'tithe' : k; }   // 월정 셋(십일조 · 건축 · 선교)은 명단 하나(2026-12-07 담임목사)
+    function key() { return st.year + '|' + grp(st.k); }
     function list() { return store[key()] || []; }
     function set(rows) { store[key()] = rows; st.dirty = true; }
     function draw(note) {
+      // 체크 · 고치기 때 화면을 다시 그려도 보던 자리 · 고르던 칸을 그대로 둔다(2026-12-07 담임목사: "체크를 하면 화면이 위로 올라갑니다")
+      var box = $(panel, '#eb_list'), top = box && box.dataset.key === key() ? box.scrollTop : 0, wx = window.scrollX, wy = window.scrollY;
+      var act = document.activeElement, sel = '';
+      if (act && panel.contains(act)) sel = act.dataset.sel != null ? '[data-sel="' + act.dataset.sel + '"]' : act.dataset.f ? '[data-f="' + act.dataset.f + '"][data-i="' + act.dataset.i + '"]' : act.id === 'eb_ck' ? '#eb_ck' : '';
       var kind = K(), rows = list(), has = !!store[key()];
       var sheets = rows.reduce(function (s, r) { return s + (r.q || 1); }, 0);
       var selN = rows.filter(function (r, i) { return st.sel[i]; }).length;
@@ -1014,9 +1019,10 @@
         help('봉투와 연도를 고르고 「교적에서 명단 만들기」를 누른 뒤, 이름 · 장수를 고치고 필요 없는 줄은 체크해서 빼십시오. 「명단 저장」을 하면 다음에 그대로 불러옵니다. 인쇄하면 줄마다 이름(월정 · 감사헌금은 QR 도)이 들어간 봉투가 나옵니다.') +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
         '<label><b>연도</b> <input id="eb_y" type="number" min="2026" max="2099" value="' + st.year + '" style="width:80px;padding:4px 6px"></label>' +
-        '<label><b>봉투</b> <select id="eb_k" style="padding:4px 6px">' + EB_KINDS.map(function (x) { var n = (store[st.year + '|' + x.k] || []).length; return '<option value="' + x.k + '"' + (x.k === st.k ? ' selected' : '') + '>' + x.t + (n ? ' (' + n + ')' : '') + '</option>'; }).join('') + '</select></label>' +
+        '<label><b>봉투</b> <select id="eb_k" style="padding:4px 6px">' + EB_KINDS.map(function (x) { var n = (store[st.year + '|' + grp(x.k)] || []).length; return '<option value="' + x.k + '"' + (x.k === st.k ? ' selected' : '') + '>' + x.t + (n ? ' (' + n + ')' : '') + '</option>'; }).join('') + '</select></label>' +
         (kind.env === 'season' ? '<label><b>절기</b> <select id="eb_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>' : '') +
-        '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button></div>') +
+        '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button></div>' +
+        (kind.env === 'monthly' ? help('<b>십일조 · 건축헌금 · 선교헌금은 같은 명단</b>을 씁니다. 한 곳에서 고치면 셋 모두에 적용됩니다.') : '')) +
         card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
           '<input id="eb_find" list="eb_names" placeholder="교적에서 이름 찾아 추가" value="' + C.esc(st.find) + '" style="width:190px;padding:5px 8px"><datalist id="eb_names">' +
           all.map(function (m) { return '<option value="' + C.esc(m.name) + '">' + C.esc((m.role || '') + (m.head ? ' · ' + m.head + ' 가정' : '')) + '</option>'; }).join('') + '</datalist>' +
@@ -1025,7 +1031,7 @@
           '<button class="btn btn-line" id="eb_save" style="padding:5px 12px">💾 명단 저장' + (st.dirty ? ' *' : '') + '</button>' +
           '<span style="margin-left:auto;color:#898885;font-size:.88rem">' + rows.length + '줄 · 봉투 <b style="color:#111">' + sheets + '</b>장</span></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px"><button class="btn btn-solid" id="eb_print">🖨 ' + (selN ? '고른 ' + selN + '줄 인쇄' : '전체 인쇄') + '</button>' + flipBox('eb_flip') + '<span class="fin-msg" id="eb_msg">' + C.esc(note || '') + '</span></div>' +
-          (rows.length ? '<div style="overflow:auto;max-height:560px"><table class="fin-table"><thead><tr><th><input type="checkbox" id="eb_ck" style="width:auto"' + (selN === rows.length ? ' checked' : '') + '></th><th>번호</th><th>이름</th>' + (kind.pair ? '<th>배우자</th>' : '') + '<th>장수</th><th>교적 · QR</th></tr></thead><tbody>' +
+          (rows.length ? '<div id="eb_list" data-key="' + key() + '" style="overflow:auto;max-height:560px"><table class="fin-table"><thead><tr><th><input type="checkbox" id="eb_ck" style="width:auto"' + (selN === rows.length ? ' checked' : '') + '></th><th>번호</th><th>이름</th>' + (kind.pair ? '<th>배우자</th>' : '') + '<th>장수</th><th>교적 · QR</th></tr></thead><tbody>' +
             rows.map(function (r, i) {
               var p = ebReq(kind, r, st.year)._people;
               var mark = !p.a ? '<small style="color:#C62828">교적에 없음(이름만)</small>' : '<span style="color:#2E7D32">✓</span>' + (kind.pair && r.n2 && !p.b ? '<small style="color:#B26A00"> 배우자 교적 없음</small>' : '');
@@ -1036,6 +1042,9 @@
             }).join('') + '</tbody></table></div>' :
             '<p style="margin:10px 0 0;color:#898885">' + (has ? '교적에서 맞는 분을 찾지 못했습니다. 위에서 이름을 찾아 추가하십시오(회비 명단은 교적의 직책 · 소속그룹을 보고 만듭니다).' : '아직 명단이 없습니다. 「교적에서 명단 만들기」를 누르십시오.') + '</p>'));
       wire();
+      var nb = $(panel, '#eb_list'); if (nb) nb.scrollTop = top;
+      var f = sel && $(panel, sel); if (f) f.focus({ preventScroll: true });
+      window.scrollTo(wx, wy);
     }
     function msg(t, bad) { var m = $(panel, '#eb_msg'); if (m) { m.textContent = t; m.style.color = bad ? '#C62828' : ''; } }
     function wire() {
@@ -1043,9 +1052,9 @@
       flipWire($(panel, '#eb_flip'));
       var se = $(panel, '#eb_se'); if (se) se.onchange = function () { st.season = se.value; };
       $(panel, '#eb_y').onchange = function (e) { st.year = Number(e.target.value) || st.year; st.sel = {}; draw(); };
-      $(panel, '#eb_k').onchange = function (e) { st.k = e.target.value; st.sel = {}; draw(); };
+      $(panel, '#eb_k').onchange = function (e) { if (grp(e.target.value) !== grp(st.k)) st.sel = {}; st.k = e.target.value; draw(); };   // 같은 명단이면 체크도 그대로
       $(panel, '#eb_make').onclick = function () {
-        if (list().length && !confirm('지금 명단을 교적 내용으로 새로 바꿀까요? 고치거나 더한 줄은 없어집니다.')) return;
+        if (list().length && !confirm('지금 명단' + (kind.env === 'monthly' ? '(십일조 · 건축 · 선교 공통)' : '') + '을 교적 내용으로 새로 바꿀까요? 고치거나 더한 줄은 없어집니다.')) return;
         set(ebFromRegistry(kind)); st.sel = {}; draw('교적에서 ' + list().length + '줄을 만들었습니다. 확인한 뒤 「명단 저장」을 누르십시오.');
       };
       $(panel, '#eb_find').oninput = function (e) { st.find = e.target.value; };
