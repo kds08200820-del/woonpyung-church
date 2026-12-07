@@ -702,43 +702,91 @@
     cells = box.querySelectorAll('i');
     Array.prototype.forEach.call(cells, function (c, i) { c.textContent = chars[i] || ''; c.style.cssText += ';text-align:center;font-style:normal;font-weight:700;font-size:4.8mm;line-height:' + (c.offsetHeight ? c.offsetHeight + 'px' : '7.6mm'); });
   }
+  // 「공용 헌금 등 모든 헌금 봉투에 개인 맞춤형 제작이 가능하도록」(2026-12-07 담임목사) — 여섯 봉투 모두 신청 내용을 채워 인쇄
+  //   QR 은 공용 · 월정에만(세례교인 · 특별헌금은 「QR 코드 넣는 곳을 빼 주세요」)
+  var ER_ENVS = [['common', '공용 헌금봉투'], ['monthly', '월정 헌금봉투'], ['baptism', '세례교인 의무금'], ['special', '특별헌금'], ['hoebi', '회비 봉투'], ['ilcheon', '일천번기도']];
+  function erQrEnv(r) { return !r.env || r.env === 'common' || r.env === 'monthly'; }
+  function erLabel(r) {
+    var o = r.opts || {}, who = r.kind === 'couple' ? '부부' : '개인';
+    if (r.env === 'hoebi') return (r.org || '') + ' 회비';
+    if (r.env === 'monthly') return '월정 ' + (o.item || '') + ' · ' + who;
+    if (r.env === 'baptism') return '세례교인 의무금' + (o.jik ? ' · ' + o.jik : '');
+    if (r.env === 'special') return '특별헌금 · ' + who;
+    if (r.env === 'ilcheon') return '일천번기도';
+    return '공용 · ' + who;
+  }
   var erTpl = {};
   function erTemplate(env) {
-    var f = env === 'hoebi' ? 'hoebi' : 'common';
+    var f = ER_ENVS.some(function (x) { return x[0] === env; }) ? env : 'common';
     if (erTpl[f]) return Promise.resolve(erTpl[f]);
     return fetch('data/envelopes/' + f + '.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('봉투 시안을 불러오지 못했습니다(' + r.status + ')'); return r.text(); }).then(function (t) { erTpl[f] = t; return t; });
   }
-  // 같은 봉투(공용 또는 회비) 신청들 → 인쇄할 한 문서(html). 두 봉투는 글꼴 · 칸 모양이 달라 따로 인쇄한다.
+  function erQrDiv(doc, qr, code, mm) {
+    var q = qr(0, 'M'); q.addData(code); q.make();
+    var d = doc.createElement('div'); d.className = 'qrp';
+    d.style.cssText = 'width:' + mm + 'mm;height:' + mm + 'mm;flex:none';
+    d.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true });
+    var sv = d.querySelector('svg'); if (sv) { sv.setAttribute('width', '100%'); sv.setAttribute('height', '100%'); }
+    return d;
+  }
+  function erYear(s, batch) {
+    var y = String(erUseYear(batch) % 100), yb = s.querySelectorAll('.title .boxes i, .boxes.yr i');
+    if (yb.length === 2) { yb[0].textContent = y.charAt(0); yb[1].textContent = y.charAt(1); Array.prototype.forEach.call(yb, function (i) { i.style.cssText += ';text-align:center;font-style:normal;font-weight:700;font-size:4.6mm;line-height:6.4mm'; }); }
+  }
+  function erText(s, sel, v) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }
+  // 신청 한 건 → 채운 봉투 한 장(DOM)
+  function erSheet(doc, sheets, r, env, qr, code) {
+    var o = r.opts || {}, eo = envOpts(), couple = r.kind === 'couple', base = sheets[0];
+    if (env === 'monthly') base = sheets.filter(function (x) { var it = x.querySelector('.title .it'); return it && it.textContent.trim() === o.item; })[0] || sheets[0];
+    var s = base.cloneNode(true);
+    if (env === 'hoebi') {
+      erText(s, '.hb-org', r.org);
+      if ((r.org || '').length > 4) { var b = s.querySelector('.band'); if (b) b.style.cssText += ';font-size:5.4mm;letter-spacing:1mm'; }
+      erFill(s.querySelector('.nb'), r.name1);
+      erYear(s, r.batch);
+    } else if (env === 'monthly') {
+      erYear(s, r.batch);
+      var stk = s.querySelector('.stk');
+      if (stk) {
+        stk.innerHTML = '';
+        stk.style.cssText += ';flex-direction:row;gap:5mm;border-style:solid;border-width:.3mm;color:#111';
+        var nm = doc.createElement('div'); nm.style.cssText = 'font-size:6mm;font-weight:700;letter-spacing:1mm;line-height:1.55;text-align:center';
+        [r.name1, couple ? r.name2 : ''].forEach(function (n) { if (!n) return; var l = doc.createElement('div'); l.textContent = n; nm.appendChild(l); });
+        stk.appendChild(nm);
+        if (code) stk.appendChild(erQrDiv(doc, qr, code, 25));
+      }
+    } else if (env === 'baptism') {
+      erFill(s.querySelector('.nb'), r.name1);
+      var ln = s.querySelector('.jik .ln'); if (ln && o.jik) { ln.textContent = o.jik; ln.style.cssText += ';text-align:center;font-weight:700;font-size:4mm;line-height:10mm;white-space:nowrap'; }
+      erText(s, '.fee .v', won(eo.fee));
+    } else if (env === 'special') {
+      var nb = s.querySelectorAll('.row .nb');
+      erFill(nb[0], r.name1); erFill(nb[1], couple ? r.name2 : '');
+      erText(s, '.sp-t', eo.sp.t); erText(s, '.sp-goal', won(eo.sp.goal)); erText(s, '.sp-per', eo.sp.per);
+      if (!eo.sp.per) { var w = s.querySelector('.sp-perw'); if (w) w.style.display = 'none'; }
+      if (eo.sp.t && eo.sp.t.length > 10) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '5.2mm'; }
+    } else if (env === 'ilcheon') {
+      erText(s, '.ic-name', r.name1); erText(s, '.ic-t', o.t); erText(s, '.ic-per', o.per); erText(s, '.ic-v', o.v);
+    } else {
+      var rows = s.querySelectorAll('.who .rows .row .boxes');
+      erFill(rows[0], r.name1); erFill(rows[1], couple ? r.name2 : '');
+      if (code) {
+        var d = erQrDiv(doc, qr, code, 19); d.style.cssText += ';align-self:center;margin-left:auto;margin-right:1mm';
+        var who = s.querySelector('.who'); if (who) who.appendChild(d);
+      }
+    }
+    return s;
+  }
+  // 같은 봉투 신청들 → 인쇄할 한 문서(html). 봉투마다 글꼴 · 칸 모양이 달라 종류별로 따로 인쇄한다.
   function erBuild(reqs, env) {
     return Promise.all([erTemplate(env), qrLib()]).then(function (a) {
       var qr = a[1], doc = new DOMParser().parseFromString(a[0], 'text/html');
-      var tplC = doc.querySelector('.sheet'), tH = tplC;
-      Array.prototype.forEach.call(doc.querySelectorAll('.sheet'), function (s) { s.parentNode.removeChild(s); });
+      var sheets = Array.prototype.slice.call(doc.querySelectorAll('.sheet'));
+      sheets.forEach(function (x) { x.parentNode.removeChild(x); });
       var n = 0;
       return reqs.reduce(function (p, r) {
-        return p.then(function () { return r.env === 'hoebi' ? null : erPayload(r); }).then(function (code) {
-          var s;
-          if (r.env === 'hoebi') {
-            s = tH.cloneNode(true);
-            var org = s.querySelector('.hb-org'); if (org) org.textContent = r.org || '';
-            if ((r.org || '').length > 4) { var b = s.querySelector('.band'); if (b) b.style.cssText += ';font-size:5.4mm;letter-spacing:1mm'; }
-            erFill(s.querySelector('.nb'), r.name1);
-            var y = String(erUseYear(r.batch) % 100), yb = s.querySelectorAll('.boxes.yr i');
-            if (yb.length === 2) { yb[0].textContent = y.charAt(0); yb[1].textContent = y.charAt(1); Array.prototype.forEach.call(yb, function (i) { i.style.cssText += ';text-align:center;font-style:normal;font-weight:700;font-size:4.6mm;line-height:6.4mm'; }); }
-          } else {
-            s = tplC.cloneNode(true);
-            var rows = s.querySelectorAll('.who .rows .row .boxes');
-            erFill(rows[0], r.name1); erFill(rows[1], r.kind === 'couple' ? r.name2 : '');
-            if (code) {
-              var q = qr(0, 'M'); q.addData(code); q.make();
-              var d = doc.createElement('div'); d.className = 'qrp';
-              d.style.cssText = 'width:19mm;height:19mm;flex:none;align-self:center;margin-left:auto;margin-right:1mm';
-              d.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true });
-              var sv = d.querySelector('svg'); if (sv) { sv.setAttribute('width', '100%'); sv.setAttribute('height', '100%'); }
-              var who = s.querySelector('.who'); if (who) who.appendChild(d);
-            }
-          }
-          var k = r.qty || 1;
+        return p.then(function () { return erQrEnv(r) ? erPayload(r) : null; }).then(function (code) {
+          var s = erSheet(doc, sheets, r, env, qr, code), k = r.qty || 1;
           for (var i = 0; i < k; i++) { doc.body.appendChild(s.cloneNode(true)); n++; }
         });
       }, Promise.resolve()).then(function () {
@@ -770,20 +818,20 @@
       var batches = []; all.forEach(function (x) { if (batches.indexOf(x.batch) < 0) batches.push(x.batch); }); batches.sort().reverse();
       var rows = all.filter(function (x) { return (st.all || x.status === 'open') && (!st.batch || x.batch === st.batch); });
       var nOpen = all.filter(function (x) { return x.status === 'open'; }).length;
-      var people = {}; rows.forEach(function (x) { people[x.id] = x.env === 'hoebi' ? null : erPeople(x); });
+      var people = {}; rows.forEach(function (x) { people[x.id] = erQrEnv(x) ? erPeople(x) : null; });
       panel.innerHTML = card('<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">헌금봉투 신청</h3>' +
         '<span style="color:#898885;font-size:.88rem">인쇄 기다림 <b style="color:#C62828">' + nOpen + '</b>건</span>' +
         '<select id="er_b" style="margin-left:auto;padding:4px 6px"><option value="">모든 마감 달</option>' + batches.map(function (b) { return '<option value="' + C.esc(b) + '"' + (b === st.batch ? ' selected' : '') + '>' + C.esc(erBatchText(b)) + '</option>'; }).join('') + '</select>' +
         '<label style="font-size:.85rem"><input type="checkbox" id="er_all"' + (st.all ? ' checked' : '') + ' style="width:auto"> 지난 신청(기록)도 보기</label></div>' +
-        help('성도님이 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것입니다. <b>매월 25일 마감 · 다음 달 둘째 주 배포.</b> 고른 신청을 「인쇄」하면 공용 봉투에는 이름(한 칸에 한 글자) · QR(교적과 연결), 회비 봉투에는 기관 · 이름 · 연도가 들어가 장수만큼 나옵니다. 프린터는 다목적 트레이 · 봉투(사용자 정의 100×190mm) · 여백 없음 · 배율 100%. 지난 신청은 「다시 뽑기」로 바로 뽑습니다.') +
+        help('성도님이 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것입니다. <b>매월 25일 마감 · 다음 달 둘째 주 배포.</b> 고른 신청을 「인쇄」하면 이름 · 신청 내용이 들어가 장수만큼 나옵니다(공용 · 월정 봉투에는 교적과 연결된 QR 도). 세례교인 금액 · 특별헌금 목적은 「헌금봉투 인쇄」에서 저장한 값을 씁니다. 프린터는 다목적 트레이 · 봉투(사용자 정의 100×190mm) · 여백 없음 · 배율 100%. 지난 신청은 「다시 뽑기」로 바로 뽑습니다.') +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 6px"><button class="btn btn-solid" id="er_print">🖨 고른 신청 인쇄</button>' + flipBox('er_flip') + '<span class="fin-msg" id="er_msg"></span></div>' +
         (rows.length ? '<div style="overflow:auto"><table class="fin-table"><thead><tr><th><input type="checkbox" id="er_ck" style="width:auto"></th><th>신청일</th><th>마감</th><th>신청자</th><th>봉투</th><th>이름</th><th class="num">장수</th><th>QR</th><th>상태 · 답</th><th></th></tr></thead><tbody>' +
           rows.map(function (x) {
             var s = ER_ST[x.status] || [x.status, '#555'], p = people[x.id];
-            var qr = x.env === 'hoebi' ? '<small style="color:#898885">—</small>' : (p && p.a ? '<span style="color:#2E7D32">✓</span>' + (x.kind === 'couple' && !(p.b && p.b.key) ? '<small style="color:#B26A00"> 배우자 없음</small>' : '') : '<small style="color:#C62828">교적에 없음(이름만)</small>');
+            var qr = !erQrEnv(x) ? '<small style="color:#898885">—</small>' : (p && p.a ? '<span style="color:#2E7D32">✓</span>' + (x.kind === 'couple' && !(p.b && p.b.key) ? '<small style="color:#B26A00"> 배우자 없음</small>' : '') : '<small style="color:#C62828">교적에 없음(이름만)</small>');
             return '<tr><td><input type="checkbox" data-sel="' + x.id + '"' + (st.sel[x.id] ? ' checked' : '') + ' style="width:auto"></td>' +
               '<td style="white-space:nowrap">' + C.esc(String(x.created_at).slice(0, 10)) + '</td><td style="white-space:nowrap">' + C.esc(String(x.batch).replace('-', '.')) + '</td>' +
-              '<td>' + C.esc(x.requester_name || '') + '</td><td>' + (x.env === 'hoebi' ? C.esc((x.org || '') + ' 회비') : '공용 · ' + (x.kind === 'couple' ? '부부' : '개인')) + '</td>' +
+              '<td>' + C.esc(x.requester_name || '') + '</td><td>' + C.esc(erLabel(x)) + '</td>' +
               '<td>' + C.esc(x.name1 + (x.name2 ? ' · ' + x.name2 : '')) + '</td><td class="num">' + x.qty + '</td><td>' + qr + '</td>' +
               '<td style="white-space:normal;max-width:200px"><b style="color:' + s[1] + '">' + s[0] + '</b>' + (x.memo ? '<br><small>신청: ' + C.esc(x.memo) + '</small>' : '') + (x.reply ? '<br><small>답: ' + C.esc(x.reply) + '</small>' : '') + '</td>' +
               '<td style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-pr="' + x.id + '">' + (x.status === 'open' ? '인쇄' : '다시 뽑기') + '</button> ' +
@@ -799,7 +847,7 @@
         var msg = $(panel, '#er_msg');
         if (!list.length) { msg.textContent = '인쇄할 신청을 고르십시오.'; msg.style.color = '#C62828'; return; }
         msg.style.color = ''; msg.textContent = '봉투 만드는 중…';
-        var groups = [['common', '공용 헌금봉투'], ['hoebi', '회비 봉투']].map(function (g) { return { env: g[0], name: g[1], list: list.filter(function (x) { return (x.env || 'common') === g[0]; }) }; }).filter(function (g) { return g.list.length; });
+        var groups = ER_ENVS.map(function (g) { return { env: g[0], name: g[1], list: list.filter(function (x) { return (x.env || 'common') === g[0]; }) }; }).filter(function (g) { return g.list.length; });
         function after() {
           var open = list.filter(function (x) { return x.status === 'open'; });
           if (!open.length || !confirm('인쇄가 끝났으면 ' + open.length + '건을 「인쇄됨」으로 표시할까요?\n(성도님 화면에 「인쇄됨」으로 보입니다)')) return;
