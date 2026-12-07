@@ -538,15 +538,24 @@
   // ====================================================================
   var ENVS = [
     // 2026-12-07 담임목사: "월정 헌금이라고 해서 매월 한번 하지 않습니다. 매주 십일조를 할 수 있습니다." → 월정 봉투가 달마다 1~5주 칸(따로 있던 매주 봉투는 합침)
-    { k: 'monthly', t: '월정 헌금봉투', d: '1년용 · 달마다 1~5주 칸 · 105×220mm', items: true },
-    { k: 'common-small', t: '공용 헌금봉투 (소봉투)', d: '한 번 쓰는 봉투 · 105×220mm' },
-    { k: 'common', t: '공용 헌금봉투', d: '한 번 쓰는 봉투 · 105×190mm' }
+    // 2026-12-07 담임목사: "220은 너무 커요" → "100×190으로" — 네 봉투 모두 100×190mm(구형 2×8 봉투, 무지 · 주문 인쇄 다 됨). 공용은 하나만.
+    { k: 'monthly', t: '월정 헌금봉투', d: '1년용 · 달마다 1~5주 칸 · 100×190mm', items: true, year: true },
+    { k: 'common', t: '공용 헌금봉투', d: '한 번 쓰는 봉투 · 100×190mm' },
+    // "총회세례의무금 헌금 봉투도 하나 만들어주세요. 1년에 한 번 합니다. 금액을 설정할 수 있도록"
+    { k: 'baptism', t: '세례교인 의무금', d: '한 사람 · 1년에 한 번 · 헌금액(보통 10,000원) · 100×190mm', fee: true },
+    // "특별헌금 봉투도 만들 수 있도록 해주세요. 특별헌금 목적과 목표 금액 등을 설정할 수 있도록"
+    { k: 'special', t: '특별헌금 봉투', d: '목적 · 목표 금액 · 기간 설정 · 100×190mm', sp: true }
   ];
+  // 세례교인 1인 금액 · 특별헌금 목적/목표/기간은 서버 설정(fin_env_opts)에 두어 모든 기기가 같은 값을 쓴다.
+  // 세례교인 의무금은 보통 1인 10,000원(2026-12-07 담임목사) — 저장한 값이 없으면 10,000원.
+  function envOpts() { var o = json('fin_env_opts', {}); o.sp = o.sp || {}; if (o.fee == null) o.fee = '10000'; return o; }
+  function won(v) { var n = String(v || '').replace(/[^\d]/g, ''); return n ? Number(n).toLocaleString('ko-KR') : ''; }
   var ENV_ITEMS = ['십일조', '건축헌금', '선교헌금'];
   function envprint(panel) {
     var st = { k: 'monthly', items: ENV_ITEMS.slice(), year: String(C.M.fy % 100), n: 1 };
-    try { var sv = JSON.parse(localStorage.getItem('finEnvPrint') || 'null'); if (sv) { st.k = (sv.k === 'weekly' ? 'monthly' : sv.k) || st.k; st.items = sv.items || st.items; st.n = sv.n || 1; } } catch (e) { /* 처음 */ }
+    try { var sv = JSON.parse(localStorage.getItem('finEnvPrint') || 'null'); if (sv) { st.k = (sv.k === 'weekly' ? 'monthly' : sv.k === 'common-small' ? 'common' : sv.k) || st.k; if (!ENVS.some(function (x) { return x.k === st.k; })) st.k = 'monthly'; st.items = sv.items || st.items; st.n = sv.n || 1; } } catch (e) { /* 처음 */ }
     function E() { return ENVS.filter(function (x) { return x.k === st.k; })[0]; }
+    var eo = envOpts();
     panel.innerHTML = card('<h3 style="margin:0 0 6px">헌금봉투 인쇄</h3>' + help('봉투를 고르고 「인쇄 / PDF로 저장」을 누르십시오. 인쇄 창에서 프린터 대신 「PDF로 저장」을 고르면 파일로 받습니다(인쇄소에 넘길 때). 인쇄할 때 용지는 봉투 크기, 여백은 「없음」, 배율 100%로 하십시오.') +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:12px">' + ENVS.map(function (x) {
         return '<label style="border:1px solid #D9D8D5;padding:10px 12px;cursor:pointer;display:flex;gap:8px;align-items:flex-start"><input type="radio" name="ep_k" value="' + x.k + '"' + (x.k === st.k ? ' checked' : '') + '><span><b>' + x.t + '</b><br><small style="color:#898885">' + x.d + '</small></span></label>';
@@ -557,10 +566,22 @@
     function opts() {
       var e = E();
       $(panel, '#ep_opt').innerHTML = (e.items ? '<span><b>항목</b> ' + ENV_ITEMS.map(function (it) { return '<label style="margin-right:10px"><input type="checkbox" data-it="' + it + '"' + (st.items.indexOf(it) >= 0 ? ' checked' : '') + '> ' + it + '</label>'; }).join('') + '</span>' +
-        '<label><b>연도</b> <input id="ep_y" value="' + C.esc(st.year) + '" maxlength="2" inputmode="numeric" style="width:46px;padding:4px 6px;text-align:center"> 년 <small style="color:#898885">(비우면 빈칸으로 인쇄)</small></label>' : '') +
+        '' : '') + (e.year ? '<label><b>연도</b> <input id="ep_y" value="' + C.esc(st.year) + '" maxlength="2" inputmode="numeric" style="width:46px;padding:4px 6px;text-align:center"> 년 <small style="color:#898885">(비우면 빈칸으로 인쇄)</small></label>' : '') +
+        (e.fee ? '<label><b>헌금액</b> <input id="ep_fee" value="' + C.esc(won(eo.fee)) + '" inputmode="numeric" placeholder="예: 10,000" style="width:110px;padding:4px 6px;text-align:right"> 원</label>' : '') +
+        (e.sp ? '<label><b>목적</b> <input id="ep_spt" value="' + C.esc(eo.sp.t || '') + '" maxlength="20" placeholder="예: 성전 리모델링" style="width:180px;padding:4px 6px"></label>' +
+          '<label><b>목표 금액</b> <input id="ep_spg" value="' + C.esc(won(eo.sp.goal)) + '" inputmode="numeric" placeholder="비우면 빈칸" style="width:130px;padding:4px 6px;text-align:right"> 원</label>' +
+          '<label><b>기간</b> <input id="ep_spp" value="' + C.esc(eo.sp.per || '') + '" maxlength="24" placeholder="예: 2027.3 ~ 2027.12" style="width:160px;padding:4px 6px"></label>' : '') +
+        ((e.fee || e.sp) ? '<button class="btn btn-line" id="ep_save" style="padding:4px 10px">설정 저장</button>' : '') +
         '<label><b>장수</b> ' + (e.items ? '항목마다 ' : '') + '<input id="ep_n" type="number" min="1" max="300" value="' + st.n + '" style="width:70px;padding:4px 6px"> 장</label>';
       $$(panel, '[data-it]').forEach(function (c) { c.onchange = function () { st.items = $$(panel, '[data-it]').filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.it; }); preview(); }; });
       var y = $(panel, '#ep_y'); if (y) y.oninput = function () { st.year = y.value.replace(/\D/g, '').slice(0, 2); preview(); };
+      [['#ep_fee', function (v) { eo.fee = v.replace(/[^\d]/g, ''); }], ['#ep_spt', function (v) { eo.sp.t = v.trim(); }], ['#ep_spg', function (v) { eo.sp.goal = v.replace(/[^\d]/g, ''); }], ['#ep_spp', function (v) { eo.sp.per = v.trim(); }]].forEach(function (a) {
+        var i = $(panel, a[0]); if (i) i.oninput = function () { a[1](i.value); preview(); };
+      });
+      var sb = $(panel, '#ep_save'); if (sb) sb.onclick = function () {
+        var m = $(panel, '#ep_msg'); m.textContent = '저장 중…'; m.style.color = '';
+        C.saveSetting('fin_env_opts', JSON.stringify(eo)).then(function () { m.textContent = '저장했습니다. 다른 컴퓨터에서도 같은 값으로 인쇄됩니다.'; }, function (er) { m.textContent = '저장하지 못했습니다: ' + er.message; m.style.color = '#C62828'; });
+      };
       $(panel, '#ep_n').oninput = function () { st.n = Math.max(1, Math.min(300, Number(this.value) || 1)); };
       $(panel, '#ep_pdf').href = 'data/envelopes/' + e.k + '.pdf';
       $(panel, '#ep_pdf').setAttribute('download', '헌금봉투_' + e.t.replace(/\s+/g, '') + '_견본.pdf');
@@ -574,7 +595,14 @@
         var sheets = Array.prototype.slice.call(doc.querySelectorAll('.sheet'));
         if (e.items) {
           sheets = sheets.filter(function (s) { var it = s.querySelector('.title .it'); return it && st.items.indexOf(it.textContent.trim()) >= 0; });
-          sheets.forEach(function (s) { var b = s.querySelectorAll('.title .boxes i'); if (b.length === 2) { b[0].textContent = st.year.charAt(0) || ''; b[1].textContent = st.year.charAt(1) || ''; Array.prototype.forEach.call(b, function (i) { i.style.cssText += ';text-align:center;font-size:5mm;font-weight:700;line-height:7.4mm;font-style:normal'; }); } });
+        }
+        if (e.year) sheets.forEach(function (s) { var b = s.querySelectorAll('.title .boxes i'); if (b.length === 2) { b[0].textContent = st.year.charAt(0) || ''; b[1].textContent = st.year.charAt(1) || ''; Array.prototype.forEach.call(b, function (i) { i.style.cssText += ';text-align:center;font-size:4.6mm;font-weight:700;line-height:6.4mm;font-style:normal'; }); } });
+        function put(sel, v) { sheets.forEach(function (s) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }); }
+        if (e.fee) put('.fee .v', won(eo.fee));
+        if (e.sp) {
+          put('.sp-t', eo.sp.t); put('.sp-goal', won(eo.sp.goal)); put('.sp-per', eo.sp.per);
+          if (!eo.sp.per) sheets.forEach(function (s) { var w = s.querySelector('.sp-perw'); if (w) w.style.display = 'none'; });
+          if (eo.sp.t && eo.sp.t.length > 10) sheets.forEach(function (s) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '5.2mm'; });
         }
         Array.prototype.forEach.call(doc.querySelectorAll('.sheet'), function (s) { s.parentNode.removeChild(s); });
         sheets.forEach(function (s) { for (var i = 0; i < n; i++) body.appendChild(s.cloneNode(true)); });
