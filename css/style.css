@@ -2375,8 +2375,11 @@ html { scroll-behavior: auto; }
 .story-card, .album-card, .board-item, .post-images img, .info-card-link, .book-cover-clickable, .book-preview-btn, .book-buy-btn,
 .book-store-btn, .qt-listen-btn { transition-property: color, background-color, border-color, box-shadow !important; }
 /* 위 메뉴 펼침: 미끄러지며 나타남 → 바로 */
-.nav-dropdown { transition: none !important; transform: translateX(-50%) !important; }
-.nav-item.has-sub:hover .nav-dropdown { transform: translateX(-50%) !important; }
+/*   가운데 맞춤 밀기는 넓은 화면에서만 — 휴대폰 서랍에서는 하위 메뉴가 왼쪽 밖으로 밀려 안 보였다(2026-12-07) */
+.nav-dropdown { transition: none !important; }
+@media (min-width: 761px) {
+  #header:not(.hdr-drawer) .nav-dropdown, #header:not(.hdr-drawer) .nav-item.has-sub:hover .nav-dropdown { transform: translateX(-50%) !important; }
+}
 /* 창 · 알림: 튀어 오르며 나타남 → 바로 */
 .modal-backdrop, .modal-box, .install-bar, .ig-heartburst.go, .igv-heartburst.go { animation: none !important; }
 
