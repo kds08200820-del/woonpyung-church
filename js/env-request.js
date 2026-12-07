@@ -3,7 +3,7 @@
     신청하면 개인의 이름과 qr 코드가 관리자에서 생성되어 인쇄되고 기록에 남겨 다음에 신청하면 바로 뽑을 수 있도록. 대시보드에서도."
    "인쇄는 매월 25일 마감. 익월 둘째 주 배포"
    · 교회행정 ▸ 공용헌금봉투 신청(env-request.html) 과 대시보드 「헌금」 아래에 같은 신청 칸이 붙는다.
-   · 재정부는 재정관리 ▸ 기초코드등록 ▸ 공용봉투 신청에서 이름 · QR 을 넣어 인쇄한다(js/finance-reports.js envreq).
+   · 재정부는 재정관리 ▸ 인쇄 ▸ 헌금봉투 신청에서 이름 · QR 을 넣어 인쇄한다(js/finance-reports.js envreq).
    DB: supabase/20261207_1000_fin_env_reqs.sql (fin_envreq_submit, 내 신청만 보기)
 */
 window.EnvReq = (function () {

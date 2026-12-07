@@ -449,6 +449,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   //   오직에 있으나 아직 없는 화면은 「준비 중」으로 둔다(soon:이름).
   //   주간 재정보고 · 지출결의서는 오직에 없는 메뉴 → 지출결의서는 전표입력, 주간 재정보고서는 장부관리에 둔다.
   //   봉투 스티커(성도 이름 · QR 라벨)는 오직의 「성도바코드 라벨인쇄」 자리 — 기초코드등록(2026-12-07 담임목사: "qr 항목이 전표 입력 란에 있는것이 맞나요?").
+  //   2026-12-07 담임목사: "인쇄 항목을 하나 만들어서 인쇄 관련 섹션을 옮겨주세요" — 봉투 · 라벨 네 화면은 위 탭 「인쇄」.
   //   설정 안의 칸(회계연도 · 이월금 · 마감 · 기부금영수증)은 오직처럼 메뉴마다 따로 연다(set:… → 그 칸만 보임).
   // =====================================================================
   var TABS = [
@@ -467,7 +468,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   var OLD_TABS = { weekly: 'wk_report', recurring: 'wk_regular' };   // 예전 이름으로 들어와도 열리게
   var GROUPS = [
     { label: '홈', tab: 'home' },
-    { label: '기초코드등록', items: ['acct', 'r:bank', 'r:services', 'go:gyojeok.html', 'envsticker', 'r:envprint', 'r:envreq', 'r:envbulk', 'set:carry', '|', 'depts'] },
+    { label: '기초코드등록', items: ['acct', 'r:bank', 'r:services', 'go:gyojeok.html', 'set:carry', '|', 'depts'] },
+    { label: '인쇄', items: ['r:envprint', 'r:envbulk', 'r:envreq', '|', 'envsticker'] },
     { label: '예산작성', items: ['budget'] },
     { label: '전표입력', items: ['offering', 'bulk', 'envscan', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
     { label: '장부관리', items: ['finrep', 'wk_report', 'r:fund', 'ledger', 'gl', 'r:rank', 'bulletin', 'givers', 'receipt', 'receiptlog'] },

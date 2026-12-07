@@ -562,7 +562,8 @@
   function won(v) { var n = String(v || '').replace(/[^\d]/g, ''); return n ? Number(n).toLocaleString('ko-KR') : ''; }
   var ENV_ITEMS = ['십일조', '건축헌금', '선교헌금'];
   function envprint(panel) {
-    var st = { k: 'monthly', items: ENV_ITEMS.slice(), year: String(C.M.fy % 100), n: 1 };
+    var st = { k: 'monthly', items: ENV_ITEMS.slice(), year: String(C.M.fy % 100), n: 1, n1: '', n2: '' };
+    function two() { return st.k === 'common' || st.k === 'monthly' || st.k === 'special'; }
     try { var sv = JSON.parse(localStorage.getItem('finEnvPrint') || 'null'); if (sv) { st.k = (sv.k === 'weekly' ? 'monthly' : sv.k === 'common-small' ? 'common' : sv.k) || st.k; if (!ENVS.some(function (x) { return x.k === st.k; })) st.k = 'monthly'; st.items = sv.items || st.items; st.n = sv.n || 1; } } catch (e) { /* 처음 */ }
     function E() { return ENVS.filter(function (x) { return x.k === st.k; })[0]; }
     var eo = envOpts();
@@ -575,7 +576,11 @@
       card('<b>미리 보기</b> <small style="color:#898885">(실제 크기의 절반쯤)</small><div id="ep_prev" style="margin-top:10px;overflow:auto"></div>');
     function opts() {
       var e = E();
-      $(panel, '#ep_opt').innerHTML = (e.items ? '<span><b>항목</b> ' + ENV_ITEMS.map(function (it) { return '<label style="margin-right:10px"><input type="checkbox" data-it="' + it + '"' + (st.items.indexOf(it) >= 0 ? ' checked' : '') + '> ' + it + '</label>'; }).join('') + '</span>' +
+      var who = '<span style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;width:100%"><label><b>이름</b> <input id="ep_n1" list="ep_names" value="' + C.esc(st.n1) + '" maxlength="8" placeholder="비우면 빈 봉투" style="width:130px;padding:4px 6px"></label>' +
+        (two() ? '<label><b>배우자</b> <input id="ep_n2" list="ep_names" value="' + C.esc(st.n2) + '" maxlength="8" placeholder="없으면 비움" style="width:130px;padding:4px 6px"></label>' : '') +
+        '<datalist id="ep_names">' + (C.M.members || []).map(function (m) { return '<option value="' + C.esc(m.name) + '">'; }).join('') + '</datalist>' +
+        '<small style="color:#898885">여러 분을 한 번에 뽑으려면 「연말 봉투 일괄 제작」</small></span>';
+      $(panel, '#ep_opt').innerHTML = who + (e.items ? '<span><b>항목</b> ' + ENV_ITEMS.map(function (it) { return '<label style="margin-right:10px"><input type="checkbox" data-it="' + it + '"' + (st.items.indexOf(it) >= 0 ? ' checked' : '') + '> ' + it + '</label>'; }).join('') + '</span>' +
         '' : '') + (e.year ? '<label><b>연도</b> <input id="ep_y" value="' + C.esc(st.year) + '" maxlength="2" inputmode="numeric" style="width:46px;padding:4px 6px;text-align:center"> 년 <small style="color:#898885">(비우면 빈칸으로 인쇄)</small></label>' : '') +
         (e.fee ? '<label><b>헌금액</b> <input id="ep_fee" value="' + C.esc(won(eo.fee)) + '" inputmode="numeric" placeholder="예: 10,000" style="width:110px;padding:4px 6px;text-align:right"> 원</label>' : '') +
         (e.sp ? '<label><b>목적</b> <input id="ep_spt" value="' + C.esc(eo.sp.t || '') + '" maxlength="20" placeholder="예: 성전 리모델링" style="width:180px;padding:4px 6px"></label>' +
@@ -583,15 +588,24 @@
           '<label><b>기간</b> <input id="ep_spp" value="' + C.esc(eo.sp.per || '') + '" maxlength="24" placeholder="예: 2027.3 ~ 2027.12" style="width:160px;padding:4px 6px"></label>' : '') +
         (e.hb ? '<label><b>기관</b> <input id="ep_org" list="ep_orgs" value="' + C.esc(eo.org || '') + '" maxlength="10" placeholder="예: 권사회" style="width:130px;padding:4px 6px"><datalist id="ep_orgs">' + ORGS.map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></label>' : '') +
         (e.ic ? '<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:start;width:100%;max-width:620px">' +
-          '<b>이름</b><input id="ep_icn" value="' + C.esc(eo.ic.name || '') + '" maxlength="20" placeholder="예: 홍길동 집사 (비우면 빈칸)" style="padding:4px 6px">' +
           '<b>기도제목</b><textarea id="ep_ict" rows="3" maxlength="120" placeholder="한 줄에 하나씩 (비우면 빈칸)" style="padding:4px 6px;font:inherit">' + C.esc(eo.ic.t || '') + '</textarea>' +
           '<b>기간</b><input id="ep_icp" value="' + C.esc(eo.ic.per || '') + '" maxlength="30" placeholder="예: 2027년 1월 ~ 2029년 12월" style="padding:4px 6px">' +
           '<b>말씀</b><textarea id="ep_icv" rows="2" maxlength="120" placeholder="예: 시편 119:9 말씀 (비우면 빈칸)" style="padding:4px 6px;font:inherit">' + C.esc(eo.ic.v || '') + '</textarea></div>' : '') +
         ((e.fee || e.sp || e.hb || e.ic) ? '<button class="btn btn-line" id="ep_save" style="padding:4px 10px">설정 저장</button>' : '') +
         '<label><b>장수</b> ' + (e.items ? '항목마다 ' : '') + '<input id="ep_n" type="number" min="1" max="300" value="' + st.n + '" style="width:70px;padding:4px 6px"> 장</label>';
       $$(panel, '[data-it]').forEach(function (c) { c.onchange = function () { st.items = $$(panel, '[data-it]').filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.it; }); preview(); }; });
+      var a1 = $(panel, '#ep_n1'); if (a1) a1.onchange = function () {
+        st.n1 = ebName(a1.value);
+        if (two()) {   // 교적의 배우자를 따라 채운다(지우면 개인용)
+          var all = C.M.members || [], h = all.filter(function (m) { return ebName(m.name) === st.n1; });
+          var sp = h.length === 1 && window.FinSticker && window.FinSticker._t.spouseOf(all, h[0]);
+          st.n2 = sp ? ebName(sp.name) : ''; var a2 = $(panel, '#ep_n2'); if (a2) a2.value = st.n2;
+        }
+        preview();
+      };
+      var a2 = $(panel, '#ep_n2'); if (a2) a2.onchange = function () { st.n2 = ebName(a2.value); preview(); };
       var y = $(panel, '#ep_y'); if (y) y.oninput = function () { st.year = y.value.replace(/\D/g, '').slice(0, 2); preview(); };
-      [['#ep_fee', function (v) { eo.fee = v.replace(/[^\d]/g, ''); }], ['#ep_spt', function (v) { eo.sp.t = v.trim(); }], ['#ep_spg', function (v) { eo.sp.goal = v.replace(/[^\d]/g, ''); }], ['#ep_spp', function (v) { eo.sp.per = v.trim(); }], ['#ep_org', function (v) { eo.org = v.trim(); }], ['#ep_icn', function (v) { eo.ic.name = v.trim(); }], ['#ep_ict', function (v) { eo.ic.t = v.replace(/\s+$/, ''); }], ['#ep_icp', function (v) { eo.ic.per = v.trim(); }], ['#ep_icv', function (v) { eo.ic.v = v.trim(); }]].forEach(function (a) {
+      [['#ep_fee', function (v) { eo.fee = v.replace(/[^\d]/g, ''); }], ['#ep_spt', function (v) { eo.sp.t = v.trim(); }], ['#ep_spg', function (v) { eo.sp.goal = v.replace(/[^\d]/g, ''); }], ['#ep_spp', function (v) { eo.sp.per = v.trim(); }], ['#ep_org', function (v) { eo.org = v.trim(); }], ['#ep_ict', function (v) { eo.ic.t = v.replace(/\s+$/, ''); }], ['#ep_icp', function (v) { eo.ic.per = v.trim(); }], ['#ep_icv', function (v) { eo.ic.v = v.trim(); }]].forEach(function (a) {
         var i = $(panel, a[0]); if (i) i.oninput = function () { a[1](i.value); preview(); };
       });
       var sb = $(panel, '#ep_save'); if (sb) sb.onclick = function () {
@@ -616,15 +630,25 @@
         function put(sel, v) { sheets.forEach(function (s) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }); }
         if (e.fee) put('.fee .v', won(eo.fee));
         if (e.hb) put('.hb-org', eo.org);
-        if (e.ic) { put('.ic-name', eo.ic.name); put('.ic-t', eo.ic.t); put('.ic-per', eo.ic.per); put('.ic-v', eo.ic.v); }
+        if (e.ic) { put('.ic-t', eo.ic.t); put('.ic-per', eo.ic.per); put('.ic-v', eo.ic.v); }
         if (e.sp) {
           put('.sp-t', eo.sp.t); put('.sp-goal', won(eo.sp.goal)); put('.sp-per', eo.sp.per);
           if (!eo.sp.per) sheets.forEach(function (s) { var w = s.querySelector('.sp-perw'); if (w) w.style.display = 'none'; });
           if (eo.sp.t && eo.sp.t.length > 10) sheets.forEach(function (s) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '5.2mm'; });
         }
-        Array.prototype.forEach.call(doc.querySelectorAll('.sheet'), function (s) { s.parentNode.removeChild(s); });
-        sheets.forEach(function (s) { for (var i = 0; i < n; i++) body.appendChild(s.cloneNode(true)); });
-        return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, count: sheets.length * n };
+        function done() {
+          Array.prototype.forEach.call(doc.querySelectorAll('.sheet'), function (s) { s.parentNode.removeChild(s); });
+          sheets.forEach(function (s) { for (var i = 0; i < n; i++) body.appendChild(s.cloneNode(true)); });
+          return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, count: sheets.length * n };
+        }
+        if (!st.n1) return done();
+        var r = { env: e.k, kind: two() && st.n2 ? 'couple' : 'single', name1: st.n1, name2: two() ? st.n2 : '' };
+        // QR 은 공용 · 월정만. 이름이 교적에 하나뿐일 때 넣는다(QR 부품을 못 읽으면 이름만)
+        var code = erQrEnv(r) ? Promise.all([qrLib(), erPayload(r)]).catch(function () { return [null, null]; }) : Promise.resolve([null, null]);
+        return code.then(function (c) {
+          sheets.forEach(function (s) { erNames(doc, s, e.k, r.name1, r.name2, c[0], c[1]); });
+          return done();
+        });
       });
     }
     function preview() {
@@ -734,46 +758,53 @@
     if (yb.length === 2) { yb[0].textContent = y.charAt(0); yb[1].textContent = y.charAt(1); Array.prototype.forEach.call(yb, function (i) { i.style.cssText += ';text-align:center;font-style:normal;font-weight:700;font-size:4.6mm;line-height:6.4mm'; }); }
   }
   function erText(s, sel, v) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }
-  // 신청 한 건 → 채운 봉투 한 장(DOM)
-  function erSheet(doc, sheets, r, env, qr, code) {
-    var o = r.opts || {}, eo = envOpts(), couple = r.kind === 'couple', base = sheets[0];
-    if (env === 'monthly') base = sheets.filter(function (x) { var it = x.querySelector('.title .it'); return it && it.textContent.trim() === o.item; })[0] || sheets[0];
-    var s = base.cloneNode(true);
-    if (env === 'hoebi') {
-      erText(s, '.hb-org', r.org);
-      if ((r.org || '').length > 4) { var b = s.querySelector('.band'); if (b) b.style.cssText += ';font-size:5.4mm;letter-spacing:1mm'; }
-      erFill(s.querySelector('.nb'), r.name1);
-      erYear(s, r.batch);
-    } else if (env === 'monthly') {
-      erYear(s, r.batch);
+  // 봉투 한 장에 이름(공용 · 월정은 QR 도) 넣기 — 「모든 봉투는 개인의 이름이 생성될 수 있어야 합니다」(2026-12-07 담임목사)
+  //   신청 · 일괄 제작 · 「헌금봉투 인쇄」가 모두 이 함수를 쓴다.
+  function erNames(doc, s, env, n1, n2, qr, code) {
+    if (!n1) return;
+    if (env === 'hoebi' || env === 'baptism') { erFill(s.querySelector('.nb'), n1); }
+    else if (env === 'special') { var nb = s.querySelectorAll('.row .nb'); erFill(nb[0], n1); erFill(nb[1], n2 || ''); }
+    else if (env === 'ilcheon') { erText(s, '.ic-name', n1); }
+    else if (env === 'monthly') {
       var stk = s.querySelector('.stk');
       if (stk) {
         stk.innerHTML = '';
         stk.style.cssText += ';flex-direction:row;gap:5mm;border-style:solid;border-width:.3mm;color:#111';
         var nm = doc.createElement('div'); nm.style.cssText = 'font-size:6mm;font-weight:700;letter-spacing:1mm;line-height:1.55;text-align:center';
-        [r.name1, couple ? r.name2 : ''].forEach(function (n) { if (!n) return; var l = doc.createElement('div'); l.textContent = n; nm.appendChild(l); });
+        [n1, n2].forEach(function (n) { if (!n) return; var l = doc.createElement('div'); l.textContent = n; nm.appendChild(l); });
         stk.appendChild(nm);
         if (code) stk.appendChild(erQrDiv(doc, qr, code, 25));
       }
-    } else if (env === 'baptism') {
-      erFill(s.querySelector('.nb'), r.name1);
-      var ln = s.querySelector('.jik .ln'); if (ln && o.jik) { ln.textContent = o.jik; ln.style.cssText += ';text-align:center;font-weight:700;font-size:4mm;line-height:10mm;white-space:nowrap'; }
-      erText(s, '.fee .v', won(eo.fee));
-    } else if (env === 'special') {
-      var nb = s.querySelectorAll('.row .nb');
-      erFill(nb[0], r.name1); erFill(nb[1], couple ? r.name2 : '');
-      erText(s, '.sp-t', eo.sp.t); erText(s, '.sp-goal', won(eo.sp.goal)); erText(s, '.sp-per', eo.sp.per);
-      if (!eo.sp.per) { var w = s.querySelector('.sp-perw'); if (w) w.style.display = 'none'; }
-      if (eo.sp.t && eo.sp.t.length > 10) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '5.2mm'; }
-    } else if (env === 'ilcheon') {
-      erText(s, '.ic-name', r.name1); erText(s, '.ic-t', o.t); erText(s, '.ic-per', o.per); erText(s, '.ic-v', o.v);
     } else {
       var rows = s.querySelectorAll('.who .rows .row .boxes');
-      erFill(rows[0], r.name1); erFill(rows[1], couple ? r.name2 : '');
+      erFill(rows[0], n1); erFill(rows[1], n2 || '');
       if (code) {
         var d = erQrDiv(doc, qr, code, 19); d.style.cssText += ';align-self:center;margin-left:auto;margin-right:1mm';
         var who = s.querySelector('.who'); if (who) who.appendChild(d);
       }
+    }
+  }
+  // 신청 한 건 → 채운 봉투 한 장(DOM)
+  function erSheet(doc, sheets, r, env, qr, code) {
+    var o = r.opts || {}, eo = envOpts(), base = sheets[0];
+    if (env === 'monthly') base = sheets.filter(function (x) { var it = x.querySelector('.title .it'); return it && it.textContent.trim() === o.item; })[0] || sheets[0];
+    var s = base.cloneNode(true);
+    erNames(doc, s, env, r.name1, r.kind === 'couple' ? r.name2 : '', qr, code);
+    if (env === 'hoebi') {
+      erText(s, '.hb-org', r.org);
+      if ((r.org || '').length > 4) { var b = s.querySelector('.band'); if (b) b.style.cssText += ';font-size:5.4mm;letter-spacing:1mm'; }
+      erYear(s, r.batch);
+    } else if (env === 'monthly') {
+      erYear(s, r.batch);
+    } else if (env === 'baptism') {
+      var ln = s.querySelector('.jik .ln'); if (ln && o.jik) { ln.textContent = o.jik; ln.style.cssText += ';text-align:center;font-weight:700;font-size:4mm;line-height:10mm;white-space:nowrap'; }
+      erText(s, '.fee .v', won(eo.fee));
+    } else if (env === 'special') {
+      erText(s, '.sp-t', eo.sp.t); erText(s, '.sp-goal', won(eo.sp.goal)); erText(s, '.sp-per', eo.sp.per);
+      if (!eo.sp.per) { var w = s.querySelector('.sp-perw'); if (w) w.style.display = 'none'; }
+      if (eo.sp.t && eo.sp.t.length > 10) { var t = s.querySelector('.spt'); if (t) t.style.fontSize = '5.2mm'; }
+    } else if (env === 'ilcheon') {
+      erText(s, '.ic-t', o.t); erText(s, '.ic-per', o.per); erText(s, '.ic-v', o.v);
     }
     return s;
   }
