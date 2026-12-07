@@ -62,7 +62,12 @@ console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 �
     ms.forEach(function (m) { var g = String(m['그룹'] || '').trim(); if (g) c[g] = (c[g] || 0) + 1; G.groupsOf(m).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); });
     return Object.keys(c).sort(function (a, b) { return a.localeCompare(b, 'ko', { numeric: true }); }).map(function (g) { return { g: g, n: c[g] }; });
   }
-  function inGroup(m, g) { return !g || String(m['그룹'] || '').trim() === g || G.groupsOf(m).indexOf(g) >= 0; }
+  // 주일학생(2026-12-07 담임목사: "교적에서 주일학생 명단이 안보입니다") — 가족 사이에 흩어져 있어 한 번에 모아 본다.
+  //   주일학교 칸이 학생이거나 유초등·중등·고등부 그룹인 사람. 칸이 빈 학생도 여기서 보여 고칠 수 있다.
+  var SS = '__ss';
+  function isStudent(m) { return ['어린이', '중학생', '고등학생'].indexOf(String(m['주일학교'] || '').trim()) >= 0 || ['유초등부', '중등부', '고등부'].some(function (g) { return inGroup(m, g); }); }
+  function gLabel(g) { return g === SS ? '주일학생' : g; }
+  function inGroup(m, g) { if (g === SS) return isStudent(m); return !g || String(m['그룹'] || '').trim() === g || G.groupsOf(m).indexOf(g) >= 0; }
   function nameLink(m, extra) { return '<a href="#" class="oj-nm" data-rid="' + esc(m._rid) + '">' + esc(m['이름']) + '</a>' + (extra || ''); }
   function bindNames(el, ms) {
     Array.prototype.forEach.call(el.querySelectorAll('.oj-nm'), function (a) { a.onclick = function (e) { e.preventDefault(); var m = G.byRid(ms, a.dataset.rid); if (m) G.showDetail(m); }; });
@@ -71,6 +76,7 @@ console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 �
   function groupBar(ms, cur, onPick) {
     var gl = groupList(ms);
     var html = '<div class="oj-gbar"><button data-g=""' + (!cur ? ' class="on"' : '') + '>전체 <small>' + ms.length + '</small></button>' +
+      (ms.some(isStudent) ? '<button data-g="' + SS + '"' + (cur === SS ? ' class="on"' : '') + '>주일학생 <small>' + ms.filter(isStudent).length + '</small></button>' : '') +
       gl.map(function (x) { return '<button data-g="' + esc(x.g) + '"' + (cur === x.g ? ' class="on"' : '') + '>' + esc(x.g) + ' <small>' + x.n + '</small></button>'; }).join('') + '</div>';
     return { html: html, bind: function (el) { Array.prototype.forEach.call(el.querySelectorAll('.oj-gbar button'), function (b) { b.onclick = function () { onPick(b.dataset.g); }; }); } };
   }
@@ -202,7 +208,7 @@ console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 �
         rowsNow = pool.filter(function (m) { return inGroup(m, ST.g) && (!q || String(m['이름']).indexOf(q) >= 0); });
         if (ST.sort) rowsNow = rowsNow.slice().sort(function (a, b) { var x = cellText(a, ST.sort), y = cellText(b, ST.sort); if (typeof x === 'number' && typeof y === 'number') return (x - y) * ST.dir; return String(x).localeCompare(String(y), 'ko', { numeric: true }) * ST.dir; });
         var hs = {}; rowsNow.forEach(function (m) { hs[headOf(m)] = 1; });
-        cntEl.innerHTML = '<b>' + rowsNow.length + '명</b> · ' + Object.keys(hs).length + '세대' + (ST.g ? ' · ' + esc(ST.g) : '');
+        cntEl.innerHTML = '<b>' + rowsNow.length + '명</b> · ' + Object.keys(hs).length + '세대' + (ST.g ? ' · ' + esc(gLabel(ST.g)) : '');
         thead.innerHTML = '<tr>' + cols.map(function (c) { return '<th data-k="' + c[0] + '">' + esc(c[1]) + (ST.sort === c[0] ? (ST.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr>';
         tbody.innerHTML = rowsNow.map(function (m) {
           var isHead = headOf(m) === m['이름'];
@@ -237,7 +243,7 @@ console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 �
       panel.querySelector('#oj_csv').onclick = function () { csvDownload('교적명단_' + ymd(new Date()) + '.csv', tableRows()); };
       panel.querySelector('#oj_print').onclick = function () {
         var t = tableRows();
-        printHtml('교적 명단', '<h2>운평장로교회 교적 명단' + (ST.g ? ' — ' + esc(ST.g) : '') + ' <small style="font-weight:400;font-size:12px">(' + (t.length - 1) + '명 · ' + ymd(new Date()) + ')</small></h2><table><thead><tr>' + t[0].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + t.slice(1).map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
+        printHtml('교적 명단', '<h2>운평장로교회 교적 명단' + (ST.g ? ' — ' + esc(gLabel(ST.g)) : '') + ' <small style="font-weight:400;font-size:12px">(' + (t.length - 1) + '명 · ' + ymd(new Date()) + ')</small></h2><table><thead><tr>' + t[0].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + t.slice(1).map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
       };
     }).catch(function (e) { panel.innerHTML = G.msgCard('조회 실패', e.message); });
   }
@@ -288,7 +294,7 @@ console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 �
       });
       function rowsOut() { return [['이름', '그룹'].concat(days).concat(['계'])].concat(rows.map(function (m) { var n = 0; return [m['이름'], m['그룹'] || ''].concat(days.map(function (d) { var a = mark[m['매칭키'] + '|' + d]; if (a) n++; return a ? 'O' : ''; })).concat([n]); })); }
       panel.querySelector('#at_csv').onclick = function () { csvDownload('출석_' + AT.svc + '_' + AT.month + '.csv', rowsOut()); };
-      panel.querySelector('#at_print').onclick = function () { var t = rowsOut(); printHtml('출석부', '<h2>' + esc(AT.month + ' ' + AT.svc + ' 출석부' + (AT.g ? ' — ' + AT.g : '')) + '</h2><table><tr>' + t[0].map(function (h, i) { return '<th>' + esc(i >= 2 && i < t[0].length - 1 ? Number(String(h).slice(8)) + '일' : h) + '</th>'; }).join('') + '</tr>' + t.slice(1).map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'); };
+      panel.querySelector('#at_print').onclick = function () { var t = rowsOut(); printHtml('출석부', '<h2>' + esc(AT.month + ' ' + AT.svc + ' 출석부' + (AT.g ? ' — ' + gLabel(AT.g) : '')) + '</h2><table><tr>' + t[0].map(function (h, i) { return '<th>' + esc(i >= 2 && i < t[0].length - 1 ? Number(String(h).slice(8)) + '일' : h) + '</th>'; }).join('') + '</tr>' + t.slice(1).map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'); };
     }).catch(function (e) { panel.innerHTML = G.msgCard('조회 실패', e.message); });
   }
 
