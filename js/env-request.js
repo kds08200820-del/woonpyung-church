@@ -29,13 +29,15 @@ window.EnvReq = (function () {
   // 회비 봉투도 신청(2026-12-07 담임목사: "권사회비, 남전도회비, 여전도회비." · "구제선교위원회 회비")
   var ORGS = ['권사회', '남전도회', '여전도회', '구제선교위원회'];
   // 「공용 헌금 등 모든 헌금 봉투에 개인 맞춤형 제작이 가능하도록」(2026-12-07 담임목사)
-  var ENVS = [['common', '공용 헌금봉투', '이름 · QR'], ['monthly', '월정 헌금봉투', '십일조 · 건축 · 선교'], ['special', '특별헌금', '이름'],
+  var SEASONS = ['부활절 감사헌금', '맥추절 감사헌금', '추수감사주일 감사 헌금', '성탄절 감사헌금', '신년감사헌금', '송구영신 감사 헌금', '명절 가정예배 헌금'];
+  var ENVS = [['common', '공용 헌금봉투', '이름 · QR'], ['season', '절기헌금', '부활절 · 추수 · 성탄 등'], ['monthly', '월정 헌금봉투', '십일조 · 건축 · 선교'], ['special', '특별헌금', '이름'],
     ['baptism', '세례교인 의무금', '한 사람씩'], ['hoebi', '회비 봉투', '기관 선택'], ['ilcheon', '일천번기도', '기도제목 · 말씀']];
   var ITEMS = ['십일조', '건축헌금', '선교헌금'];
-  function coupleOk(env) { return env === 'common' || env === 'monthly' || env === 'special'; }
+  function coupleOk(env) { return env === 'common' || env === 'monthly' || env === 'special' || env === 'season'; }
   function qtys(env) { return env === 'common' ? [10, 20, 30, 50, 100] : [1, 2, 3, 5]; }
   function what(r) {
     var o = r.opts || {};
+    if (r.env === 'season') return (o.item || '절기헌금') + ' · ' + (KIND[r.kind] || r.kind);
     if (r.env === 'hoebi') return (r.org || '') + ' 회비 봉투';
     if (r.env === 'monthly') return '월정 ' + (o.item || '') + ' · ' + (KIND[r.kind] || r.kind);
     if (r.env === 'baptism') return '세례교인 의무금';
@@ -53,7 +55,7 @@ window.EnvReq = (function () {
   function mount(el, opt) {
     opt = opt || {};
     if (!window.SUPABASE_URL || !sess()) { if (opt.page) el.innerHTML = '<div class="er-card er-empty">로그인한 뒤 이용해 주세요. 위쪽 「로그인」을 눌러 주세요.</div>'; return false; }
-    var st = { open: !!opt.page, env: 'common', org: '', item: '십일조', jik: '', t: '', per: '', v: '', kind: 'single', n1: '', n2: '', qty: 30, memo: '', mine: [] };
+    var st = { open: !!opt.page, env: 'common', org: '', item: '십일조', jik: '', t: '', per: '', v: '', season: '', kind: 'single', n1: '', n2: '', qty: 30, memo: '', mine: [] };
     var meta = (sess().user || {}).user_metadata || {};
     st.n1 = String(meta.name || meta.full_name || '').replace(/\s/g, '').slice(0, 8);
     function draw(note) {
@@ -65,6 +67,7 @@ window.EnvReq = (function () {
           '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' + ENVS.map(function (e) {
             return '<label style="border:1px solid ' + (st.env === e[0] ? '#111' : '#D9D8D5') + ';padding:8px 14px;cursor:pointer;font-weight:700;background:' + (st.env === e[0] ? '#111;color:#fff' : '#fff') + '"><input type="radio" name="er_e" value="' + e[0] + '"' + (st.env === e[0] ? ' checked' : '') + ' style="display:none">' + e[1] + '<small style="font-weight:400;margin-left:6px">' + e[2] + '</small></label>';
           }).join('') + '</div>' +
+          (st.env === 'season' ? '<div style="margin-bottom:10px"><label style="font-size:.8rem">절기 <select id="er_s"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option' + (x === st.season ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label></div>' : '') +
           (st.env === 'monthly' ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + ITEMS.map(function (o) {
             return '<label style="border:1px solid ' + (st.item === o ? '#111' : '#D9D8D5') + ';padding:6px 12px;cursor:pointer;background:' + (st.item === o ? '#F2F2F2' : '#fff') + '"><input type="radio" name="er_i" value="' + o + '"' + (st.item === o ? ' checked' : '') + ' style="margin-right:6px">' + o + '</label>';
           }).join('') + '</div>' : '') +
@@ -97,19 +100,19 @@ window.EnvReq = (function () {
       wire();
     }
     function q(s) { return el.querySelector(s); }
-    function keep() { var a = q('#er_n1'), b = q('#er_n2'), c = q('#er_q'), d = q('#er_m'); if (a) st.n1 = a.value; if (b) st.n2 = b.value; if (c) st.qty = Number(c.value); if (d) st.memo = d.value; [['#er_j', 'jik'], ['#er_t', 't'], ['#er_p', 'per'], ['#er_v', 'v']].forEach(function (k) { var x = q(k[0]); if (x) st[k[1]] = x.value; }); }
+    function keep() { var a = q('#er_n1'), b = q('#er_n2'), c = q('#er_q'), d = q('#er_m'); if (a) st.n1 = a.value; if (b) st.n2 = b.value; if (c) st.qty = Number(c.value); if (d) st.memo = d.value; [['#er_s', 'season'], ['#er_j', 'jik'], ['#er_t', 't'], ['#er_p', 'per'], ['#er_v', 'v']].forEach(function (k) { var x = q(k[0]); if (x) st[k[1]] = x.value; }); }
     function wire() {
       var tg = el.querySelector('[data-act=tg]'); if (tg) tg.onclick = function () { st.open = !st.open; draw(); };
       Array.prototype.forEach.call(el.querySelectorAll('input[name=er_k]'), function (r) { r.onchange = function () { keep(); st.kind = r.value; draw(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('input[name=er_e]'), function (r) { r.onchange = function () { keep(); st.env = r.value; st.qty = st.env === 'common' ? 30 : 1; draw(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('input[name=er_i]'), function (r) { r.onchange = function () { keep(); st.item = r.value; draw(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('input[name=er_o]'), function (r) { r.onchange = function () { keep(); st.org = r.value; draw(); }; });
-      var ag = el.querySelector('[data-act=again]'); if (ag) ag.onclick = function () { var l = st.mine[0]; st.env = l.env || 'common'; st.org = l.org || ''; var o = l.opts || {}; st.item = o.item || st.item; st.jik = o.jik || ''; st.t = o.t || ''; st.per = o.per || ''; st.v = o.v || ''; st.kind = l.kind; st.n1 = l.name1; st.n2 = l.name2 || ''; st.qty = l.qty; draw(); };
+      var ag = el.querySelector('[data-act=again]'); if (ag) ag.onclick = function () { var l = st.mine[0]; st.env = l.env || 'common'; st.org = l.org || ''; var o = l.opts || {}; if (l.env === 'season') st.season = o.item || ''; else st.item = o.item || st.item; st.jik = o.jik || ''; st.t = o.t || ''; st.per = o.per || ''; st.v = o.v || ''; st.kind = l.kind; st.n1 = l.name1; st.n2 = l.name2 || ''; st.qty = l.qty; draw(); };
       var sd = el.querySelector('[data-act=send]'); if (sd) sd.onclick = function () {
         keep();
         var m = q('#er_msg');
         if (st.env === 'hoebi' && !st.org) { m.style.color = '#C62828'; m.textContent = '어느 기관 회비 봉투인지 골라 주세요.'; return; } m.style.color = '#898885'; m.textContent = '보내는 중…'; sd.disabled = true;
-        var opts = st.env === 'monthly' ? { item: st.item } : st.env === 'baptism' ? { jik: st.jik } : st.env === 'ilcheon' ? { t: st.t, per: st.per, v: st.v } : {};
+        var opts = st.env === 'season' ? { item: st.season } : st.env === 'monthly' ? { item: st.item } : st.env === 'baptism' ? { jik: st.jik } : st.env === 'ilcheon' ? { t: st.t, per: st.per, v: st.v } : {};
         var two = st.kind === 'couple' && coupleOk(st.env);
         api('rpc/fin_envreq_submit3', { p_env: st.env, p_org: st.env === 'hoebi' ? st.org : null, p_kind: two ? 'couple' : 'single', p_name1: st.n1, p_name2: two ? st.n2 : null, p_qty: st.qty, p_memo: st.memo, p_opts: opts })
           .then(function (r) { st.memo = ''; st.open = !!opt.page; return mine().then(function () { draw('✓ 신청했습니다. ' + batchText(r && r.batch) + '.'); }); })
