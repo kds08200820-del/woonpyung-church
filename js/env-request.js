@@ -1,4 +1,4 @@
-/* env-request.js — 이름 넣은 공용 헌금봉투 신청 (2026-12-07 담임목사)
+/* env-request.js — 이름 넣은 감사헌금 봉투 신청 (2026-12-07 담임목사: "감사헌금 봉투로 · 신청란도")
    "개인이 자신의 이름이 들어간 공용 헌금봉투 인쇄를 신청… 개인의 이름과 qr 코드가 관리자에서 생성되어 인쇄되고 기록에 남겨
     다음에 신청하면 바로 뽑을 수 있도록" · "인쇄는 매월 25일 마감. 익월 둘째 주 배포"
    · "공용 헌금봉투만 신청 가능합니다. 시안이 보여지도록" — 성도 신청은 공용 하나. 이름을 넣은 시안을 바로 보여 준다.
@@ -37,7 +37,7 @@ window.EnvReq = (function () {
     if (r.env === 'monthly') return '월정 ' + (o.item || '') + ' · ' + (KIND[r.kind] || r.kind);
     if (r.env === 'baptism') return '세례교인 의무금';
     if (r.env === 'ilcheon') return '일천번기도';
-    return (r.env === 'special' ? '특별헌금 · ' : '공용 헌금봉투 · ') + (KIND[r.kind] || r.kind);
+    return (r.env === 'special' ? '특별헌금 · ' : '감사헌금 봉투 · ') + (KIND[r.kind] || r.kind);
   }
   // 마감 묶음: 25일까지는 이번 달, 26일부터는 다음 달 → 그다음 달 둘째 주에 나눠 줌
   function batchOf(d) { d = d || new Date(); var y = d.getFullYear(), m = d.getMonth() + 1; if (d.getDate() > 25) { m++; if (m > 12) { m = 1; y++; } } return y + '-' + ('0' + m).slice(-2); }
@@ -86,12 +86,12 @@ window.EnvReq = (function () {
     function sample() {
       var f = el.querySelector('#er_prev'); if (!f) return;
       template().then(function (t) { f.srcdoc = sampleHtml(t, st.n1, st.kind === 'couple' ? st.n2 : null); })
-        .catch(function () { var w = el.querySelector('#er_prevw'); if (w) w.innerHTML = '<img src="data/envelopes/common.png" alt="공용 헌금봉투 시안" style="width:100%;display:block">'; });
+        .catch(function () { var w = el.querySelector('#er_prevw'); if (w) w.innerHTML = '<img src="data/envelopes/common.png" alt="감사헌금 봉투 시안" style="width:100%;display:block">'; });
     }
     function draw(note) {
       var last = st.mine.filter(function (r) { return !r.env || r.env === 'common'; })[0];
       el.innerHTML = '<div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">' +
-        '<div style="flex:none;margin:0 auto"><div style="font-size:.8rem;color:#898885;margin-bottom:4px">시안 (공용 헌금봉투 105×220mm)</div>' +
+        '<div style="flex:none;margin:0 auto"><div style="font-size:.8rem;color:#898885;margin-bottom:4px">시안 (감사헌금 봉투 105×220mm)</div>' +
           '<div id="er_prevw" style="width:220px;height:461px;overflow:hidden;border:1px solid #D9D8D5;background:#fff"><iframe id="er_prev" title="내 헌금봉투 시안" scrolling="no" tabindex="-1" style="width:397px;height:832px;border:0;transform:scale(.554);transform-origin:0 0;display:block"></iframe></div></div>' +
         '<div style="flex:1;min-width:250px">' +
           '<p style="margin:0 0 10px;font-size:.88rem;color:#565552;line-height:1.7">매월 <b>25일 마감</b> · 다음 달 <b>둘째 주</b>에 나눠 드립니다.<br>지금 신청하시면 <b>' + esc(batchText(batchOf())) + '</b>.</p>' +
@@ -150,8 +150,8 @@ window.EnvReq = (function () {
     box.id = 'erBox';
     box.style.cssText = 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 22px;padding:12px 18px;border:1px solid #D9D8D5;border-radius:2px;background:#FDFCF9;font-size:.92rem';
     box.innerHTML = '<img src="data/envelopes/common.png" alt="" style="width:34px;height:auto;flex:none">' +
-      '<span style="flex:1;min-width:180px"><b>내 이름이 들어간 헌금봉투</b><br><small style="color:#898885">매월 25일 마감 · 다음 달 둘째 주 배부</small></span>' +
-      '<a class="btn btn-solid" href="env-request.html" style="padding:7px 16px">헌금봉투 신청 →</a>';
+      '<span style="flex:1;min-width:180px"><b>내 이름이 들어간 감사헌금 봉투</b><br><small style="color:#898885">매월 25일 마감 · 다음 달 둘째 주 배부</small></span>' +
+      '<a class="btn btn-solid" href="env-request.html" style="padding:7px 16px">감사헌금 봉투 신청 →</a>';
     top.appendChild(box);
     return true;
   }

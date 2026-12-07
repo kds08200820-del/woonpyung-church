@@ -60,7 +60,7 @@
       // 재정 청원(2026-11-24 담임목사 "교회 행정의 재정청원 항목에서", "권한이 있는 사람만"): 관리자 · 재정 청원 권한자 · 부서 부장만 보인다 — js/fin-petition.js
       { href: "petition.html", label: "재정 청원", id: "navPetition" },
       // 공용헌금봉투 신청(2026-12-07 담임목사 "교회행정에 공용헌금봉투 신청하기"): 로그인한 성도 모두 — js/env-request.js
-      { href: "env-request.html", label: "헌금봉투 신청", id: "navEnvReq" },
+      { href: "env-request.html", label: "감사헌금 봉투 신청", id: "navEnvReq" },
       // 증명서 발급(2026-10-25 담임목사): 목회자만 — 직분에 목사·전도사 또는 '목회자' 지명이면 아래에서 보이게 한다
       { href: "cert.html", label: "증명서 발급", id: "navCert", hidden: true },
     ] },

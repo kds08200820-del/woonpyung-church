@@ -540,7 +540,7 @@
     // 2026-12-07 담임목사: "월정 헌금이라고 해서 매월 한번 하지 않습니다. 매주 십일조를 할 수 있습니다." → 월정 봉투가 달마다 1~5주 칸(따로 있던 매주 봉투는 합침)
     // 2026-12-07 담임목사: "220x105 사이즈로 변경 · 글씨를 더 키워 · 이름과 헌금 항목 글씨 크기가 같게" — 일곱 봉투 모두 105×220mm.
     { k: 'monthly', t: '월정 헌금봉투', d: '1년용 · 달마다 1~5주 칸 · 105×220mm', items: true, year: true },
-    { k: 'common', t: '공용 헌금봉투', d: '한 번 쓰는 봉투 · 105×220mm' },
+    { k: 'common', t: '감사헌금 봉투', d: '감사 · 생일감사 · 감사의 내용 칸 · 105×220mm' },
     // "총회세례의무금 헌금 봉투도 하나 만들어주세요. 1년에 한 번 합니다. 금액을 설정할 수 있도록"
     { k: 'baptism', t: '세례교인 의무금', d: '한 사람 · 1년에 한 번 · 헌금액(보통 10,000원) · 105×220mm', fee: true },
     // "특별헌금 봉투도 만들 수 있도록 해주세요. 특별헌금 목적과 목표 금액 등을 설정할 수 있도록"
@@ -722,7 +722,7 @@
   //  봉투 신청 (2026-12-07 담임목사)
   //   "개인이 자신의 이름이 들어간 공용 헌금봉투 인쇄를 신청… 개인의 이름과 qr 코드가 관리자에서 생성되어 인쇄되고
   //    기록에 남겨 다음에 신청하면 바로 뽑을 수 있도록" · "인쇄는 매월 25일 마감. 익월 둘째 주 배포" · 회비 봉투도(권사회 · 남전도회 · 여전도회 · 구제선교위원회)
-  //   성도가 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것(js/env-request.js, supabase/20261207_1000 · 1100)을 마감 달별로 보고,
+  //   성도가 교회행정 ▸ 감사헌금 봉투 신청 · 대시보드에서 올린 것(js/env-request.js, supabase/20261207_1000 · 1100)을 마감 달별로 보고,
   //   고른 신청을 이름(한 칸에 한 글자) · QR(교적 연결, 봉투 스티커와 같은 QR) 을 넣어 장수만큼 인쇄한다. 지난 신청도 「다시 뽑기」로 바로.
   // ====================================================================
   var ER_ST = { open: ['인쇄 기다림', '#B26A00'], printed: ['인쇄됨', '#1565C0'], done: ['나눠 줌', '#2E7D32'], rejected: ['반려', '#898885'] };
@@ -763,7 +763,7 @@
   }
   // 「공용 헌금 등 모든 헌금 봉투에 개인 맞춤형 제작이 가능하도록」(2026-12-07 담임목사) — 여섯 봉투 모두 신청 내용을 채워 인쇄
   //   QR 은 공용 · 월정에만(세례교인 · 특별헌금은 「QR 코드 넣는 곳을 빼 주세요」)
-  var ER_ENVS = [['season', '절기헌금'], ['common', '공용 헌금봉투'], ['monthly', '월정 헌금봉투'], ['baptism', '세례교인 의무금'], ['special', '특별헌금'], ['hoebi', '회비 봉투'], ['ilcheon', '일천번기도']];
+  var ER_ENVS = [['season', '절기헌금'], ['common', '감사헌금 봉투'], ['monthly', '월정 헌금봉투'], ['baptism', '세례교인 의무금'], ['special', '특별헌금'], ['hoebi', '회비 봉투'], ['ilcheon', '일천번기도']];
   function erQrEnv(r) { return !r.env || r.env === 'common' || r.env === 'monthly' || r.env === 'season'; }
   function erLabel(r) {
     var o = r.opts || {}, who = r.kind === 'couple' ? '부부' : '개인';
@@ -773,7 +773,7 @@
     if (r.env === 'baptism') return '세례교인 의무금' + (o.jik ? ' · ' + o.jik : '');
     if (r.env === 'special') return '특별헌금 · ' + who;
     if (r.env === 'ilcheon') return '일천번기도';
-    return '공용 · ' + who;
+    return '감사헌금 · ' + who;
   }
   var erTpl = {};
   function erTemplate(env) {
@@ -892,11 +892,11 @@
       var rows = all.filter(function (x) { return (st.all || x.status === 'open') && (!st.batch || x.batch === st.batch); });
       var nOpen = all.filter(function (x) { return x.status === 'open'; }).length;
       var people = {}; rows.forEach(function (x) { people[x.id] = erQrEnv(x) ? erPeople(x) : null; });
-      panel.innerHTML = card('<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">헌금봉투 신청</h3>' +
+      panel.innerHTML = card('<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">감사헌금 봉투 신청</h3>' +
         '<span style="color:#898885;font-size:.88rem">인쇄 기다림 <b style="color:#C62828">' + nOpen + '</b>건</span>' +
         '<select id="er_b" style="margin-left:auto;padding:4px 6px"><option value="">모든 마감 달</option>' + batches.map(function (b) { return '<option value="' + C.esc(b) + '"' + (b === st.batch ? ' selected' : '') + '>' + C.esc(erBatchText(b)) + '</option>'; }).join('') + '</select>' +
         '<label style="font-size:.85rem"><input type="checkbox" id="er_all"' + (st.all ? ' checked' : '') + ' style="width:auto"> 지난 신청(기록)도 보기</label></div>' +
-        help('성도님이 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것입니다. <b>매월 25일 마감 · 다음 달 둘째 주 배포.</b> 고른 신청을 「인쇄」하면 이름 · 신청 내용이 들어가 장수만큼 나옵니다(공용 · 월정 봉투에는 교적과 연결된 QR 도). 세례교인 금액 · 특별헌금 목적은 「헌금봉투 인쇄」에서 저장한 값을 씁니다. 프린터는 다목적 트레이 · 봉투(사용자 정의 105×220mm) · 여백 없음 · 배율 100%. 지난 신청은 「다시 뽑기」로 바로 뽑습니다.') +
+        help('성도님이 교회행정 ▸ 감사헌금 봉투 신청 · 대시보드에서 올린 것입니다. <b>매월 25일 마감 · 다음 달 둘째 주 배포.</b> 고른 신청을 「인쇄」하면 이름 · 신청 내용이 들어가 장수만큼 나옵니다(감사헌금 · 월정 봉투에는 교적과 연결된 QR 도). 세례교인 금액 · 특별헌금 목적은 「헌금봉투 인쇄」에서 저장한 값을 씁니다. 프린터는 다목적 트레이 · 봉투(사용자 정의 105×220mm) · 여백 없음 · 배율 100%. 지난 신청은 「다시 뽑기」로 바로 뽑습니다.') +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 6px"><button class="btn btn-solid" id="er_print">🖨 고른 신청 인쇄</button>' + flipBox('er_flip') + '<span class="fin-msg" id="er_msg"></span></div>' +
         (rows.length ? '<div style="overflow:auto"><table class="fin-table"><thead><tr><th><input type="checkbox" id="er_ck" style="width:auto"></th><th>신청일</th><th>마감</th><th>신청자</th><th>봉투</th><th>이름</th><th class="num">장수</th><th>QR</th><th>상태 · 답</th><th></th></tr></thead><tbody>' +
           rows.map(function (x) {
@@ -965,7 +965,7 @@
     { k: 'h4', t: '구제선교위원회 회비', env: 'hoebi', org: '구제선교위원회', pick: function (m) { return /구제/.test((m.belong || '') + ' ' + (m.group || '')); } },
     { k: 'season', t: '절기헌금', env: 'season', pair: true },
     { k: 'bap', t: '세례교인 의무금', env: 'baptism', pick: function (m) { return /세례|입교/.test(m.grade || '') && !/유아/.test(m.grade || ''); } },
-    { k: 'common', t: '공용 헌금봉투', env: 'common', pair: true, qty: 30 },
+    { k: 'common', t: '감사헌금 봉투', env: 'common', pair: true, qty: 30 },
     { k: 'special', t: '특별헌금', env: 'special', pair: true },
     { k: 'ilcheon', t: '일천번기도', env: 'ilcheon', pick: function () { return false; } }
   ];
@@ -1011,7 +1011,7 @@
       var sheets = rows.reduce(function (s, r) { return s + (r.q || 1); }, 0);
       var selN = rows.filter(function (r, i) { return st.sel[i]; }).length;
       panel.innerHTML = card('<h3 style="margin:0 0 6px">연말 봉투 일괄 제작</h3>' +
-        help('봉투와 연도를 고르고 「교적에서 명단 만들기」를 누른 뒤, 이름 · 장수를 고치고 필요 없는 줄은 체크해서 빼십시오. 「명단 저장」을 하면 다음에 그대로 불러옵니다. 인쇄하면 줄마다 이름(월정 · 공용은 QR 도)이 들어간 봉투가 나옵니다.') +
+        help('봉투와 연도를 고르고 「교적에서 명단 만들기」를 누른 뒤, 이름 · 장수를 고치고 필요 없는 줄은 체크해서 빼십시오. 「명단 저장」을 하면 다음에 그대로 불러옵니다. 인쇄하면 줄마다 이름(월정 · 감사헌금은 QR 도)이 들어간 봉투가 나옵니다.') +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
         '<label><b>연도</b> <input id="eb_y" type="number" min="2026" max="2099" value="' + st.year + '" style="width:80px;padding:4px 6px"></label>' +
         '<label><b>봉투</b> <select id="eb_k" style="padding:4px 6px">' + EB_KINDS.map(function (x) { var n = (store[st.year + '|' + x.k] || []).length; return '<option value="' + x.k + '"' + (x.k === st.k ? ' selected' : '') + '>' + x.t + (n ? ' (' + n + ')' : '') + '</option>'; }).join('') + '</select></label>' +
