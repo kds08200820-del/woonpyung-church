@@ -549,7 +549,7 @@
     { k: 'hoebi', t: '회비 봉투', d: '기관 설정 · 1년용 · 달마다 한 줄 · 100×190mm', hb: true, year: true },
     { k: 'ilcheon', t: '일천번기도 봉헌', d: '이름 · 기도제목 · 기간 · 말씀 설정 · 한 장 100번 · 100×190mm', ic: true }
   ];
-  var ORGS = ['권사회', '남전도회', '여전도회', '안수집사회', '청년회', '장년회', '성가대'];
+  var ORGS = ['권사회', '남전도회', '여전도회', '구제선교위원회', '안수집사회', '청년회', '성가대'];
   // 세례교인 1인 금액 · 특별헌금 목적/목표/기간은 서버 설정(fin_env_opts)에 두어 모든 기기가 같은 값을 쓴다.
   // 세례교인 의무금은 보통 1인 10,000원(2026-12-07 담임목사) — 저장한 값이 없으면 10,000원.
   function envOpts() { var o = json('fin_env_opts', {}); o.sp = o.sp || {}; o.ic = o.ic || {}; if (o.fee == null) o.fee = '10000'; return o; }
@@ -651,7 +651,177 @@
     opts(); preview();
   }
 
-  var SCREENS = { envprint: envprint, items: items, summary: summary, trial: trial, balance: balance, income: income, weekly: weekly, years: years, monthly: monthly, fund: fund, rank: rank, bank: bank, services: services, approval: approval, browser: browser };
+
+  // ====================================================================
+  //  봉투 신청 (2026-12-07 담임목사)
+  //   "개인이 자신의 이름이 들어간 공용 헌금봉투 인쇄를 신청… 개인의 이름과 qr 코드가 관리자에서 생성되어 인쇄되고
+  //    기록에 남겨 다음에 신청하면 바로 뽑을 수 있도록" · "인쇄는 매월 25일 마감. 익월 둘째 주 배포" · 회비 봉투도(권사회 · 남전도회 · 여전도회 · 구제선교위원회)
+  //   성도가 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것(js/env-request.js, supabase/20261207_1000 · 1100)을 마감 달별로 보고,
+  //   고른 신청을 이름(한 칸에 한 글자) · QR(교적 연결, 봉투 스티커와 같은 QR) 을 넣어 장수만큼 인쇄한다. 지난 신청도 「다시 뽑기」로 바로.
+  // ====================================================================
+  var ER_ST = { open: ['인쇄 기다림', '#B26A00'], printed: ['인쇄됨', '#1565C0'], done: ['나눠 줌', '#2E7D32'], rejected: ['반려', '#898885'] };
+  var QRLIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+  function qrLib() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = QRLIB; s.onload = function () { window.qrcode ? ok(window.qrcode) : no(new Error('QR 부품')); }; s.onerror = function () { no(new Error('QR 부품을 불러오지 못했습니다(인터넷 연결 확인).')); }; document.head.appendChild(s); });
+  }
+  function erBatchText(b) { var p = String(b || '').split('-'), m = Number(p[1]); if (!m) return b || ''; return p[0] + '년 ' + m + '월 25일 마감 → ' + (m === 12 ? 1 : m + 1) + '월 둘째 주'; }
+  function erUseYear(b) { var p = String(b || '').split('-'), y = Number(p[0]), m = Number(p[1]); return m === 12 ? y + 1 : y; }   // 나눠 주는 해
+  // 신청 → 교적 사람(QR 용). 교적 열쇠가 같고 이름이 맞으면 그 사람, 아니면 이름이 하나뿐일 때만.
+  function erPeople(r) {
+    var all = C.M.members || [], nm = function (x) { return String(x || '').replace(/\s/g, ''); };
+    function one(name, key) {
+      var h = all.filter(function (m) { return key && m.key === key && nm(m.name) === name; });
+      if (h.length) return h[0];
+      h = all.filter(function (m) { return nm(m.name) === name; });
+      return h.length === 1 ? h[0] : null;
+    }
+    var a = one(r.name1, r.member_key), b = null;
+    if (r.kind === 'couple' && r.name2) {
+      var sp = a && window.FinSticker && window.FinSticker._t.spouseOf(all, a);
+      b = sp && sp.key && nm(sp.name) === r.name2 ? sp : one(r.name2, '');
+    }
+    return { a: a, b: b };
+  }
+  function erPayload(r) {
+    var p = erPeople(r);
+    if (!p.a || !window.FinSticker) return Promise.resolve(null);
+    return window.FinSticker._t.payload(p.a, r.kind === 'couple' ? p.b : null);
+  }
+  function erFill(box, name) {
+    if (!box) return;
+    var chars = Array.from(String(name || '')), cells = box.querySelectorAll('i');
+    for (var i = cells.length; i < chars.length; i++) box.appendChild(box.ownerDocument.createElement('i'));
+    cells = box.querySelectorAll('i');
+    Array.prototype.forEach.call(cells, function (c, i) { c.textContent = chars[i] || ''; c.style.cssText += ';text-align:center;font-style:normal;font-weight:700;font-size:4.8mm;line-height:' + (c.offsetHeight ? c.offsetHeight + 'px' : '7.6mm'); });
+  }
+  var erTpl = {};
+  function erTemplate(env) {
+    var f = env === 'hoebi' ? 'hoebi' : 'common';
+    if (erTpl[f]) return Promise.resolve(erTpl[f]);
+    return fetch('data/envelopes/' + f + '.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('봉투 시안을 불러오지 못했습니다(' + r.status + ')'); return r.text(); }).then(function (t) { erTpl[f] = t; return t; });
+  }
+  // 같은 봉투(공용 또는 회비) 신청들 → 인쇄할 한 문서(html). 두 봉투는 글꼴 · 칸 모양이 달라 따로 인쇄한다.
+  function erBuild(reqs, env) {
+    return Promise.all([erTemplate(env), qrLib()]).then(function (a) {
+      var qr = a[1], doc = new DOMParser().parseFromString(a[0], 'text/html');
+      var tplC = doc.querySelector('.sheet'), tH = tplC;
+      Array.prototype.forEach.call(doc.querySelectorAll('.sheet'), function (s) { s.parentNode.removeChild(s); });
+      var n = 0;
+      return reqs.reduce(function (p, r) {
+        return p.then(function () { return r.env === 'hoebi' ? null : erPayload(r); }).then(function (code) {
+          var s;
+          if (r.env === 'hoebi') {
+            s = tH.cloneNode(true);
+            var org = s.querySelector('.hb-org'); if (org) org.textContent = r.org || '';
+            if ((r.org || '').length > 4) { var b = s.querySelector('.band'); if (b) b.style.cssText += ';font-size:5.4mm;letter-spacing:1mm'; }
+            erFill(s.querySelector('.nb'), r.name1);
+            var y = String(erUseYear(r.batch) % 100), yb = s.querySelectorAll('.boxes.yr i');
+            if (yb.length === 2) { yb[0].textContent = y.charAt(0); yb[1].textContent = y.charAt(1); Array.prototype.forEach.call(yb, function (i) { i.style.cssText += ';text-align:center;font-style:normal;font-weight:700;font-size:4.6mm;line-height:6.4mm'; }); }
+          } else {
+            s = tplC.cloneNode(true);
+            var rows = s.querySelectorAll('.who .rows .row .boxes');
+            erFill(rows[0], r.name1); erFill(rows[1], r.kind === 'couple' ? r.name2 : '');
+            if (code) {
+              var q = qr(0, 'M'); q.addData(code); q.make();
+              var d = doc.createElement('div'); d.className = 'qrp';
+              d.style.cssText = 'width:19mm;height:19mm;flex:none;align-self:center;margin-left:auto;margin-right:1mm';
+              d.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true });
+              var sv = d.querySelector('svg'); if (sv) { sv.setAttribute('width', '100%'); sv.setAttribute('height', '100%'); }
+              var who = s.querySelector('.who'); if (who) who.appendChild(d);
+            }
+          }
+          var k = r.qty || 1;
+          for (var i = 0; i < k; i++) { doc.body.appendChild(s.cloneNode(true)); n++; }
+        });
+      }, Promise.resolve()).then(function () {
+        var css = doc.createElement('style'); css.textContent = '.sheet{page-break-after:always}.sheet:last-child{page-break-after:auto}'; doc.head.appendChild(css);
+        return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, count: n };
+      });
+    });
+  }
+  function erPrint(html, done) {
+    var old = document.getElementById('er_printframe'); if (old) old.remove();
+    var f = document.createElement('iframe'); f.id = 'er_printframe';
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+    document.body.appendChild(f);
+    f.onload = function () {
+      var w = f.contentWindow, fonts = w.document.fonts && w.document.fonts.ready ? w.document.fonts.ready : Promise.resolve();
+      Promise.race([fonts, new Promise(function (ok) { setTimeout(ok, 2500); })]).then(function () { setTimeout(function () { w.focus(); w.print(); if (done) setTimeout(done, 400); }, 300); });
+    };
+    f.srcdoc = html;
+  }
+  function envreq(panel) {
+    var st = { all: false, batch: '', sel: {} };
+    function load() {
+      C.loading(panel);
+      C.call('listEnvReqs', {}).then(function (r) { draw(r.rows || []); }).catch(function (e) {
+        panel.innerHTML = C.msgCard('불러오지 못했습니다', /fin_env_reqs|schema cache|404/.test(e.message) ? '봉투 신청 표가 아직 없습니다(SQL 20261207_1000 실행 전).' : C.esc(e.message));
+      });
+    }
+    function draw(all) {
+      var batches = []; all.forEach(function (x) { if (batches.indexOf(x.batch) < 0) batches.push(x.batch); }); batches.sort().reverse();
+      var rows = all.filter(function (x) { return (st.all || x.status === 'open') && (!st.batch || x.batch === st.batch); });
+      var nOpen = all.filter(function (x) { return x.status === 'open'; }).length;
+      var people = {}; rows.forEach(function (x) { people[x.id] = x.env === 'hoebi' ? null : erPeople(x); });
+      panel.innerHTML = card('<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">헌금봉투 신청</h3>' +
+        '<span style="color:#898885;font-size:.88rem">인쇄 기다림 <b style="color:#C62828">' + nOpen + '</b>건</span>' +
+        '<select id="er_b" style="margin-left:auto;padding:4px 6px"><option value="">모든 마감 달</option>' + batches.map(function (b) { return '<option value="' + C.esc(b) + '"' + (b === st.batch ? ' selected' : '') + '>' + C.esc(erBatchText(b)) + '</option>'; }).join('') + '</select>' +
+        '<label style="font-size:.85rem"><input type="checkbox" id="er_all"' + (st.all ? ' checked' : '') + ' style="width:auto"> 지난 신청(기록)도 보기</label></div>' +
+        help('성도님이 교회행정 ▸ 헌금봉투 신청 · 대시보드에서 올린 것입니다. <b>매월 25일 마감 · 다음 달 둘째 주 배포.</b> 고른 신청을 「인쇄」하면 공용 봉투에는 이름(한 칸에 한 글자) · QR(교적과 연결), 회비 봉투에는 기관 · 이름 · 연도가 들어가 장수만큼 나옵니다. 프린터는 다목적 트레이 · 봉투(사용자 정의 100×190mm) · 여백 없음 · 배율 100%. 지난 신청은 「다시 뽑기」로 바로 뽑습니다.') +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 6px"><button class="btn btn-solid" id="er_print">🖨 고른 신청 인쇄</button><span class="fin-msg" id="er_msg"></span></div>' +
+        (rows.length ? '<div style="overflow:auto"><table class="fin-table"><thead><tr><th><input type="checkbox" id="er_ck" style="width:auto"></th><th>신청일</th><th>마감</th><th>신청자</th><th>봉투</th><th>이름</th><th class="num">장수</th><th>QR</th><th>상태 · 답</th><th></th></tr></thead><tbody>' +
+          rows.map(function (x) {
+            var s = ER_ST[x.status] || [x.status, '#555'], p = people[x.id];
+            var qr = x.env === 'hoebi' ? '<small style="color:#898885">—</small>' : (p && p.a ? '<span style="color:#2E7D32">✓</span>' + (x.kind === 'couple' && !(p.b && p.b.key) ? '<small style="color:#B26A00"> 배우자 없음</small>' : '') : '<small style="color:#C62828">교적에 없음(이름만)</small>');
+            return '<tr><td><input type="checkbox" data-sel="' + x.id + '"' + (st.sel[x.id] ? ' checked' : '') + ' style="width:auto"></td>' +
+              '<td style="white-space:nowrap">' + C.esc(String(x.created_at).slice(0, 10)) + '</td><td style="white-space:nowrap">' + C.esc(String(x.batch).replace('-', '.')) + '</td>' +
+              '<td>' + C.esc(x.requester_name || '') + '</td><td>' + (x.env === 'hoebi' ? C.esc((x.org || '') + ' 회비') : '공용 · ' + (x.kind === 'couple' ? '부부' : '개인')) + '</td>' +
+              '<td>' + C.esc(x.name1 + (x.name2 ? ' · ' + x.name2 : '')) + '</td><td class="num">' + x.qty + '</td><td>' + qr + '</td>' +
+              '<td style="white-space:normal;max-width:200px"><b style="color:' + s[1] + '">' + s[0] + '</b>' + (x.memo ? '<br><small>신청: ' + C.esc(x.memo) + '</small>' : '') + (x.reply ? '<br><small>답: ' + C.esc(x.reply) + '</small>' : '') + '</td>' +
+              '<td style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-pr="' + x.id + '">' + (x.status === 'open' ? '인쇄' : '다시 뽑기') + '</button> ' +
+              (x.status === 'printed' ? '<button class="btn btn-solid" style="padding:3px 9px;font-size:.78rem" data-st="done" data-id="' + x.id + '">나눠 줌</button> ' : '') +
+              (x.status === 'open' ? '<button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-st="rejected" data-id="' + x.id + '">반려</button>' : '<button class="btn btn-line" style="padding:3px 9px;font-size:.78rem" data-st="open" data-id="' + x.id + '">다시 열기</button>') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<p style="margin:10px 0 0">' + (st.all ? '신청이 없습니다.' : '인쇄 기다리는 신청이 없습니다.') + '</p>'));
+      $(panel, '#er_all').onchange = function (e) { st.all = e.target.checked; draw(all); };
+      $(panel, '#er_b').onchange = function (e) { st.batch = e.target.value; draw(all); };
+      var ck = $(panel, '#er_ck'); if (ck) ck.onchange = function () { rows.forEach(function (x) { st.sel[x.id] = ck.checked; }); draw(all); };
+      $$(panel, '[data-sel]').forEach(function (c) { c.onchange = function () { st.sel[c.dataset.sel] = c.checked; }; });
+      function go(list) {
+        var msg = $(panel, '#er_msg');
+        if (!list.length) { msg.textContent = '인쇄할 신청을 고르십시오.'; msg.style.color = '#C62828'; return; }
+        msg.style.color = ''; msg.textContent = '봉투 만드는 중…';
+        var groups = [['common', '공용 헌금봉투'], ['hoebi', '회비 봉투']].map(function (g) { return { env: g[0], name: g[1], list: list.filter(function (x) { return (x.env || 'common') === g[0]; }) }; }).filter(function (g) { return g.list.length; });
+        function after() {
+          var open = list.filter(function (x) { return x.status === 'open'; });
+          if (!open.length || !confirm('인쇄가 끝났으면 ' + open.length + '건을 「인쇄됨」으로 표시할까요?\n(성도님 화면에 「인쇄됨」으로 보입니다)')) return;
+          Promise.all(open.map(function (x) { return C.call('handleEnvReq', { id: x.id, status: 'printed', reply: '' }); })).then(function () { st.sel = {}; load(); }, function (e) { alert('표시하지 못했습니다: ' + e.message); });
+        }
+        (function next(i) {
+          if (i >= groups.length) { after(); return; }
+          var g = groups[i];
+          if (i > 0 && !confirm('이어서 「' + g.name + '」를 인쇄합니다. 프린터에 그 봉투를 넣고 「확인」을 누르세요.')) { after(); return; }
+          erBuild(g.list, g.env).then(function (r) {
+            msg.textContent = g.name + ' ' + r.count + '장 — 인쇄 창이 열렸습니다.';
+            erPrint(r.html, function () { next(i + 1); });
+          }).catch(function (e) { msg.textContent = e.message; msg.style.color = '#C62828'; });
+        })(0);
+      }
+      $(panel, '#er_print').onclick = function () { go(all.filter(function (x) { return st.sel[x.id]; })); };
+      $$(panel, '[data-pr]').forEach(function (b) { b.onclick = function () { go(all.filter(function (x) { return String(x.id) === b.dataset.pr; })); }; });
+      $$(panel, '[data-st]').forEach(function (b) {
+        b.onclick = function () {
+          var stt = b.dataset.st, def = stt === 'done' ? '' : (stt === 'rejected' ? '' : '');
+          var reply = stt === 'open' ? '' : prompt(stt === 'rejected' ? '반려하는 까닭을 적어 주세요(성도님 화면에 보입니다).' : '성도님께 남길 말(없으면 비워 두세요).', def);
+          if (reply == null) return;
+          C.call('handleEnvReq', { id: b.dataset.id, status: stt, reply: reply }).then(load, function (e) { alert('바꾸지 못했습니다: ' + e.message); });
+        };
+      });
+    }
+    load();
+  }
+
+  var SCREENS = { envreq: envreq, envprint: envprint, items: items, summary: summary, trial: trial, balance: balance, income: income, weekly: weekly, years: years, monthly: monthly, fund: fund, rank: rank, bank: bank, services: services, approval: approval, browser: browser };
   window.FinReports = {
     render: function (kind, panel, ctx) { C = ctx; (SCREENS[kind] || function (p) { p.innerHTML = C.msgCard('화면 없음', kind); })(panel); },
     approvalLine: approvalLine,

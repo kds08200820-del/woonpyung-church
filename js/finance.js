@@ -459,7 +459,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     ['set:fy', '회계기수/결산'], ['set:carry', '초기이월금 등록'], ['set:lock', '마감관리'], ['set:rcp', '기부금영수증 설정'],
     ['wk_report', '주간 재정보고서'], ['wk_pet', '지출결의서 작성 · 인쇄'], ['wk_claims', '금주 청구 내역'], ['wk_regular', '정기 지출 등록'],
     ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'], ['envscan', '봉투 스캔 입력'], ['envsticker', '성도 QR 라벨인쇄'], ['aikey', 'AI 키'],
-    ['r:envprint', '헌금봉투 인쇄'], ['r:items', '항목별명세서'], ['r:summary', '본회계결산서 요약'], ['r:trial', '합계잔액시산표'], ['r:balance', '재무상태표'], ['r:income', '손익계산서'],
+    ['r:envprint', '헌금봉투 인쇄'], ['r:envreq', '헌금봉투 신청'], ['r:items', '항목별명세서'], ['r:summary', '본회계결산서 요약'], ['r:trial', '합계잔액시산표'], ['r:balance', '재무상태표'], ['r:income', '손익계산서'],
     ['r:weekly', '헌금수입주계표'], ['r:years', '회계연도별 헌금/성도 현황'], ['r:monthly', '월별 헌금 현황'], ['r:fund', '자금명세서'], ['r:rank', '헌금자순위'],
     ['r:bank', '계좌/외화 코드등록'], ['r:services', '예배코드관리'], ['r:approval', '결재선관리'], ['r:browser', '재정장부 브라우저인증관리'],
     ['go:gyojeok.html', '성도/거래처 목록'], ['go:gyojeok.html#perm', '권한관리']
@@ -467,7 +467,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   var OLD_TABS = { weekly: 'wk_report', recurring: 'wk_regular' };   // 예전 이름으로 들어와도 열리게
   var GROUPS = [
     { label: '홈', tab: 'home' },
-    { label: '기초코드등록', items: ['acct', 'r:bank', 'r:services', 'go:gyojeok.html', 'envsticker', 'r:envprint', 'set:carry', '|', 'depts'] },
+    { label: '기초코드등록', items: ['acct', 'r:bank', 'r:services', 'go:gyojeok.html', 'envsticker', 'r:envprint', 'r:envreq', 'set:carry', '|', 'depts'] },
     { label: '예산작성', items: ['budget'] },
     { label: '전표입력', items: ['offering', 'bulk', 'envscan', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
     { label: '장부관리', items: ['finrep', 'wk_report', 'r:fund', 'ledger', 'gl', 'r:rank', 'bulletin', 'givers', 'receipt', 'receiptlog'] },

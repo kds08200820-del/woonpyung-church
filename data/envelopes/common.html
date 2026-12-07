@@ -42,6 +42,7 @@
   .digits { display: inline-flex; align-items: center; }
   .digits i { display: inline-block; width: 4.8mm; height: 4.8mm; border: .22mm solid #777; margin-right: -.22mm; }
   .digits u { text-decoration: none; font-size: 3mm; width: 1.3mm; text-align: center; align-self: flex-end; line-height: 1; }
+  .digits i { font-style: normal; text-align: center; font-size: 3.4mm; line-height: 4.8mm; color: #444; }
   .digits b { font-weight: 400; font-size: 2.8mm; margin-left: .8mm; align-self: center; }
   /* 묶음(2026-12-06 담임목사): 일반 · 특별 · 목적 · 절기 — 왼쪽 세로 글자 칸 + 묶음 사이 굵은 선 + 번갈아 옅은 바탕 */
   td.grp { width: 6.4mm; padding: 0; text-align: center; font-weight: 700; font-size: 2.5mm; letter-spacing: 0; line-height: 1.05; background: #EDEDED; }
@@ -64,11 +65,6 @@
 
   <div class="band">헌금봉투</div>
 
-  <div class="row">
-    <span class="lab">드린 날</span>
-    <span class="boxes small"><i></i><i></i></span><span class="lab">월</span>
-    <span class="boxes small"><i></i><i></i></span><span class="lab">일</span>
-  </div>
   <div class="who">
     <div class="rows">
       <div class="row"><span class="lab" style="width:14mm">이름</span><span class="boxes"><i></i><i></i><i></i><i></i></span></div>
@@ -86,23 +82,23 @@
     <thead><tr><th>구분</th><th>✓</th><th>헌금 항목</th><th>금액 (원)</th></tr></thead>
     <tbody>
       <!-- 항목: 담임목사 지시(2026-12-06) — 일반 · 특별 · 목적 · 절기 네 묶음으로 나눔. 묶음 안 순서는 처음 지시 순서 -->
-      <tr class="g0 gs"><td class="grp" rowspan="2"><span>일반헌금</span></td><td class="ck"><span></span></td><td class="nm">십일조</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g0"><td class="ck"><span></span></td><td class="nm">감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1 gs"><td class="grp" rowspan="3"><span>특별헌금</span></td><td class="ck"><span></span></td><td class="nm">생일감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1"><td class="ck"><span></span></td><td class="nm">일천번예물</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1"><td class="ck"><span></span></td><td class="nm">특별헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g0 gs"><td class="grp" rowspan="3"><span>목적헌금</span></td><td class="ck"><span></span></td><td class="nm">선교헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g0"><td class="ck"><span></span></td><td class="nm">건축헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g0"><td class="ck"><span></span></td><td class="nm">차량헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1 gs"><td class="grp" rowspan="7"><span>절기헌금</span></td><td class="ck"><span></span></td><td class="nm">부활절 감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1"><td class="ck"><span></span></td><td class="nm">맥추절 감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1"><td class="ck"><span></span></td><td class="nm">추수감사주일 감사 헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1"><td class="ck"><span></span></td><td class="nm">성탄절 감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1"><td class="ck"><span></span></td><td class="nm">신년감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1"><td class="ck"><span></span></td><td class="nm">송구영신 감사 헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="g1"><td class="ck"><span></span></td><td class="nm">명절 가정예배 헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="gs"><td class="grp etc"></td><td class="ck"><span></span></td><td class="nm">기타 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
-      <tr class="gs"><td class="tot" colspan="2"></td><td class="nm tot">합 계</td><td class="amt tot"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i></i><i></i><i></i><b>원</b></span></td></tr>
+      <tr class="g0 gs"><td class="grp" rowspan="2"><span>일반헌금</span></td><td class="ck"><span></span></td><td class="nm">십일조</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g0"><td class="ck"><span></span></td><td class="nm">감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1 gs"><td class="grp" rowspan="3"><span>특별헌금</span></td><td class="ck"><span></span></td><td class="nm">생일감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1"><td class="ck"><span></span></td><td class="nm">일천번예물</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1"><td class="ck"><span></span></td><td class="nm">특별헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g0 gs"><td class="grp" rowspan="3"><span>목적헌금</span></td><td class="ck"><span></span></td><td class="nm">선교헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g0"><td class="ck"><span></span></td><td class="nm">건축헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g0"><td class="ck"><span></span></td><td class="nm">차량헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1 gs"><td class="grp" rowspan="7"><span>절기헌금</span></td><td class="ck"><span></span></td><td class="nm">부활절 감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1"><td class="ck"><span></span></td><td class="nm">맥추절 감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1"><td class="ck"><span></span></td><td class="nm">추수감사주일 감사 헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1"><td class="ck"><span></span></td><td class="nm">성탄절 감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1"><td class="ck"><span></span></td><td class="nm">신년감사헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1"><td class="ck"><span></span></td><td class="nm">송구영신 감사 헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="g1"><td class="ck"><span></span></td><td class="nm">명절 가정예배 헌금</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="gs"><td class="grp etc"></td><td class="ck"><span></span></td><td class="nm">기타 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td><td class="amt"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="gs"><td class="tot" colspan="2"></td><td class="nm tot">합 계</td><td class="amt tot"><span class="digits"><i></i><u>,</u><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
     </tbody>
   </table>
 

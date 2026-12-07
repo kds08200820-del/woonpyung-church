@@ -338,6 +338,10 @@ window.WPF = (function () {
         return rest('GET', 'fin_missing_reqs?select=*&order=created_at.desc&limit=500').then(function (rows) { return { ok: true, rows: rows || [] }; });
       case 'handleMissing':
         return rpc('fin_missing_handle', { p_id: Number(params.id), p_status: params.status, p_reply: params.reply || '' }).then(function (r) { return r || { ok: true }; });
+      case 'listEnvReqs':   // 헌금봉투 신청 (supabase/20261207_1000_fin_env_reqs.sql · 1100 회비)
+        return rest('GET', 'fin_env_reqs?select=*&order=created_at.desc&limit=1000').then(function (rows) { return { ok: true, rows: rows || [] }; });
+      case 'handleEnvReq':
+        return rpc('fin_envreq_handle', { p_id: Number(params.id), p_status: params.status, p_reply: params.reply || '' }).then(function (r) { return r || { ok: true }; });
       case 'movePetition':   // 온라인 청원을 다른 주 결의서로 (supabase/20261206_1700_fin_petition_move.sql)
         return rpc('fin_petition_move', { p_id: Number(params.id), p_week: params.week }).then(function (r) { return r || { ok: true }; });
       case 'reviewPetition':
