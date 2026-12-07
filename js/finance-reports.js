@@ -544,11 +544,15 @@
     // "총회세례의무금 헌금 봉투도 하나 만들어주세요. 1년에 한 번 합니다. 금액을 설정할 수 있도록"
     { k: 'baptism', t: '세례교인 의무금', d: '한 사람 · 1년에 한 번 · 헌금액(보통 10,000원) · 100×190mm', fee: true },
     // "특별헌금 봉투도 만들 수 있도록 해주세요. 특별헌금 목적과 목표 금액 등을 설정할 수 있도록"
-    { k: 'special', t: '특별헌금 봉투', d: '목적 · 목표 금액 · 기간 설정 · 100×190mm', sp: true }
+    { k: 'special', t: '특별헌금 봉투', d: '목적 · 목표 금액 · 기간 설정 · 100×190mm', sp: true },
+    // "회비 봉투, 일천번예물 봉투도 만들어주세요" · "회비는 기관을 변경 할 수 있도록. 일천번은 이름 제목 기간 말씀을 설정 할 수 있도록"
+    { k: 'hoebi', t: '회비 봉투', d: '기관 설정 · 1년용 · 달마다 한 줄 · 100×190mm', hb: true, year: true },
+    { k: 'ilcheon', t: '일천번기도 봉헌', d: '이름 · 기도제목 · 기간 · 말씀 설정 · 한 장 100번 · 100×190mm', ic: true }
   ];
+  var ORGS = ['권사회', '남전도회', '여전도회', '안수집사회', '청년회', '장년회', '성가대'];
   // 세례교인 1인 금액 · 특별헌금 목적/목표/기간은 서버 설정(fin_env_opts)에 두어 모든 기기가 같은 값을 쓴다.
   // 세례교인 의무금은 보통 1인 10,000원(2026-12-07 담임목사) — 저장한 값이 없으면 10,000원.
-  function envOpts() { var o = json('fin_env_opts', {}); o.sp = o.sp || {}; if (o.fee == null) o.fee = '10000'; return o; }
+  function envOpts() { var o = json('fin_env_opts', {}); o.sp = o.sp || {}; o.ic = o.ic || {}; if (o.fee == null) o.fee = '10000'; return o; }
   function won(v) { var n = String(v || '').replace(/[^\d]/g, ''); return n ? Number(n).toLocaleString('ko-KR') : ''; }
   var ENV_ITEMS = ['십일조', '건축헌금', '선교헌금'];
   function envprint(panel) {
@@ -571,11 +575,17 @@
         (e.sp ? '<label><b>목적</b> <input id="ep_spt" value="' + C.esc(eo.sp.t || '') + '" maxlength="20" placeholder="예: 성전 리모델링" style="width:180px;padding:4px 6px"></label>' +
           '<label><b>목표 금액</b> <input id="ep_spg" value="' + C.esc(won(eo.sp.goal)) + '" inputmode="numeric" placeholder="비우면 빈칸" style="width:130px;padding:4px 6px;text-align:right"> 원</label>' +
           '<label><b>기간</b> <input id="ep_spp" value="' + C.esc(eo.sp.per || '') + '" maxlength="24" placeholder="예: 2027.3 ~ 2027.12" style="width:160px;padding:4px 6px"></label>' : '') +
-        ((e.fee || e.sp) ? '<button class="btn btn-line" id="ep_save" style="padding:4px 10px">설정 저장</button>' : '') +
+        (e.hb ? '<label><b>기관</b> <input id="ep_org" list="ep_orgs" value="' + C.esc(eo.org || '') + '" maxlength="10" placeholder="예: 권사회" style="width:130px;padding:4px 6px"><datalist id="ep_orgs">' + ORGS.map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></label>' : '') +
+        (e.ic ? '<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:start;width:100%;max-width:620px">' +
+          '<b>이름</b><input id="ep_icn" value="' + C.esc(eo.ic.name || '') + '" maxlength="20" placeholder="예: 홍길동 집사 (비우면 빈칸)" style="padding:4px 6px">' +
+          '<b>기도제목</b><textarea id="ep_ict" rows="3" maxlength="120" placeholder="한 줄에 하나씩 (비우면 빈칸)" style="padding:4px 6px;font:inherit">' + C.esc(eo.ic.t || '') + '</textarea>' +
+          '<b>기간</b><input id="ep_icp" value="' + C.esc(eo.ic.per || '') + '" maxlength="30" placeholder="예: 2027년 1월 ~ 2029년 12월" style="padding:4px 6px">' +
+          '<b>말씀</b><textarea id="ep_icv" rows="2" maxlength="120" placeholder="예: 시편 119:9 말씀 (비우면 빈칸)" style="padding:4px 6px;font:inherit">' + C.esc(eo.ic.v || '') + '</textarea></div>' : '') +
+        ((e.fee || e.sp || e.hb || e.ic) ? '<button class="btn btn-line" id="ep_save" style="padding:4px 10px">설정 저장</button>' : '') +
         '<label><b>장수</b> ' + (e.items ? '항목마다 ' : '') + '<input id="ep_n" type="number" min="1" max="300" value="' + st.n + '" style="width:70px;padding:4px 6px"> 장</label>';
       $$(panel, '[data-it]').forEach(function (c) { c.onchange = function () { st.items = $$(panel, '[data-it]').filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.it; }); preview(); }; });
       var y = $(panel, '#ep_y'); if (y) y.oninput = function () { st.year = y.value.replace(/\D/g, '').slice(0, 2); preview(); };
-      [['#ep_fee', function (v) { eo.fee = v.replace(/[^\d]/g, ''); }], ['#ep_spt', function (v) { eo.sp.t = v.trim(); }], ['#ep_spg', function (v) { eo.sp.goal = v.replace(/[^\d]/g, ''); }], ['#ep_spp', function (v) { eo.sp.per = v.trim(); }]].forEach(function (a) {
+      [['#ep_fee', function (v) { eo.fee = v.replace(/[^\d]/g, ''); }], ['#ep_spt', function (v) { eo.sp.t = v.trim(); }], ['#ep_spg', function (v) { eo.sp.goal = v.replace(/[^\d]/g, ''); }], ['#ep_spp', function (v) { eo.sp.per = v.trim(); }], ['#ep_org', function (v) { eo.org = v.trim(); }], ['#ep_icn', function (v) { eo.ic.name = v.trim(); }], ['#ep_ict', function (v) { eo.ic.t = v.replace(/\s+$/, ''); }], ['#ep_icp', function (v) { eo.ic.per = v.trim(); }], ['#ep_icv', function (v) { eo.ic.v = v.trim(); }]].forEach(function (a) {
         var i = $(panel, a[0]); if (i) i.oninput = function () { a[1](i.value); preview(); };
       });
       var sb = $(panel, '#ep_save'); if (sb) sb.onclick = function () {
@@ -596,9 +606,11 @@
         if (e.items) {
           sheets = sheets.filter(function (s) { var it = s.querySelector('.title .it'); return it && st.items.indexOf(it.textContent.trim()) >= 0; });
         }
-        if (e.year) sheets.forEach(function (s) { var b = s.querySelectorAll('.title .boxes i'); if (b.length === 2) { b[0].textContent = st.year.charAt(0) || ''; b[1].textContent = st.year.charAt(1) || ''; Array.prototype.forEach.call(b, function (i) { i.style.cssText += ';text-align:center;font-size:4.6mm;font-weight:700;line-height:6.4mm;font-style:normal'; }); } });
+        if (e.year) sheets.forEach(function (s) { var b = s.querySelectorAll('.title .boxes i, .boxes.yr i'); if (b.length === 2) { b[0].textContent = st.year.charAt(0) || ''; b[1].textContent = st.year.charAt(1) || ''; Array.prototype.forEach.call(b, function (i) { i.style.cssText += ';text-align:center;font-size:4.6mm;font-weight:700;line-height:6.4mm;font-style:normal'; }); } });
         function put(sel, v) { sheets.forEach(function (s) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }); }
         if (e.fee) put('.fee .v', won(eo.fee));
+        if (e.hb) put('.hb-org', eo.org);
+        if (e.ic) { put('.ic-name', eo.ic.name); put('.ic-t', eo.ic.t); put('.ic-per', eo.ic.per); put('.ic-v', eo.ic.v); }
         if (e.sp) {
           put('.sp-t', eo.sp.t); put('.sp-goal', won(eo.sp.goal)); put('.sp-per', eo.sp.per);
           if (!eo.sp.per) sheets.forEach(function (s) { var w = s.querySelector('.sp-perw'); if (w) w.style.display = 'none'; });
