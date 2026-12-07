@@ -610,8 +610,8 @@
     return out;
   }
   // 고른 부서대로 봉투 장을 만든다 — 이름이 18명을 넘으면 다음 장으로
-  function ssSheets(base, members, pick) {
-    var st = ssStudents(members), groups;
+  function ssSheets(base, roll, pick) {
+    var st = roll, groups;
     if (pick === 'blank') groups = [['', []]];
     else if (pick === 'all') groups = [['주일학교 전체', st['유초등부'].concat(st['중고등부'])]];
     else groups = Object.keys(st).filter(function (k) { return (pick === 'each' || pick === k) && st[k].length; }).map(function (k) { return [k, st[k]]; });
@@ -626,8 +626,16 @@
     });
     return out;
   }
+  // 「명단을 수정 할 수 있어야 합니다」(2026-12-07 담임목사) — 처음은 교적에서, 고쳐 저장하면 그 명단(app_settings fin_env_ssroll, 재정 권한만 읽음)
+  var SS_DEPTS = ['유초등부', '중고등부'];
+  function ssParse(t) { return String(t || '').split(/[\n,]/).map(function (x) { return x.replace(/\s+/g, '').slice(0, 8); }).filter(Boolean); }
+  function ssRoll() {
+    var sv = json('fin_env_ssroll', null), from = ssStudents(C.M.members), out = {};
+    SS_DEPTS.forEach(function (k) { out[k] = sv && Array.isArray(sv[k]) ? sv[k].slice() : from[k]; });
+    return out;
+  }
   function envprint(panel) {
-    var st = { k: 'monthly', items: ENV_ITEMS.slice(), year: String(C.M.fy % 100), n: 1, n1: '', n2: '', season: '', dept: 'each' };
+    var st = { k: 'monthly', items: ENV_ITEMS.slice(), year: String(C.M.fy % 100), n: 1, n1: '', n2: '', season: '', dept: 'each', roll: ssRoll() };
     function two() { return st.k === 'common' || st.k === 'monthly' || st.k === 'special' || st.k === 'season'; }
     try { var sv = JSON.parse(localStorage.getItem('finEnvPrint') || 'null'); if (sv) { st.k = (sv.k === 'weekly' ? 'monthly' : sv.k === 'common-small' ? 'common' : sv.k) || st.k; if (!ENVS.some(function (x) { return x.k === st.k; })) st.k = 'monthly'; st.items = sv.items || st.items; st.n = sv.n || 1; } } catch (e) { /* 처음 */ }
     function E() { return ENVS.filter(function (x) { return x.k === st.k; })[0]; }
@@ -647,9 +655,13 @@
         '<small style="color:#898885">여러 분을 한 번에 뽑으려면 「연말 봉투 일괄 제작」</small></span>';
       if (e.se) who += '<label><b>절기</b> <select id="ep_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>';
       if (e.ss) {
-        var list = ssStudents(C.M.members);
+        var list = st.roll;
         who = '<label><b>명단</b> <select id="ep_dept" style="padding:4px 6px">' + [['each', '부서마다 따로'], ['유초등부', '유초등부만 (' + list['유초등부'].length + '명)'], ['중고등부', '중고등부만 (' + list['중고등부'].length + '명)'], ['all', '전체 한 명단'], ['blank', '빈 명단(손으로 쓰기)']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === st.dept ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' +
-          '<small style="color:#898885">이름은 교적에서 가져옵니다(주일학교 칸 · 유초등/중등/고등부). 한 장에 18명</small>';
+          '<div style="width:100%;display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">' + SS_DEPTS.map(function (k) {
+            return '<label style="display:block"><b>' + k + '</b> <small style="color:#898885">한 줄에 한 명</small><br><textarea data-roll="' + k + '" rows="10" style="width:170px;padding:5px 7px;font:inherit">' + C.esc(st.roll[k].join('\n')) + '</textarea></label>';
+          }).join('') +
+          '<span style="display:flex;flex-direction:column;gap:6px;max-width:300px"><button class="btn btn-solid" id="ep_rsave">명단 저장</button><button class="btn btn-line" id="ep_rload">교적에서 다시 가져오기</button>' +
+          '<small style="color:#898885;line-height:1.6">이름을 고치거나 더하고 빼면 미리 보기에 바로 보입니다. 저장하면 다음에도, 다른 컴퓨터에서도 이 명단으로 인쇄합니다. 교적은 바뀌지 않습니다. 한 장에 18명.</small><small id="ep_rnote" style="color:#B26A00;line-height:1.6"></small></span></div>';
       }
       $(panel, '#ep_opt').innerHTML = who + (e.items ? '<span><b>항목</b> ' + ENV_ITEMS.map(function (it) { return '<label style="margin-right:10px"><input type="checkbox" data-it="' + it + '"' + (st.items.indexOf(it) >= 0 ? ' checked' : '') + '> ' + it + '</label>'; }).join('') + '</span>' +
         '' : '') + (e.year ? '<label><b>연도</b> <input id="ep_y" value="' + C.esc(st.year) + '" maxlength="2" inputmode="numeric" style="width:46px;padding:4px 6px;text-align:center"> 년 <small style="color:#898885">(비우면 빈칸으로 인쇄)</small></label>' : '') +
@@ -677,6 +689,26 @@
       var a2 = $(panel, '#ep_n2'); if (a2) a2.onchange = function () { st.n2 = ebName(a2.value); preview(); };
       var se = $(panel, '#ep_se'); if (se) se.onchange = function () { st.season = se.value; preview(); };
       var dp = $(panel, '#ep_dept'); if (dp) dp.onchange = function () { st.dept = dp.value; preview(); };
+      function rnote() {   // 교적에는 있는데 명단에 없는 학생(새로 온 아이를 놓치지 않게)
+        var n = $(panel, '#ep_rnote'); if (!n) return;
+        var have = {}; SS_DEPTS.forEach(function (k) { st.roll[k].forEach(function (x) { have[x] = 1; }); });
+        var from = ssStudents(C.M.members), miss = from['유초등부'].concat(from['중고등부']).filter(function (x) { return !have[x]; });
+        n.textContent = miss.length ? '교적에는 있는데 명단에 없는 학생: ' + miss.join(', ') : '';
+      }
+      $$(panel, '[data-roll]').forEach(function (t) { t.oninput = function () {
+        var k = t.getAttribute('data-roll'); st.roll[k] = ssParse(t.value);
+        var o = $(panel, '#ep_dept option[value="' + k + '"]'); if (o) o.textContent = k + '만 (' + st.roll[k].length + '명)';
+        rnote(); preview();
+      }; });
+      var rs = $(panel, '#ep_rsave'); if (rs) rs.onclick = function () {
+        var m = $(panel, '#ep_msg'); m.textContent = '저장 중…'; m.style.color = '';
+        C.saveSetting('fin_env_ssroll', JSON.stringify(st.roll)).then(function () { m.textContent = '명단을 저장했습니다.'; m.style.color = 'green'; }, function (er) { m.textContent = '저장하지 못했습니다: ' + er.message; m.style.color = '#C62828'; });
+      };
+      var rl = $(panel, '#ep_rload'); if (rl) rl.onclick = function () {
+        if (!confirm('화면의 명단을 교적의 학생으로 바꿀까요? (저장해야 남습니다)')) return;
+        st.roll = ssStudents(C.M.members); opts(); preview();
+      };
+      rnote();
       var y = $(panel, '#ep_y'); if (y) y.oninput = function () { st.year = y.value.replace(/\D/g, '').slice(0, 2); preview(); };
       [['#ep_fee', function (v) { eo.fee = v.replace(/[^\d]/g, ''); }], ['#ep_spt', function (v) { eo.sp.t = v.trim(); }], ['#ep_spg', function (v) { eo.sp.goal = v.replace(/[^\d]/g, ''); }], ['#ep_spp', function (v) { eo.sp.per = v.trim(); }], ['#ep_org', function (v) { eo.org = v.trim(); }], ['#ep_ict', function (v) { eo.ic.t = v.replace(/\s+$/, ''); }], ['#ep_icp', function (v) { eo.ic.per = v.trim(); }], ['#ep_icv', function (v) { eo.ic.v = v.trim(); }]].forEach(function (a) {
         var i = $(panel, a[0]); if (i) i.oninput = function () { a[1](i.value); preview(); };
@@ -715,7 +747,7 @@
           sheets.forEach(function (s) { for (var i = 0; i < n; i++) body.appendChild(s.cloneNode(true)); });
           return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, count: sheets.length * n };
         }
-        if (e.ss) { sheets = sheets.length ? ssSheets(sheets[0], C.M.members, st.dept) : []; if (!sheets.length) throw new Error('교적에 해당하는 학생이 없습니다.'); return done(); }
+        if (e.ss) { sheets = sheets.length ? ssSheets(sheets[0], st.roll, st.dept) : []; if (!sheets.length) throw new Error('교적에 해당하는 학생이 없습니다.'); return done(); }
         if (!st.n1) return done();
         var r = { env: e.k, kind: two() && st.n2 ? 'couple' : 'single', name1: st.n1, name2: two() ? st.n2 : '' };
         // QR 은 공용 · 월정만. 이름이 교적에 하나뿐일 때 넣는다(QR 부품을 못 읽으면 이름만)

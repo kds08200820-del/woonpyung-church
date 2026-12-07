@@ -114,10 +114,15 @@
   .ssd .v { flex: 1; border-bottom: .3mm solid #111; min-height: 6.4mm; padding: 0 1mm; }
   table.ss { margin-top: 2mm; table-layout: fixed; }
   table.ss th { font-size: 3.8mm; padding: .6mm 0; }
-  table.ss td { height: 6.4mm; padding: 0 1.4mm; }
+  table.ss td { height: 6.4mm; padding: 0 1.4mm; line-height: 1; }
   table.ss td.no { text-align: center; font-size: 3.2mm; padding: 0; }
-  table.ss td.sn { font-size: 4.6mm; font-weight: 700; white-space: nowrap; overflow: hidden; }
-  table.ss td.sa { text-align: right; font-size: 3.4mm; color: #444; }
+  table.ss td.sn { font-size: 4.4mm; font-weight: 700; white-space: nowrap; overflow: hidden; }
+  table.ss td.sa { text-align: right; padding: 0 1mm; }
+  .amtb { display: inline-flex; align-items: center; justify-content: flex-end; vertical-align: middle; }
+  .amtb i { display: inline-block; width: 5.4mm; height: 5mm; border: .22mm solid #555; margin-right: -.22mm; font-style: normal; text-align: center; font-size: 3.4mm; line-height: 4.6mm; color: #444; }
+  .amtb u { text-decoration: none; width: 1.8mm; align-self: flex-end; text-align: center; font-size: 3.6mm; font-weight: 700; }
+  .amtb b { font-weight: 400; font-size: 3.6mm; margin-left: 1.2mm; }
+  table.ss tr.sum .amtb i { height: 7mm; line-height: 6.4mm; font-size: 4.6mm; border-color: #111; }
   table.ss tr.sum td { height: 9mm; border-top: .6mm solid #111; font-size: 4.8mm; font-weight: 700; text-align: center; background: #F2F2F2; }
   table.ss tr.sum td.sa { text-align: right; background: #fff; }
   .finchk { margin-top: 2mm; }
@@ -129,28 +134,28 @@
   <div class="band">주일학교 헌금</div>
   <div class="ssd">부서<span class="v ss-dept"></span></div>
   <table class="ss">
-    <colgroup><col style="width:9mm"><col style="width:34mm"><col></colgroup>
+    <colgroup><col style="width:9mm"><col style="width:31mm"><col></colgroup>
     <thead><tr><th>번호</th><th>이름</th><th>금액</th></tr></thead>
     <tbody>
-      <tr><td class="no">1</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">2</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">3</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">4</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">5</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">6</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">7</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">8</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">9</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">10</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">11</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">12</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">13</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">14</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">15</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">16</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">17</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr><td class="no">18</td><td class="sn"></td><td class="sa">원</td></tr>
-      <tr class="sum"><td colspan="2">합 계</td><td class="sa">원</td></tr>
+      <tr><td class="no">1</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">2</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">3</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">4</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">5</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">6</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">7</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">8</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">9</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">10</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">11</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">12</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">13</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">14</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">15</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">16</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">17</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr><td class="no">18</td><td class="sn"></td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
+      <tr class="sum"><td colspan="2">합 계</td><td class="sa"><span class="amtb"><i></i><i></i><i></i><u>,</u><i>0</i><i>0</i><i>0</i><b>원</b></span></td></tr>
     </tbody>
   </table>
   <div class="finchk"><span class="bx"></span><b>재정부 확인</b><small>금액이 맞으면 <em>O</em> 또는 <em>V</em></small></div>

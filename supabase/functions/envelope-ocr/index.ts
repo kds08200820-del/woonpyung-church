@@ -14,6 +14,7 @@
 //    fin_env_learn 표에서 한다 — 교적 이름은 AI 에 보내지 않는다.
 //  · 재정부 확인 칸(2026-12-07): 감사 · 절기 · 세례교인 봉투는 checked(true/false, 칸이 없으면 null),
 //    특별헌금 봉투는 kind=special, rows[{row, month, day, amount, confirmed}] 로 줄마다. 표시는 O 또는 V.
+//  · 주일학교 헌금봉투(2026-12-07 담임목사: "개별 헌금 내역이 들어가게"): kind=sschool, dept, rows[{row, name, amount}] — 학생마다 한 줄.
 //  배포: supabase functions deploy envelope-ocr --no-verify-jwt   (사람 확인은 아래에서 직접 한다)
 // ============================================================
 
@@ -43,7 +44,7 @@ const ITEMS = ["십일조", "감사헌금", "생일감사헌금", "일천번예�
 const YEARLY_ITEMS = ["십일조", "건축헌금", "선교헌금"];
 
 const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니다. 손으로 적은 내용을 읽어 JSON 하나만 돌려주세요(설명 글 없이).
-봉투는 다섯 가지입니다.
+봉투는 여섯 가지입니다.
  (가) 「감사헌금」 · 「절기헌금」 · 예전 「헌금봉투」 — 아래 짜임 그대로. kind 는 "common". 맨 위 글자가 어느 것인지 알려 줍니다.
  (나) 1년 동안 쓰는 「월정 헌금」 봉투 — 맨 위 검은 띠 「월정 헌금」, 큰 제목이 항목 하나(${YEARLY_ITEMS.join(" / ")}), 「□□년」,
      그 아래 「이름 · QR 스티커 붙이는 곳」 — 스티커에 인쇄된 「이름」과 그 아래 「(배우자)」를 name · spouse 로 읽습니다(스티커가 없으면 그 자리에 손으로 적은 이름(배우자)). QR 은 읽지 않아도 됩니다.
@@ -59,6 +60,10 @@ const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니�
  (마) 맨 위 「특별헌금」 — 제목(없을 수 있음), 이름 · 배우자, 「작정 금액」, 표 [드린 날 □월 □일][금액][재정부 확인 □] 여덟 줄과 「합 계」.
      kind 는 "special", item 에 인쇄된 제목(없으면 ""), rows 에 금액이 적힌 줄만 [{"row":1,"month":5,"day":3,"amount":100000,"confirmed":true}]
      (row = 위에서 몇째 줄인지 1~8, confirmed = 그 줄의 재정부 확인 칸에 표시가 있음). 합 계 · 작정 금액은 rows 에 넣지 않습니다. items 는 [] 로 둡니다.
+ (바) 맨 위 「주일학교 헌금」 — 「부서」, 표 [번호][이름][금액] 열여덟 줄(이름은 인쇄되어 있거나 손으로 적음), 「합 계」, 「재정부 확인」 네모.
+     kind 는 "sschool", dept 에 부서 글자, rows 에 금액이 손으로 적힌 줄만 [{"row":1,"name":"","amount":1000}] (row = 번호 칸의 숫자, name = 그 줄의 이름 그대로).
+     금액 칸에 아무것도 안 적힌 줄(이름만 인쇄된 줄)은 넣지 않습니다. total 에는 「합 계」 칸에 적힌 금액(비었으면 null), checked 는 아래 규칙. items 는 [] 로 둡니다.
+     이 봉투도 금액 칸은 한 칸에 숫자 하나이고, 끝 세 칸의 「000」은 미리 인쇄된 것입니다(손글씨가 없으면 금액 없음).
 (가)의 짜임: 「이름」 칸(한 칸에 한 글자), 「배우자」 칸(부부가 함께 드릴 때), 「드린 방법 □현금 □온라인(계좌이체)」, 예전 봉투에는 「드린 날 □□월 □□일」도 있음.
 그리고 표 — 줄마다 [✓칸][헌금 항목][금액: 한 칸에 숫자 하나 □,□□□,□□□원](예전 봉투는 앞에 구분 세로 글자). 표 아래에 「재정부 확인」 네모가 있을 수 있고, 「감사의 내용」 글은 읽지 않습니다.
 인쇄될 수 있는 항목: ${ITEMS.join(", ")}. 새 절기 봉투는 「부활절」「맥추절」「추수감사주일」「성탄절」「신년」「송구영신」「명절 가정예배」처럼 절기 이름만 인쇄되어 있으니 인쇄된 그대로 label 에 적습니다.
@@ -72,6 +77,7 @@ const PROMPT = `이것은 한국 교회 헌금봉투를 스캔한 그림입니�
 - method: 현금에 ✓ → "cash", 온라인에 ✓ → "online", 없으면 null.
 - 확실하지 않은 글자 · 숫자가 있으면 unclear 배열에 무엇이 불확실한지 짧게 적습니다(예: "십일조 금액 둘째 자리").
 - 봉투가 아니거나 비어 있으면 {"blank": true}.
+형식(주일학교): {"kind":"sschool","dept":"유초등부","checked":true,"method":null,"items":[],"rows":[{"row":1,"name":"","amount":1000}],"total":1000,"unclear":[]}
 형식(특별): {"kind":"special","item":"","name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":null,"items":[],"rows":[{"row":1,"month":5,"day":3,"amount":100000,"confirmed":true}],"unclear":[]}
 형식(감사 · 절기 — 세례교인은 같은 꼴에 kind 만 "baptism"): {"kind":"common","checked":true,"month":null,"day":null,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":"cash","items":[{"label":"십일조","amount":100000,"other":""}],"total":100000,"unclear":[]}
 형식(매주): {"kind":"weekly","item":"십일조","year":27,"name":"","name_alts":[],"spouse":"","spouse_alts":[],"method":null,"items":[],"months":[],"weeks":[{"month":1,"week":1,"amount":100000,"confirmed":true}],"unclear":[]}
