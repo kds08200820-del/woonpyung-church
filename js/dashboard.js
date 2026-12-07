@@ -169,6 +169,8 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
       '</div>' +
       /* 신청서에 교회가 보낸 안내(납부 확인 요청 등)가 있으면 맨 위에 한 줄 (2026-10-10) */
       '<div id="formsNotice"></div>' +
+      /* 헌금봉투 신청 — 대시보드 상단 (2026-12-07 담임목사) js/env-request.js 가 채운다 */
+      '<div id="erTop"></div>' +
       /* 대시보드는 '나' 를 돌보는 곳 — 탭: 나의 신앙생활 / 자녀의 신앙생활 / 교사 생활 (자녀·교사 탭은 해당될 때만, 2026-09-29) */
       '<div id="dashTabs"></div>' +
       '<div class="dash-pane" data-pane="me">' +

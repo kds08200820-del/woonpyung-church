@@ -2,7 +2,7 @@
    "개인이 자신의 이름이 들어간 공용 헌금봉투 인쇄를 신청할 수 있도록. 교회행정에 공용헌금봉투 신청하기에서 이름, 부부용 등을 선택하여
     신청하면 개인의 이름과 qr 코드가 관리자에서 생성되어 인쇄되고 기록에 남겨 다음에 신청하면 바로 뽑을 수 있도록. 대시보드에서도."
    "인쇄는 매월 25일 마감. 익월 둘째 주 배포"
-   · 교회행정 ▸ 공용헌금봉투 신청(env-request.html) 과 대시보드 「헌금」 아래에 같은 신청 칸이 붙는다.
+   · 교회행정 ▸ 공용헌금봉투 신청(env-request.html) 과 대시보드 상단에 같은 신청 칸이 붙는다.
    · 재정부는 재정관리 ▸ 인쇄 ▸ 헌금봉투 신청에서 이름 · QR 을 넣어 인쇄한다(js/finance-reports.js envreq).
    DB: supabase/20261207_1000_fin_env_reqs.sql (fin_envreq_submit, 내 신청만 보기)
 */
@@ -63,6 +63,7 @@ window.EnvReq = (function () {
     st.n1 = String(meta.name || meta.full_name || '').replace(/\s/g, '').slice(0, 8);
     function draw(note) {
       var last = st.mine[0];
+      var shown = st.open ? st.mine : st.mine.filter(function (r) { return r.status === 'open' || r.status === 'printed'; }).slice(0, 3);
       el.innerHTML = (opt.page ? '' : '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span><b>내 이름이 들어간 헌금봉투</b>를 받고 싶으신가요?</span>' +
           '<button type="button" class="btn btn-line" data-act="tg" style="padding:5px 12px;font-size:.85rem">' + (st.open ? '닫기' : '봉투 신청') + '</button></div>') +
         (st.open ? '<div style="margin-top:' + (opt.page ? 0 : 10) + 'px">' +
@@ -93,7 +94,7 @@ window.EnvReq = (function () {
           (last ? '<button type="button" class="btn btn-line" data-act="again" style="padding:7px 12px">지난번과 같게 (' + esc(what(last) + ' · ' + last.name1 + (last.name2 ? ' · ' + last.name2 : '') + ' · ' + last.qty + '장') + ')</button>' : '') +
           '<span id="er_msg" style="font-size:.86rem"></span></div></div>' : '') +
         (note ? '<p style="color:#2E7D32;margin:8px 0 0">' + esc(note) + '</p>' : '') +
-        (st.mine.length ? '<div style="margin-top:10px"><div style="font-size:.8rem;color:#898885;margin:4px 0">내 신청</div>' + st.mine.map(function (r) {
+        (shown.length ? '<div style="margin-top:10px"><div style="font-size:.8rem;color:#898885;margin:4px 0">내 신청</div>' + shown.map(function (r) {
           var s = ST[r.status] || [r.status, '#555'];
           return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;padding:5px 0;border-top:1px solid #F2F1EE;font-size:.86rem"><b style="color:' + s[1] + ';min-width:70px">' + s[0] + '</b>' +
             '<span>' + esc(String(r.created_at).slice(0, 10)) + ' · ' + esc(what(r)) + ' · ' + esc(r.name1 + (r.name2 ? ' · ' + r.name2 : '')) + ' · ' + r.qty + '장</span>' +
@@ -131,21 +132,20 @@ window.EnvReq = (function () {
     return true;
   }
 
-  // 대시보드: 「헌금」 칸(또는 헌금 누락 확인 요청 칸) 아래에 붙인다
+  // 대시보드: 상단(환영 인사 바로 아래)에 붙인다 — 「헌금봉투 신청을 대시보드 상단으로」(2026-12-07 담임목사)
   function dash() {
-    var list = document.getElementById('offeringList');
-    if (!list || !window.SUPABASE_URL || !sess()) return false;
+    var top = document.getElementById('erTop');
+    if (!top || !window.SUPABASE_URL || !sess()) return false;
     if (document.getElementById('erBox')) return true;
-    var after = document.getElementById('omBox') || list.closest('.form-card') || list.parentElement;
     var box = document.createElement('div');
     box.id = 'erBox';
-    box.style.cssText = 'margin:-10px 0 22px;padding:12px 18px;border:1px dashed #D9D8D5;border-radius:2px;background:#FDFCF9;font-size:.9rem';
-    after.parentNode.insertBefore(box, after.nextSibling);
+    box.style.cssText = 'margin:0 0 22px;padding:12px 18px;border:1px dashed #D9D8D5;border-radius:2px;background:#FDFCF9;font-size:.9rem';
+    top.appendChild(box);
     return mount(box, {});
   }
-  if (document.getElementById('offeringList') !== undefined && /dashboard/.test(location.pathname)) {
+  if (/dashboard/.test(location.pathname)) {
     var tries = 0;
-    (function wait() { if (document.getElementById('omBox') || tries > 20) { if (dash() || ++tries > 60) return; } else tries++; setTimeout(wait, 500); })();
+    (function wait() { if (dash() || ++tries > 120) return; setTimeout(wait, 500); })();
   }
   return { mount: mount, batchOf: batchOf, batchText: batchText };
 })();
