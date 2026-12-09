@@ -599,16 +599,39 @@ window.FinWeekly = (function () {
       '<div class="wk-extot wk-extotf">지출 합계 &nbsp;<small>(분류 줄 오른쪽 칸 = 소계)</small><span class="box"></span></div>';
     html += page('재정보고서', '지출', exBody);
 
-    // ── 3~4쪽: 헌금 내역서(빈 칸) ──
+    // ── 3~4쪽: 헌금 내역서 ──
+    //   2026-12-09 담임목사: "헌금내역이 없습니다. 현재 봉투로 입력 된 헌금 내역이 들어가 있어야 합니다"
+    //   → 이 주에 넣은 헌금 전표(봉투 스캔 · 은행 파일 · 직접 입력)를 항목별로, 넣은 순서대로 채운다. 남는 줄은 손으로 쓰게 비워 둔다.
+    //     합계는 찍지 않는다(같은 날: "합계 미출력"). 많으면 줄 높이를 줄여 2쪽 안에 맞춘다.
+    var ofOrd = {}; (M.accounts || []).forEach(function (a, i) { if (String(a['구분']) === '수입') ofOrd[a['계정명']] = i; });
+    var ofTo = addDays(sun, 6), ofBy = {}, ofKeys = [];
+    (M.vouchers || []).filter(function (v) { var d = X.fmtD(v['일자']); return String(v['종류']) === '헌금' && d >= sun && d <= ofTo; })
+      .sort(function (x, y) { return (parseInt(String(x['전표ID']).slice(1), 10) || 0) - (parseInt(String(y['전표ID']).slice(1), 10) || 0); })
+      .forEach(function (v) {
+        var a = v['계정'] || '기타', nm = String(v['헌금자'] || '').trim() || '무명', key = v['매칭키'] ? v['매칭키'] + '|' + nm : 'n:' + nm;
+        var A = ofBy[a]; if (!A) { A = ofBy[a] = { list: [], idx: {} }; ofKeys.push(a); }
+        if (A.idx[key] == null) { A.idx[key] = A.list.length; A.list.push({ name: nm, amt: 0 }); }
+        A.list[A.idx[key]].amt += Number(v['금액']) || 0;
+      });
+    ofKeys.sort(function (a, b) { return (ofOrd[a] == null ? 9999 : ofOrd[a]) - (ofOrd[b] == null ? 9999 : ofOrd[b]); });
+    var ofLines = [];
+    ofKeys.forEach(function (a) { ofLines.push({ h: a }); ofBy[a].list.forEach(function (x) { ofLines.push(x); }); });
+    var ofRows = Math.max(ROWS_F, Math.ceil((ofLines.length + 8) / 8)), ofH = Math.min(6.6, 152 / ofRows), ofAt = 0;
+    var ofCss = ofRows > ROWS_F ? ' style="height:' + ofH.toFixed(2) + 'mm;font-size:' + (ofH >= 5 ? 9 : ofH >= 4 ? 8 : 7) + 'pt"' : '';
     for (var pg = 1; pg <= 2; pg++) {
       var blocks = '';
       for (var b = 0; b < 4; b++) {
         var trs = '';
-        for (var r = 0; r < ROWS_F; r++) trs += '<tr><td></td><td></td></tr>';
+        for (var r = 0; r < ofRows; r++) {
+          var L = ofLines[ofAt++];
+          trs += !L ? '<tr><td' + ofCss + '></td><td' + ofCss + '></td></tr>' :
+            (L.h ? '<tr><td' + ofCss + '><b>( ' + esc(L.h) + ' )</b></td><td' + ofCss + '></td></tr>' :
+              '<tr><td' + ofCss + '>' + esc(L.name) + '</td><td class="n"' + ofCss + '>' + won(L.amt) + '</td></tr>');
+        }
         blocks += '<table class="wk-t"><colgroup><col><col style="width:28mm"></colgroup><thead><tr><th>이름 / (항목)</th><th>헌금액</th></tr></thead><tbody>' + trs + '</tbody></table>';
       }
       html += page('헌금 내역서', '헌금 내역 ' + pg,
-        '<div class="wk-ofhint">항목이 바뀌는 곳은 이름 칸에 ( 십일조 ) 처럼 항목을 적고, 그 아래 줄부터 이름과 금액을 적습니다.</div><div class="wk-of wk-off">' + blocks + '</div>');
+        '<div class="wk-ofhint">' + (ofLines.length ? '이 주에 넣은 헌금 전표를 항목별로 채웠습니다(넣은 순서). 더 적을 것은 빈 줄에 손으로 적습니다.' : '항목이 바뀌는 곳은 이름 칸에 ( 십일조 ) 처럼 항목을 적고, 그 아래 줄부터 이름과 금액을 적습니다.') + '</div><div class="wk-of wk-off">' + blocks + '</div>');
     }
     var note = year + '년 ' + wname + '(' + md(from) + ' ~ ' + md(addDays(sun, 6)) + ') 수기 작성용 양식입니다. 전주 이월금 <b>' + won(opening) + '원</b>은 장부로 자동 계산해 채웠습니다' +
       '(회계연도 시작 이월금 + ' + md(fyR.from) + '부터 이번 주 직전까지의 수입·지출). 2쪽 지출의 항 칸에는 이 주 지출결의서 금액을 채웠습니다(지출 합계 · 소계는 손으로). 나머지 금액 칸은 비워 둡니다.' +
@@ -1720,5 +1743,5 @@ window.FinWeekly = (function () {
     });
   }
 
-  return { render: render, renderRecurring: renderRecurring, renderDepts: renderDepts, planWeek: planWeek, applyPlan: applyPlan, sundayOf: sundayOf, weekName: weekName, SYNC_FROM: SYNC_FROM };
+  return { render: render, renderRecurring: renderRecurring, renderDepts: renderDepts, planWeek: planWeek, applyPlan: applyPlan, sundayOf: sundayOf, weekName: weekName, SYNC_FROM: SYNC_FROM, setWeek: function (s) { state.sunday = sundayOf(s); } };
 })();

@@ -760,7 +760,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   // 「이번 주 헌금 정리」(2026-12-09 담임목사) — js/finance-flow.js: 홈 박스 · 화면 위 진행 줄 · 헌금 내역서
   function flowCtx() {
     return { M: M, esc: esc, won: won, fmtD: fmtD, today: today, openTab: openTab, rerender: render, printDoc: printDoc, msgCard: msgCard, loading: loading,
-      ensureVouchers: ensureVouchers, autoExpense: openAutoExpense,
+      ensureVouchers: ensureVouchers, autoExpense: openAutoExpense, setWeek: (window.FinWeekly && window.FinWeekly.setWeek) || null,
       planWeek: (window.FinWeekly && window.FinWeekly.planWeek) ? function (sun) { return window.FinWeekly.planWeek(wkCtx(), sun); } : null };
   }
 

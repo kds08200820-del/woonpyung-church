@@ -105,6 +105,7 @@ window.FinFlow = (function () {
     var i = -1; STEPS.forEach(function (S, n) { if (S.tab === tab) i = n; });
     if (!st.on || i < 0) { el.innerHTML = ''; return; }
     var s = sun(C);
+    if (tab === 'wk_pet' && C.setWeek && st.weekSet !== s) { st.weekSet = s; C.setWeek(s); }   // 지출결의서 · 일괄 출력도 정리하는 그 주로(한 번만 — 그 뒤에 주를 바꾸면 그대로 둔다)
     el.innerHTML = '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#111;color:#fff;padding:8px 12px;margin-bottom:12px;font-size:.88rem">' +
       '<b style="margin-right:6px">📋 ' + weekName(s) + ' 헌금 정리 <small style="font-weight:400;opacity:.7">' + md(s) + ' 주일</small></b>' +
       STEPS.map(function (S, n) {
