@@ -691,11 +691,8 @@
       $$(panel, '[data-it]').forEach(function (c) { c.onchange = function () { st.items = $$(panel, '[data-it]').filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.it; }); preview(); }; });
       var a1 = $(panel, '#ep_n1'); if (a1) a1.onchange = function () {
         st.n1 = ebName(a1.value);
-        if (two()) {   // 교적의 배우자를 따라 채운다(지우면 개인용)
-          var all = C.M.members || [], h = all.filter(function (m) { return ebName(m.name) === st.n1; });
-          var sp = h.length === 1 && window.FinSticker && window.FinSticker._t.spouseOf(all, h[0]);
-          st.n2 = sp ? ebName(sp.name) : ''; var a2 = $(panel, '#ep_n2'); if (a2) a2.value = st.n2;
-        }
+        // 「배우자 이름이 자동으로 들어가는 것을 방지」(2026-12-09 담임목사) — 이름을 골라도 배우자 칸은 건드리지 않는다.
+        //   배우자는 직접 적을 때만 들어간다(비우면 개인용 봉투).
         preview();
       };
       var a2 = $(panel, '#ep_n2'); if (a2) a2.onchange = function () { st.n2 = ebName(a2.value); preview(); };
