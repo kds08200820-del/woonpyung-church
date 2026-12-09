@@ -123,11 +123,13 @@ window.FinFlow = (function () {
       else C.openTab(STEPS[Number(a)].tab);
     };
     // 직접 입력 화면의 일자를 그 주일로 맞춘다(주중에 정리해도 그 주 헌금으로 들어가게)
-    if (tab === 'offering') {
+    //   봉투 스캔의 헌금 일자도 같다(그 주 밖의 날짜면 그 주일로).
+    var did = { offering: 'o_date', envscan: 'ev_date' }[tab];
+    if (did) {
       var tries = 0;
       (function fix() {
-        var d = document.getElementById('o_date');
-        if (d) { if (d.value !== s && d.value === C.today()) { d.value = s; try { d.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { } } return; }
+        var d = document.getElementById(did);
+        if (d) { if (!(d.value >= s && d.value <= addDays(s, 6))) { d.value = s; try { d.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { } } return; }
         if (++tries < 30) setTimeout(fix, 100);
       })();
     }

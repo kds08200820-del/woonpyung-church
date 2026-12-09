@@ -527,9 +527,17 @@ window.FinEnvelope = (function () {
   }
 
   // ── 파일 → 쪽 그림(JPEG). 큰 그림은 AI 에 보내고, 작은 그림은 카드에 보인다 ──
+  // 파일 읽기 — 스캐너가 아직 쓰는 중이거나 OneDrive 가 올리는 중이면 브라우저가 못 읽는다(2026-12-09 「봉투가 안 올라갑니다」).
+  //   잠깐 기다려 세 번까지 다시 읽고, 그래도 안 되면 무엇을 하면 되는지 우리말로 알린다.
+  function readBuf(f, n) {
+    return f.arrayBuffer().catch(function (e) {
+      if ((n || 0) < 3) return new Promise(function (r) { setTimeout(r, 900); }).then(function () { return readBuf(f, (n || 0) + 1); });
+      throw new Error('「' + f.name + '」 파일을 읽지 못했습니다. 스캐너가 저장하는 중이거나 OneDrive가 올리는 중이면 이렇게 됩니다. 잠시 뒤 파일을 다시 골라 주세요. 계속 안 되면 파일을 다른 폴더(예: 문서 · 다운로드)로 복사해서 올려 주세요.');
+    });
+  }
   function toImages(f) {
     var isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
-    if (isPdf) return f.arrayBuffer().then(function (buf) { return pdfjs().then(function (lib) { return lib.getDocument({ data: buf }).promise; }); }).then(function (pdf) {
+    if (isPdf) return readBuf(f).then(function (buf) { return pdfjs().then(function (lib) { return lib.getDocument({ data: buf }).promise; }); }).then(function (pdf) {
       var out = [], n = pdf.numPages;
       function page(i) {
         if (i > n) return Promise.resolve(out);
