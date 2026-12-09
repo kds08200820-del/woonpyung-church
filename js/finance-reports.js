@@ -568,15 +568,27 @@
     if (!envBlue()) return h;
     return h.replace(/finance-logo-bw\.png/g, 'finance-logo-blue.png').replace('</head>', '<style>.sheet,.sheet *:not(.mk),.sheet *::before,.sheet *::after{color:' + ENV_BLUE + '!important;border-color:' + ENV_BLUE + '!important}</style></head>');
   }
-  function flipHtml(h) { h = colorHtml(h); return envFlip() ? h.replace('</head>', '<style>@media print{.sheet{transform:rotate(180deg)}}</style></head>') : h; }
+  // 「글씨가 전체로 위로 올라가야 합니다 · 10mm 정도 위로」(2026-12-09 담임목사) — 봉투에 찍힌 내용이 아래로 내려와
+  //   아래 끝 표시가 잘렸다. 인쇄할 때만 봉투 안의 내용 전체를 위로 올린다. 프린터마다 달라 컴퓨터마다 저장(기본 10mm, 0 이면 원래 자리).
+  function envUp() { try { var v = localStorage.getItem('finEnvUp'); if (v == null || v === '') return 10; v = Number(v); return isFinite(v) ? Math.max(-30, Math.min(30, v)) : 10; } catch (e) { return 10; } }
+  function flipHtml(h) {
+    h = colorHtml(h);
+    var css = '', up = envUp();
+    if (up) css += '.sheet>*{translate:0 ' + (-up) + 'mm}';
+    if (envFlip()) css += '.sheet{transform:rotate(180deg)}';
+    return css ? h.replace('</head>', '<style>@media print{' + css + '}</style></head>') : h;
+  }
   function flipBox(id) {
     return '<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #D9D8D5;padding:5px 10px"><b>글씨 색</b> <select id="' + id + 'c" style="padding:2px 6px"><option value="black">검정</option><option value="blue"' + (envBlue() ? ' selected' : '') + '>파랑</option></select></label>' +
-      '<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #D9D8D5;padding:5px 10px;cursor:pointer"><input type="checkbox" id="' + id + '"' + (envFlip() ? ' checked' : '') + '> <b>거꾸로 인쇄(180°)</b> <small style="color:#898885">봉투가 거꾸로 나오면 체크 · 이 컴퓨터에 저장</small></label>';
+      '<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #D9D8D5;padding:5px 10px;cursor:pointer"><input type="checkbox" id="' + id + '"' + (envFlip() ? ' checked' : '') + '> <b>거꾸로 인쇄(180°)</b> <small style="color:#898885">봉투가 거꾸로 나오면 체크 · 이 컴퓨터에 저장</small></label>' +
+      '<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #D9D8D5;padding:5px 10px"><b>위로 올리기</b> <input type="number" id="' + id + 'u" value="' + envUp() + '" min="-30" max="30" step="1" style="width:52px;padding:2px 4px"> mm <small style="color:#898885">인쇄 위치 · 이 컴퓨터에 저장</small></label>';
   }
   function flipWire(el, onColor) {
     if (!el) return;
     el.onchange = function () { try { localStorage.setItem('finEnvFlip', el.checked ? '1' : '0'); } catch (e) { /* 저장 못 함 */ } };
     var c = el.ownerDocument.getElementById(el.id + 'c');
+    var u = el.ownerDocument.getElementById(el.id + 'u');
+    if (u) u.onchange = function () { try { localStorage.setItem('finEnvUp', String(Number(u.value) || 0)); } catch (e) { /* 저장 못 함 */ } };
     if (c) c.onchange = function () { try { localStorage.setItem('finEnvColor', c.value); } catch (e) { /* 저장 못 함 */ } if (onColor) onColor(); };
   }
   function won(v) { var n = String(v || '').replace(/[^\d]/g, ''); return n ? Number(n).toLocaleString('ko-KR') : ''; }
