@@ -547,7 +547,7 @@
     { k: 'special', t: '특별헌금 봉투', d: '목적 · 목표 금액 · 기간 설정 · 105×220mm', sp: true },
     // "회비 봉투, 일천번예물 봉투도 만들어주세요" · "회비는 기관을 변경 할 수 있도록. 일천번은 이름 제목 기간 말씀을 설정 할 수 있도록"
     // 「절기헌금은 분류해서 따로 제작. 공용 헌금에서 제거」(2026-12-07 담임목사)
-    { k: 'season', t: '절기헌금 봉투', d: '부활절 · 맥추 · 추수 · 성탄 · 신년 · 송구영신 · 명절 · 105×220mm', se: true },
+    { k: 'season', t: '절기헌금 봉투', d: '절기 고르기(또는 빈칸) · 감사의 내용 칸 · 105×220mm', se: true },
     { k: 'hoebi', t: '회비 봉투', d: '기관 설정 · 1년용 · 달마다 한 줄 · 105×220mm', hb: true, year: true },
     { k: 'ilcheon', t: '일천번기도 봉헌', d: '이름 · 기도제목 · 기간 · 말씀 설정 · 한 장 100번 · 105×220mm', ic: true },
     // 「주일학교 헌금봉투를 만들어주세요. 학생들 명단이 들어가야 하고, 금액을 적을 수 있어야 합니다」(2026-12-07 담임목사)
@@ -597,15 +597,13 @@
   // 「절기헌금은 절기 이름만 써 주세요」(2026-12-07 담임목사) — 화면 · 봉투에는 절기 이름만, 저장 값(신청 기록)은 그대로
   var SEASON_SHORT = { '부활절 감사헌금': '부활절', '맥추절 감사헌금': '맥추절', '추수감사주일 감사 헌금': '추수감사주일', '성탄절 감사헌금': '성탄절', '신년감사헌금': '신년', '송구영신 감사 헌금': '송구영신', '명절 가정예배 헌금': '명절 가정예배' };
   function seName(x) { return SEASON_SHORT[x] || x; }
-  // 절기를 하나 고르면 그 절기 전용 봉투(제목 = 절기, 줄 하나)
+  // 절기를 고르면 봉투 제목 · 절기명 줄에 그 절기 이름을 넣는다(2026-12-09 — 감사헌금과 같은 짜임). 안 고르면 빈 줄(손으로 적기).
   function seasonOnly(s, item) {
-    if (!item || SEASONS.indexOf(item) < 0) return;
-    var b = s.querySelector('.band'); if (b) { b.textContent = seName(item); if (seName(item).length > 7) b.style.cssText += ';font-size:6.8mm;letter-spacing:.6mm'; }
-    Array.prototype.forEach.call(s.querySelectorAll('tbody tr'), function (tr) {
-      var nm = tr.querySelector('td.nm');
-      if (!nm || nm.textContent.trim() !== seName(item)) tr.parentNode.removeChild(tr);
-      else { var c = tr.querySelector('td.ck span'); if (c) { c.textContent = '✓'; c.style.cssText += ';line-height:4.8mm;font-size:5mm;font-weight:700'; } Array.prototype.forEach.call(tr.children, function (td) { td.style.height = '22mm'; }); }
-    });
+    if (!item) return;
+    var nm = seName(item);
+    var b = s.querySelector('.band'); if (b) { b.textContent = nm; if (nm.length > 7) b.style.cssText += ';font-size:6.8mm;letter-spacing:.6mm'; }
+    var sn = s.querySelector('.sn'); if (sn) sn.textContent = nm;
+    var td = s.querySelector('tbody td.nm'); if (td) td.textContent = '감사헌금';
   }
   // 교적의 주일학생(주일학교 칸이 학생이거나 유초등 · 중등 · 고등부 그룹). 교사 · 부장 · 서기와 소천은 뺀다.
   var SS_MAX = 18;   // 봉투 한 장의 이름 줄
@@ -668,7 +666,7 @@
           '<label><input id="ep_n2" list="ep_names" value="' + C.esc(st.n2) + '" maxlength="8" placeholder="없으면 비움"' + (spRow() ? '' : ' disabled') + ' style="width:130px;padding:4px 6px"></label>' : '') +
         '<datalist id="ep_names">' + (C.M.members || []).map(function (m) { return '<option value="' + C.esc(m.name) + '">'; }).join('') + '</datalist>' +
         '<small style="color:#898885">여러 분을 한 번에 뽑으려면 「연말 봉투 일괄 제작」</small></span>';
-      if (e.se) who += '<label><b>절기</b> <select id="ep_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>';
+      if (e.se) who += '<label><b>절기</b> <select id="ep_se" style="padding:4px 6px"><option value="">빈칸(절기명 손으로 적기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>';
       if (e.ss) {
         var list = st.roll;
         who = '<label><b>명단</b> <select id="ep_dept" style="padding:4px 6px">' + [['each', '부서마다 따로'], ['유초등부', '유초등부만 (' + list['유초등부'].length + '명)'], ['중고등부', '중고등부만 (' + list['중고등부'].length + '명)'], ['all', '전체 한 명단'], ['blank', '빈 명단(손으로 쓰기)']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === st.dept ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' +
@@ -1115,7 +1113,7 @@
         '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
         '<label><b>연도</b> <input id="eb_y" type="number" min="2026" max="2099" value="' + st.year + '" style="width:80px;padding:4px 6px"></label>' +
         '<label><b>봉투</b> <select id="eb_k" style="padding:4px 6px">' + EB_KINDS.map(function (x) { var n = (store[st.year + '|' + grp(x.k)] || []).length; return '<option value="' + x.k + '"' + (x.k === st.k ? ' selected' : '') + '>' + x.t + (n ? ' (' + n + ')' : '') + '</option>'; }).join('') + '</select></label>' +
-        (kind.env === 'season' ? '<label><b>절기</b> <select id="eb_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>' : '') +
+        (kind.env === 'season' ? '<label><b>절기</b> <select id="eb_se" style="padding:4px 6px"><option value="">빈칸(절기명 손으로 적기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>' : '') +
         '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button></div>' +
         (kind.env === 'monthly' ? help('<b>십일조 · 건축헌금 · 선교헌금은 같은 명단</b>을 씁니다. 한 곳에서 고치면 셋 모두에 적용됩니다.') : '')) +
         card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
