@@ -649,6 +649,8 @@
   function envprint(panel) {
     var st = { k: 'monthly', items: ENV_ITEMS.slice(), year: String(C.M.fy % 100), n: 1, n1: '', n2: '', season: '', dept: 'each', roll: ssRoll() };
     function two() { return st.k === 'common' || st.k === 'monthly' || st.k === 'special' || st.k === 'season'; }
+    // 「배우자 칸 선택 할 수 있도록 · 빈 봉투를 인쇄해도 배우자 칸이 없게」(2026-12-09 담임목사) — 끄면 이름이 없어도 배우자 칸을 뺀다. 컴퓨터마다 저장.
+    function spRow() { try { return localStorage.getItem('finEnvSpRow') !== '0'; } catch (e) { return true; } }
     try { var sv = JSON.parse(localStorage.getItem('finEnvPrint') || 'null'); if (sv) { st.k = (sv.k === 'weekly' ? 'monthly' : sv.k === 'common-small' ? 'common' : sv.k) || st.k; if (!ENVS.some(function (x) { return x.k === st.k; })) st.k = 'monthly'; st.items = sv.items || st.items; st.n = sv.n || 1; } } catch (e) { /* 처음 */ }
     function E() { return ENVS.filter(function (x) { return x.k === st.k; })[0]; }
     var eo = envOpts();
@@ -662,7 +664,8 @@
     function opts() {
       var e = E();
       var who = '<span style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;width:100%"><label><b>이름</b> <input id="ep_n1" list="ep_names" value="' + C.esc(st.n1) + '" maxlength="8" placeholder="비우면 빈 봉투" style="width:130px;padding:4px 6px"></label>' +
-        (two() ? '<label><b>배우자</b> <input id="ep_n2" list="ep_names" value="' + C.esc(st.n2) + '" maxlength="8" placeholder="없으면 비움" style="width:130px;padding:4px 6px"></label>' : '') +
+        (two() ? '<label style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="ep_sprow"' + (spRow() ? ' checked' : '') + ' style="width:auto"> <b>배우자 칸</b></label>' +
+          '<label><input id="ep_n2" list="ep_names" value="' + C.esc(st.n2) + '" maxlength="8" placeholder="없으면 비움"' + (spRow() ? '' : ' disabled') + ' style="width:130px;padding:4px 6px"></label>' : '') +
         '<datalist id="ep_names">' + (C.M.members || []).map(function (m) { return '<option value="' + C.esc(m.name) + '">'; }).join('') + '</datalist>' +
         '<small style="color:#898885">여러 분을 한 번에 뽑으려면 「연말 봉투 일괄 제작」</small></span>';
       if (e.se) who += '<label><b>절기</b> <select id="ep_se" style="padding:4px 6px"><option value="">일곱 절기(표시해 쓰기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>';
@@ -696,6 +699,11 @@
         preview();
       };
       var a2 = $(panel, '#ep_n2'); if (a2) a2.onchange = function () { st.n2 = ebName(a2.value); preview(); };
+      var sr = $(panel, '#ep_sprow'); if (sr) sr.onchange = function () {
+        try { localStorage.setItem('finEnvSpRow', sr.checked ? '1' : '0'); } catch (e) { /* 저장 못 함 */ }
+        if (a2) a2.disabled = !sr.checked;
+        preview();
+      };
       var se = $(panel, '#ep_se'); if (se) se.onchange = function () { st.season = se.value; preview(); };
       var dp = $(panel, '#ep_dept'); if (dp) dp.onchange = function () { st.dept = dp.value; preview(); };
       function rnote() {   // 교적에는 있는데 명단에 없는 학생(새로 온 아이를 놓치지 않게)
@@ -756,9 +764,15 @@
           sheets.forEach(function (s) { for (var i = 0; i < n; i++) body.appendChild(s.cloneNode(true)); });
           return { html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, count: sheets.length * n };
         }
+        var noSp = two() && !spRow();
+        if (noSp) sheets.forEach(function (s) {
+          Array.prototype.forEach.call(s.querySelectorAll('.row'), function (row) { var l = row.querySelector('.lab'); if (l && l.textContent.trim() === '배우자') row.parentNode.removeChild(row); });
+          var sb = s.querySelector('.stk'); if (sb) sb.innerHTML = sb.innerHTML.replace('이름(배우자)', '이름');
+        });
         if (e.ss) { sheets = sheets.length ? ssSheets(sheets[0], st.roll, st.dept) : []; if (!sheets.length) throw new Error('교적에 해당하는 학생이 없습니다.'); return done(); }
         if (!st.n1) return done();
-        var r = { env: e.k, kind: two() && st.n2 ? 'couple' : 'single', name1: st.n1, name2: two() ? st.n2 : '' };
+        var n2 = two() && !noSp ? st.n2 : '';
+        var r = { env: e.k, kind: n2 ? 'couple' : 'single', name1: st.n1, name2: n2 };
         // QR 은 공용 · 월정만. 이름이 교적에 하나뿐일 때 넣는다(QR 부품을 못 읽으면 이름만)
         var code = erQrEnv(r) ? Promise.all([qrLib(), erPayload(r)]).catch(function () { return [null, null]; }) : Promise.resolve([null, null]);
         return code.then(function (c) {
