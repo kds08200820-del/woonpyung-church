@@ -459,7 +459,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     ['acct', '계정과목등록'], ['budget', '예산작성'], ['depts', '부서 · 부장 청원'], ['settings', '일반관리'],
     ['set:fy', '회계기수/결산'], ['set:carry', '초기이월금 등록'], ['set:lock', '마감관리'], ['set:rcp', '기부금영수증 설정'],
     ['wk_report', '주간 재정보고서'], ['wk_pet', '지출결의서 작성 · 인쇄'], ['wk_claims', '금주 청구 내역'], ['wk_regular', '정기 지출 등록'],
-    ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'], ['envscan', '봉투 스캔 입력'], ['envsticker', '성도 QR 라벨인쇄'], ['aikey', 'AI 키'],
+    ['wk_inst', '할부 등록'], ['wk_rcpts', '영수증 모아보기'], ['mobile', '모바일헌금 집금내역'], ['missing', '헌금누락확인요청'], ['envscan', '봉투 스캔 입력'], ['envsticker', '성도 QR 라벨인쇄'], ['aikey', 'AI 키'], ['offsheet', '헌금 내역서'],
     ['r:envprint', '헌금봉투 인쇄'], ['r:envreq', '감사헌금 봉투 신청'], ['r:envbulk', '연말 봉투 일괄 제작'], ['r:items', '항목별명세서'], ['r:summary', '본회계결산서 요약'], ['r:trial', '합계잔액시산표'], ['r:balance', '재무상태표'], ['r:income', '손익계산서'],
     ['r:weekly', '헌금수입주계표'], ['r:years', '회계연도별 헌금/성도 현황'], ['r:monthly', '월별 헌금 현황'], ['r:fund', '자금명세서'], ['r:rank', '헌금자순위'],
     ['r:bank', '계좌/외화 코드등록'], ['r:services', '예배코드관리'], ['r:approval', '결재선관리'], ['r:browser', '재정장부 브라우저인증관리'],
@@ -473,7 +473,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     { label: '전표입력', items: ['offering', 'bulk', 'envscan', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
     { label: '장부관리', items: ['finrep', 'wk_report', 'r:fund', 'ledger', 'gl', 'r:rank', 'bulletin', 'givers', 'receipt', 'receiptlog'] },
     { label: '결산/보고서', items: ['r:items', 'report', 'r:summary', 'r:trial', 'r:balance', 'r:income', 'r:weekly', 'r:years', 'r:monthly'] },
-    { label: '인쇄', items: ['r:envprint', 'r:envbulk', 'r:envreq', '|', 'envsticker'] },
+    { label: '인쇄', items: ['offsheet', '|', 'r:envprint', 'r:envbulk', 'r:envreq', '|', 'envsticker'] },
     { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'aikey', 'r:approval', 'r:browser'] }
   ];
   var tab = 'home', openTabs = ['home'];
@@ -539,7 +539,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
   var WK_TAB = { report: 'wk_report', petition: 'wk_pet', claims: 'wk_claims', regular: 'wk_regular', inst: 'wk_inst', rcpts: 'wk_rcpts' };
   function render() {
-    root.innerHTML = fyBar() + menuHTML() + '<div id="finPanel"></div>';
+    root.innerHTML = fyBar() + menuHTML() + '<div id="finFlowBar"></div><div id="finPanel"></div>';
     var sel = document.getElementById('fySel');
     if (sel) sel.onchange = function () { M.fy = Number(sel.value); render(); };
     Array.prototype.forEach.call(root.querySelectorAll('.fin-menu [data-t], .oj-open [data-t]'), function (b) {
@@ -565,6 +565,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       });
     }
     var p = document.getElementById('finPanel');
+    if (window.FinFlow) window.FinFlow.bar(document.getElementById('finFlowBar'), flowCtx(), tab);
     var WK = { wk_report: 'report', wk_pet: 'petition', wk_claims: 'claims', wk_regular: 'regular', wk_inst: 'inst', wk_rcpts: 'rcpts' };
     if (/^soon:/.test(tab)) p.innerHTML = soonCard(tab.slice(5));
     else if (SET_PART[tab]) settingsPart(p, tab);
@@ -577,6 +578,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     else if (tab === 'missing') renderMissing(p);
     else if (tab === 'envscan') renderEnvelope(p);
     else if (tab === 'envsticker') renderSticker(p);
+    else if (tab === 'offsheet') { if (window.FinFlow) window.FinFlow.renderSheet(p, flowCtx()); else p.innerHTML = msgCard('불러오기 실패', '헌금 내역서 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); }
     else if (/^r:/.test(tab)) renderRep(p, tab.slice(2));
     else if (tab === 'aikey') renderAiKey(p);
     else if (tab === 'ledger') renderLedger(p);
@@ -755,6 +757,13 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     });
   }
 
+  // 「이번 주 헌금 정리」(2026-12-09 담임목사) — js/finance-flow.js: 홈 박스 · 화면 위 진행 줄 · 헌금 내역서
+  function flowCtx() {
+    return { M: M, esc: esc, won: won, fmtD: fmtD, today: today, openTab: openTab, rerender: render, printDoc: printDoc, msgCard: msgCard, loading: loading,
+      ensureVouchers: ensureVouchers, autoExpense: openAutoExpense,
+      planWeek: (window.FinWeekly && window.FinWeekly.planWeek) ? function (sun) { return window.FinWeekly.planWeek(wkCtx(), sun); } : null };
+  }
+
   /* ── 홈 대시보드 ── */
   // 「헌금봉투 신청이 들어왔는데, 재정관리 홈에서 보여야 합니다」(2026-12-07 담임목사)
   //   인쇄를 기다리는 신청(open)과 인쇄해 두고 아직 나눠 주지 않은 것(printed). 없으면 칸을 만들지 않는다.
@@ -878,7 +887,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       function wkRight(l, t) { return '<span style="color:#A7A6A3">지난주</span> <b>' + won(l) + '</b> <span style="color:#A7A6A3">· 이번주</span> <b>' + won(t) + '</b>'; }
       function cardHead(title, color, right) { return '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><b style="color:' + color + '">' + title + '</b><span style="font-size:.85rem">' + right + '</span></div>'; }
       panel.innerHTML =
-        '<div id="homeEnvReq"></div>' +
+        '<div id="homeFlow"></div><div id="homeEnvReq"></div>' +
         // 월별 차트 + 도넛 (상단)
         '<div class="fin-card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:24px">' +
           '<div><b>📊 월별 수입·지출</b> <span style="font-size:.76rem"><span style="color:#34C759">● 수입</span> <span style="color:#FF3B30">● 지출</span> <span style="color:#A7A6A3">· 막대+추세선</span></span>' +
@@ -899,6 +908,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           '<div class="fin-card">' + cardHead('수입 (연간 누계)', '#111111', '<b style="color:#111111">' + won(incFYt) + '원</b>') + statusTable('수입', [{ label: '금액', from: fyR.from, to: fyR.to }]) + '</div>' +
           '<div class="fin-card">' + cardHead('지출 (연간 누계)', '#A33A2A', '<b style="color:#A33A2A">' + won(expFYt) + '원</b>') + statusTable('지출', [{ label: '금액', from: fyR.from, to: fyR.to }]) + '</div>' +
         '</div>';
+      if (window.FinFlow) window.FinFlow.homeBox(panel.querySelector('#homeFlow'), flowCtx());
       homeEnvReqs(panel.querySelector('#homeEnvReq'));
       var mcWrap = panel.querySelector('#mcWrap'), mcTip = panel.querySelector('#mcTip');
       if (mcWrap && mcTip) Array.prototype.forEach.call(mcWrap.querySelectorAll('.mc-hit'), function (h) {
