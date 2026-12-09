@@ -241,7 +241,7 @@ window.FinEnvelope = (function () {
       env.method = r.method === 'online' ? 'online' : (r.method === 'cash' ? 'cash' : '');
       env.kind = ['yearly', 'weekly', 'special', 'baptism', 'sschool'].indexOf(r.kind) >= 0 ? r.kind : 'common';   // 월정(1년용 · 항목마다 한 장) · 매주(1년용 · 달마다 1~5주 칸) · 특별(줄마다) · 세례교인
       env.chk = (env.kind === 'common' || env.kind === 'baptism' || env.kind === 'sschool') && typeof r.checked === 'boolean' ? r.checked : null;   // 재정부 확인 칸. null = 칸이 없는 봉투
-      env.on = env.chk !== false;
+      env.on = true;   // 「수기로 금액이 적혀 있다면 재정부 확인이 없어도 상관 없습니다」(2026-12-09 담임목사) — 금액이 있는 줄은 확인 표시와 상관없이 넣는다
       env.month = r.month; env.day = r.day; env.total = r.total == null ? null : Number(r.total);
       env.unclear = Array.isArray(r.unclear) ? r.unclear : [];
       env.items = (Array.isArray(r.items) ? r.items : []).map(function (it) {
@@ -370,12 +370,12 @@ window.FinEnvelope = (function () {
       if (env.nameHow === 'similar' && env.name === env.autoName) bad.push('비슷한 이름으로 맞췄습니다 — 그림과 비교해 주세요');
       if (!env.method && !ssk) bad.push('드린 방법 표시 없음(현금으로 넣음)');
       if (env.kind === 'yearly' || env.kind === 'weekly') {
-        env.items.forEach(function (it) { if (it.fm && it.on == null) { it.dup = yearDup(env, it); it.on = it.confirmed && !it.dup; } });
+        env.items.forEach(function (it) { if (it.fm && it.on == null) { it.dup = yearDup(env, it); it.on = !it.dup; } });
         if (!env.items.some(function (it) { return it.on; })) bad.push('새로 적은 ' + (env.kind === 'weekly' ? '주' : '달') + '이 없습니다(재정부 확인 표시가 없거나 이미 넣음)');
       }
       if (env.chk === false && !env.on) bad.push('재정부 확인 칸에 표시가 없어 넣지 않습니다(금액을 확인했으면 「넣기」를 켜세요)');
       if (env.kind === 'special') {
-        env.items.forEach(function (it) { if (it.rw && it.on == null) { it.dup = spDup(env, it); it.on = it.confirmed && !it.dup; } });
+        env.items.forEach(function (it) { if (it.rw && it.on == null) { it.dup = spDup(env, it); it.on = !it.dup; } });
         if (!env.items.some(act)) bad.push('새로 넣을 줄이 없습니다(재정부 확인 표시가 없거나 이미 넣음)');
       }
       if (env.month && env.day && st.date) { var sm = Number(st.date.slice(5, 7)), sd = Number(st.date.slice(8, 10)); if (Number(env.month) !== sm || Number(env.day) !== sd) bad.push('봉투 날짜 ' + env.month + '월 ' + env.day + '일'); }
@@ -388,7 +388,7 @@ window.FinEnvelope = (function () {
         (env.kind === 'weekly' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">월정 · 주마다</span>' : '') +
         (env.kind === 'special' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">특별헌금</span>' : '') +
         (env.kind === 'baptism' ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">세례교인 의무금</span>' : '') +
-        (env.chk === true ? '<span style="color:#2E7D32;font-weight:700">재정부 확인 ✓</span>' : (env.chk === false ? '<span style="color:#C62828;font-weight:700">재정부 확인 없음</span>' : '')) +
+        (env.chk === true ? '<span style="color:#2E7D32;font-weight:700">재정부 확인 ✓</span>' : (env.chk === false ? '<span style="color:#898885">재정부 확인 표시 없음</span>' : '')) +
         (ssk ? '<span style="background:#111;color:#fff;padding:1px 7px;font-size:.78rem">주일학교 헌금</span><span>' + esc(env.dept || '부서 안 적힘') + ' · 학생마다 한 줄씩 넣습니다</span>' :
         '<label>이름 <input data-f="name" value="' + esc(env.name) + '" style="width:96px;padding:4px 6px"></label>' + nflag +
         '<label>배우자 <input data-f="spouse" value="' + esc(env.spouse) + '" style="width:96px;padding:4px 6px" placeholder="(없음)"></label>' +
@@ -398,9 +398,9 @@ window.FinEnvelope = (function () {
         '<table class="fin-table" style="font-size:.86rem"><thead><tr><th>봉투 항목</th><th>장부 계정</th><th class="num">금액</th><th></th></tr></thead><tbody>' +
         env.items.map(function (it, k) {
           var lab = it.fm ? '<label><input type="checkbox" data-f="yon"' + (it.on ? ' checked' : '') + '> <b>' + it.fm + '월' + (it.wk ? ' ' + it.wk + '주' : '') + '</b> ' + esc(it.label || '') + '</label>' + (it.pd ? ' <small style="color:#898885">드린 날 ' + esc(it.pd) + '</small>' : '') +
-            (it.dup ? ' <small style="color:#898885">이미 넣음</small>' : (it.confirmed ? ' <small style="color:#2E7D32">재정부 확인 ✓</small>' : ' <small style="color:#C62828">확인 없음</small>')) : esc(it.label || '') + (it.other ? ' <small style="color:#565552">(' + esc(it.other) + ')</small>' : '');
+            (it.dup ? ' <small style="color:#898885">이미 넣음</small>' : (it.confirmed ? ' <small style="color:#2E7D32">재정부 확인 ✓</small>' : ' <small style="color:#898885">확인 표시 없음</small>')) : esc(it.label || '') + (it.other ? ' <small style="color:#565552">(' + esc(it.other) + ')</small>' : '');
           if (it.rw) lab = '<label><input type="checkbox" data-f="yon"' + (it.on ? ' checked' : '') + '> <b>' + it.rw + '째 줄</b> ' + esc(it.pd) + ' ' + esc(it.other || it.label) + '</label>' +
-            (it.dup ? ' <small style="color:#898885">이미 넣음</small>' : (it.confirmed ? ' <small style="color:#2E7D32">재정부 확인 ✓</small>' : ' <small style="color:#C62828">확인 없음</small>'));
+            (it.dup ? ' <small style="color:#898885">이미 넣음</small>' : (it.confirmed ? ' <small style="color:#2E7D32">재정부 확인 ✓</small>' : ' <small style="color:#898885">확인 표시 없음</small>'));
           if (it.ss) lab = '<label><input type="checkbox" data-f="yon"' + (it.on ? ' checked' : '') + '> <b>' + it.ss + '번</b></label> <input data-f="who" value="' + esc(it.who) + '" placeholder="이름" style="width:96px;padding:4px 6px"> ' +
             (it.dup ? '<small style="color:#898885">이미 넣음</small>' : (it.who && ssMem(C, it.who) ? '<small style="color:#2E7D32">교적 ✓</small>' : '<small style="color:#B26A00">교적 없음</small>')) + howTag(it.who === it.auto ? 'similar' : '', it.raw, it.who);
           return '<tr data-k="' + k + '"' + (act(it) ? '' : ' style="opacity:.5"') + '><td>' + lab + '</td>' +
