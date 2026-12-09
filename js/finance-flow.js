@@ -140,7 +140,7 @@ window.FinFlow = (function () {
   function loadOpt() {
     if (st.opt) return st.opt;
     var o = {}; try { o = JSON.parse(localStorage.getItem('fin_offsheet_opt') || '{}') || {}; } catch (e) { o = {}; }
-    st.opt = { amt: o.amt !== false, phrase: o.phrase !== false, method: !!o.method, sum: !!o.sum };
+    st.opt = { amt: o.amt !== false, phrase: o.phrase !== false, method: o.method !== false, sum: !!o.sum };
     return st.opt;
   }
   function saveOpt() { try { localStorage.setItem('fin_offsheet_opt', JSON.stringify(st.opt)); } catch (e) { } }
@@ -170,10 +170,10 @@ window.FinFlow = (function () {
     }
     var html = G.map(function (g) {
       return '<div class="fin-card"><b>' + esc(g.acc) + ' <span style="font-weight:400;color:#898885">' + g.rows.length + '건</span></b>' +
-        '<table class="fin-table"><thead><tr><th style="width:36px">번호</th><th>이름</th>' + (o.amt ? '<th class="num" style="width:110px">금액</th>' : '') + (o.method ? '<th style="width:50px">수단</th>' : '') + (o.phrase ? '<th>감사 문구</th>' : '') + '</tr></thead><tbody>' +
+        '<table class="fin-table"><thead><tr><th style="width:36px">번호</th><th>이름</th>' + (o.amt ? '<th class="num" style="width:110px">금액</th>' : '') + (o.method ? '<th style="width:56px">구분</th>' : '') + (o.phrase ? '<th>감사 문구</th>' : '') + '</tr></thead><tbody>' +
         g.rows.map(function (v, i) {
           return '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc(v['헌금자'] || '무명') + '</td>' + (o.amt ? '<td class="num">' + won(v['금액']) + '</td>' : '') +
-            (o.method ? '<td>' + esc(v['수단'] || '') + '</td>' : '') + (o.phrase ? '<td>' + esc(phrase(v)) + '</td>' : '') + '</tr>';
+            (o.method ? '<td>' + (/통장|온라인|계좌|이체/.test(String(v['수단'] || '')) ? '<b>온라인</b>' : '현금') + '</td>' : '') + (o.phrase ? '<td>' + esc(phrase(v)) + '</td>' : '') + '</tr>';
         }).join('') +
         '</tbody><tfoot><tr><td colspan="' + (cols - 1) + '" style="text-align:right">' + esc(g.acc) + ' 합계</td><td class="num" style="min-width:130px">' + sumCell(g.acc, g.sum) + '</td></tr></tfoot></table></div>';
     }).join('');
@@ -193,7 +193,7 @@ window.FinFlow = (function () {
       '<button class="btn btn-solid" id="os_print" style="margin-left:auto">🖨 헌금 내역서 인쇄</button>' +
       '<button class="btn btn-line" id="os_pet">지출결의서 인쇄로 →</button></div>' +
       '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #F1F0ED"><b style="font-size:.85rem;color:#898885;margin-right:10px">찍을 것</b>' +
-      ck('amt', '금액') + ck('phrase', '감사 문구') + ck('method', '수단(현금 · 통장)') + ck('sum', '합계를 장부 숫자로 찍기') + '</div>' +
+      ck('amt', '금액') + ck('phrase', '감사 문구') + ck('method', '현금 · 온라인 구분') + ck('sum', '합계를 장부 숫자로 찍기') + '</div>' +
       '<p class="help" style="margin:8px 0 0;line-height:1.7">그 주 헌금을 항목별로 저절로 나누고 이름 순으로 적습니다. <b>합계는 찍지 않습니다</b> — 돈을 센 뒤 합계 칸에 자판으로 적으면 그 숫자가 인쇄됩니다. 적은 금액이 장부와 맞는지는 이 화면에서만 알려 줍니다(인쇄에는 안 나옴).</p></div>' +
       '<div id="os_out"></div>';
     var out = panel.querySelector('#os_out');

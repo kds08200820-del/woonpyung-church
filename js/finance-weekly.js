@@ -190,6 +190,8 @@ window.FinWeekly = (function () {
       '.wk-side button.on{border-left-color:#C62828;background:#FBFAF7;font-weight:700}',
       '.wk-badge{background:#C62828;color:#fff;border-radius:999px;font-size:.7rem;font-weight:700;padding:1px 7px}',
       '.wk-hide{display:none}',
+      // 지출결의서 화면에서도 헌금 내역서 쪽은 보인다(2026-12-09 담임목사: "여기서 일괄출력을 할 수 있지만 헌금 내역서는 볼 수 없습니다") — 결의서 아래에
+      '.wk-doc.wk-petv{display:flex;flex-direction:column;align-items:flex-start}.wk-onlyof{order:2}.wk-onlyof .wk-page:not(.wk-ofpage),.wk-onlyof .wk-sec:not(.wk-ofsec){display:none}',
       '.wk-noside{grid-template-columns:minmax(0,1fr)}.wk-noside>.wk-side{display:none}',
       '.wk-carry{border-left:4px solid #C62828}',
       '.wk-carry-l{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;font-size:.9rem}',
@@ -375,8 +377,8 @@ window.FinWeekly = (function () {
         signDraftReceipts(rows, function () { preview(); var b = main.querySelector('#wkBody'); if (b && b._wk && b._wk.rerender && view === 'petition') b._wk.rerender(); });
         if (shouldSync(X, state.sunday)) ledgerSync(X, state.sunday, rows, ledEl);
         if (!state.fill) rep = buildForm(X, fyR, rows);   // 결의서를 고치면 재정보고서 지출 칸도 따라 바뀐다
-        scaler.innerHTML = '<div class="wk-doc">' +
-          '<div class="' + (view === 'report' ? '' : 'wk-hide') + '"><div class="wk-sec">주간 재정보고서 (가로 A4' + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + rep.html + '</div>' +
+        scaler.innerHTML = '<div class="wk-doc' + (view === 'petition' ? ' wk-petv' : '') + '">' +
+          '<div class="' + (view === 'report' ? '' : (view === 'petition' ? 'wk-onlyof' : 'wk-hide')) + '"><div class="wk-sec">주간 재정보고서 (가로 A4' + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + (view === 'petition' ? '<div class="wk-sec wk-ofsec">헌금 내역서 (가로 A4 · 「일괄 출력」에 함께 나옵니다)</div>' : '') + rep.html + '</div>' +
           '<div class="' + (view === 'petition' ? '' : 'wk-hide') + '"><div class="wk-sec">지출결의서 (세로 A4)</div>' + petitionPages(X, fyR, rows) + receiptPages(X, rows) + '</div>' +
           '</div>';
         docEl = scaler.querySelector('.wk-doc');
@@ -527,7 +529,7 @@ window.FinWeekly = (function () {
     }
     function page(kind, side, body) {
       pageNo++;
-      return '<div class="wk-page wk-land wk-form">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
+      return '<div class="wk-page wk-land wk-form' + (kind === '헌금 내역서' ? ' wk-ofpage' : '') + '">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
     }
     // 예산·계정 표의 계정(관 → 항), 이월금 계정은 뺀다
     // 2026-11-29: 그 회기 예산이 있는 계정만(예산 0 인데 그 회기 장부에 쓴 계정은 남김) — 2027 예산안에서 지운 계정이 양식에 남지 않게
@@ -608,9 +610,9 @@ window.FinWeekly = (function () {
     (M.vouchers || []).filter(function (v) { var d = X.fmtD(v['일자']); return String(v['종류']) === '헌금' && d >= sun && d <= ofTo; })
       .sort(function (x, y) { return (parseInt(String(x['전표ID']).slice(1), 10) || 0) - (parseInt(String(y['전표ID']).slice(1), 10) || 0); })
       .forEach(function (v) {
-        var a = v['계정'] || '기타', nm = String(v['헌금자'] || '').trim() || '무명', key = v['매칭키'] ? v['매칭키'] + '|' + nm : 'n:' + nm;
+        var a = v['계정'] || '기타', nm = String(v['헌금자'] || '').trim() || '무명', mt = /통장|온라인|계좌|이체/.test(String(v['수단'] || '')) ? '온라인' : '현금', key = (v['매칭키'] ? v['매칭키'] + '|' + nm : 'n:' + nm) + '|' + mt;   // 「현금과 온라인이 구분 되어야」(2026-12-09) — 같은 사람도 현금 · 온라인은 따로 한 줄
         var A = ofBy[a]; if (!A) { A = ofBy[a] = { list: [], idx: {} }; ofKeys.push(a); }
-        if (A.idx[key] == null) { A.idx[key] = A.list.length; A.list.push({ name: nm, amt: 0 }); }
+        if (A.idx[key] == null) { A.idx[key] = A.list.length; A.list.push({ name: nm, amt: 0, mt: mt }); }
         A.list[A.idx[key]].amt += Number(v['금액']) || 0;
       });
     ofKeys.sort(function (a, b) { return (ofOrd[a] == null ? 9999 : ofOrd[a]) - (ofOrd[b] == null ? 9999 : ofOrd[b]); });
@@ -626,12 +628,12 @@ window.FinWeekly = (function () {
           var L = ofLines[ofAt++];
           trs += !L ? '<tr><td' + ofCss + '></td><td' + ofCss + '></td></tr>' :
             (L.h ? '<tr><td' + ofCss + '><b>( ' + esc(L.h) + ' )</b></td><td' + ofCss + '></td></tr>' :
-              '<tr><td' + ofCss + '>' + esc(L.name) + '</td><td class="n"' + ofCss + '>' + won(L.amt) + '</td></tr>');
+              '<tr><td' + ofCss + '>' + esc(L.name) + '<span style="float:right;font-size:.78em;' + (L.mt === '온라인' ? 'font-weight:700' : 'color:#666') + '">' + L.mt + '</span></td><td class="n"' + ofCss + '>' + won(L.amt) + '</td></tr>');
         }
         blocks += '<table class="wk-t"><colgroup><col><col style="width:28mm"></colgroup><thead><tr><th>이름 / (항목)</th><th>헌금액</th></tr></thead><tbody>' + trs + '</tbody></table>';
       }
       html += page('헌금 내역서', '헌금 내역 ' + pg,
-        '<div class="wk-ofhint">' + (ofLines.length ? '이 주에 넣은 헌금 전표를 항목별로 채웠습니다(넣은 순서). 더 적을 것은 빈 줄에 손으로 적습니다.' : '항목이 바뀌는 곳은 이름 칸에 ( 십일조 ) 처럼 항목을 적고, 그 아래 줄부터 이름과 금액을 적습니다.') + '</div><div class="wk-of wk-off">' + blocks + '</div>');
+        '<div class="wk-ofhint">' + (ofLines.length ? '이 주에 넣은 헌금 전표를 항목별로 채웠습니다(넣은 순서 · 이름 옆에 현금 / 온라인). 더 적을 것은 빈 줄에 손으로 적습니다.' : '항목이 바뀌는 곳은 이름 칸에 ( 십일조 ) 처럼 항목을 적고, 그 아래 줄부터 이름과 금액을 적습니다.') + '</div><div class="wk-of wk-off">' + blocks + '</div>');
     }
     var note = year + '년 ' + wname + '(' + md(from) + ' ~ ' + md(addDays(sun, 6)) + ') 수기 작성용 양식입니다. 전주 이월금 <b>' + won(opening) + '원</b>은 장부로 자동 계산해 채웠습니다' +
       '(회계연도 시작 이월금 + ' + md(fyR.from) + '부터 이번 주 직전까지의 수입·지출). 2쪽 지출의 항 칸에는 이 주 지출결의서 금액을 채웠습니다(지출 합계 · 소계는 손으로). 나머지 금액 칸은 비워 둡니다.' +
@@ -706,7 +708,7 @@ window.FinWeekly = (function () {
     }
     function page(kind, side, body) {
       pageNo++;
-      return '<div class="wk-page wk-land">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
+      return '<div class="wk-page wk-land' + (kind === '헌금 내역서' ? ' wk-ofpage' : '') + '">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
     }
 
     // ── 1쪽: 수입 + 금주 재정 요약 ──
