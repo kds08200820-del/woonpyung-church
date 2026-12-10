@@ -8,7 +8,10 @@
  *  - POST   /sign-urls     지키는 폴더(교적 사진 · 문서 첨부 · 성도별 자료 · 자료실 · 재정 그림 · 증명서 도장)의
  *                          6시간짜리 서명 주소 발급(데이터베이스 file_access 가 볼 수 있는 사람을 정한다)
  *  - GET    /p/<key>       위 서명 주소로 보기(중간 서버에 남기지 않음)
+ *                          (?dl=<파일 이름> 을 붙이면 그 이름으로 내려받기 — 2026-12-11)
  *  - DELETE /f/<key>       본인이 올린 파일 삭제
+ *  - POST   /mpu/create · /mpu/part · /mpu/complete · /mpu/abort
+ *                          100MB 넘는 파일을 50MB 조각으로 나눠 올리기(관리자 · 재정 권한자, 한 파일 최대 5GB — 2026-12-11 교사자료실)
  *  - GET    /version       배포 판 번호(WORKER_VERSION) — 배포본이 저장소와 같은 판인지 확인용
  *
  *  - POST   /qt-audio-list       QT 낭독 음원 목록      (관리자)
@@ -82,8 +85,9 @@ const ALLOW_ORIGINS = [
   "http://127.0.0.1:8099",
 ];
 // 배포 판 번호 — 고쳐 올릴 때마다 올린다. GET /version 으로 배포본이 어느 판인지 본다(2026-11-25)
-const WORKER_VERSION = "20261125ops1";
+const WORKER_VERSION = "20261211tr1";
 const MAX_BYTES = 100 * 1024 * 1024; // 1건 최대 100MB (Cloudflare 무료 플랜 요청 본문 상한)
+const MPU_MAX_BYTES = 5 * 1024 * 1024 * 1024; // 나눠 올리기(/mpu/) 한 파일 최대 5GB (2026-12-11)
 
 function corsHeaders(req) {
   const origin = req.headers.get("Origin") || "";
@@ -421,6 +425,13 @@ export default {
       h.set("Accept-Ranges", "bytes");
       h.set("Cache-Control", "private, max-age=3600");   // 중간 서버(CDN)에 남기지 않는다
       safeServeHeaders(h);
+      // ?dl=<파일 이름> 이면 그 이름으로 내려받기(2026-12-11 교사자료실 — 큰 영상을 화면 메모리에 담지 않고 바로 받게)
+      const dlName = (url.searchParams.get("dl") || "").replace(/[\u0000-\u001f\u007f"\\/]/g, "_").slice(0, 200);
+      if (dlName) {
+        const ascii = dlName.replace(/[^\x20-\x7e]/g, "_");
+        const star = encodeURIComponent(dlName).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+        h.set("Content-Disposition", `attachment; filename="${ascii}"; filename*=UTF-8''${star}`);
+      }
       const asked = req.headers.get("range") !== null;
       let status = obj.body ? 200 : 304;
       if (obj.body && asked && obj.range && typeof obj.range.offset === "number" && typeof obj.range.length === "number") {
@@ -782,6 +793,77 @@ export default {
       await env.BUCKET.put(key, req.body, { httpMetadata: { contentType: ct } });
       const fileUrl = `${url.origin}/f/${key.split("/").map(encodeURIComponent).join("/")}`;
       return json({ url: fileUrl, key }, 200, req);
+    }
+
+    // ----- 큰 파일 나눠 올리기 (2026-12-11: 교사자료실 폴더 올리기 — 100MB 넘는 영상) -----
+    //   Cloudflare 무료 플랜은 요청 한 번에 100MB 까지라, 화면이 큰 파일을 같은 크기 조각(50MB)으로 잘라 보낸다.
+    //   POST /mpu/create   { folder, filename, type, size }         → { key, uploadId }   관리자 · 재정 권한자만
+    //   POST /mpu/part?key=…&id=…&n=1   (몸통 = 조각 하나)          → { n, etag }
+    //   POST /mpu/complete { key, id, parts: [{ n, etag }, …] }     → { url, key }
+    //   POST /mpu/abort    { key, id }                              → { ok }
+    //   키는 /upload 와 같은 꼴(<folder>/<올린 사람>/<시각>-<난수><확장자>)이고, 조각 · 완료 · 취소는 그 키의 주인만 한다.
+    if (req.method === "POST" && url.pathname.startsWith("/mpu/")) {
+      if (!user) return json({ error: "로그인이 필요합니다." }, 401, req);
+      const op = url.pathname.slice(5);
+      const mine = (k) => {
+        const p = String(k || "").split("/");
+        return p.length === 3 && p[1] === user.id && /^[a-zA-Z0-9_-]+$/.test(p[0]) && /^[0-9]{13}-[a-z0-9]+(\.[a-z0-9]{1,8})?$/.test(p[2]);
+      };
+      if (op === "create") {
+        let b = {};
+        try { b = await req.json(); } catch (e) {}
+        const folder = String(b.folder || "uploads").replace(/[^a-zA-Z0-9_-]/g, "") || "uploads";
+        const ext = safeExt(String(b.filename || ""));
+        const ct = String(b.type || "") || "application/octet-stream";
+        const size = Number(b.size) || 0;
+        if (size <= 0) return json({ error: "빈 파일입니다." }, 400, req);
+        if (size > MPU_MAX_BYTES) return json({ error: "파일이 너무 큽니다(최대 " + Math.round(MPU_MAX_BYTES / 1024 / 1024 / 1024) + "GB)." }, 413, req);
+        if (blockedType(ext, ct)) return json({ error: "이 형식의 파일은 올릴 수 없습니다. 그림 · PDF · 문서 · 음성 · 영상 파일을 올려 주세요." }, 415, req);
+        const staff = (await isAdmin(user, token, env)) || (await canFinance(token, env));
+        if (!staff) return json({ error: "큰 파일 나눠 올리기는 관리자만 쓸 수 있습니다." }, 403, req);
+        const key = `${folder}/${user.id}/${Date.now()}-${rand()}${ext}`;
+        const mpu = await env.BUCKET.createMultipartUpload(key, { httpMetadata: { contentType: ct } });
+        return json({ key: mpu.key, uploadId: mpu.uploadId }, 200, req);
+      }
+      if (op === "part") {
+        const key = url.searchParams.get("key") || "";
+        const id = url.searchParams.get("id") || "";
+        const n = parseInt(url.searchParams.get("n") || "0", 10);
+        if (!mine(key) || !id || !(n >= 1 && n <= 10000)) return json({ error: "올바르지 않은 요청입니다." }, 400, req);
+        const len = parseInt(req.headers.get("Content-Length") || "0", 10);
+        if (!req.body || !len) return json({ error: "빈 조각입니다." }, 400, req);
+        if (len > MAX_BYTES) return json({ error: "조각이 너무 큽니다." }, 413, req);
+        try {
+          const part = await env.BUCKET.resumeMultipartUpload(key, id).uploadPart(n, req.body);
+          return json({ n: part.partNumber, etag: part.etag }, 200, req);
+        } catch (e) {
+          return json({ error: "조각을 올리지 못했습니다. 다시 시도해 주세요." }, 502, req);
+        }
+      }
+      if (op === "complete" || op === "abort") {
+        let b = {};
+        try { b = await req.json(); } catch (e) {}
+        const key = String(b.key || "");
+        const id = String(b.id || "");
+        if (!mine(key) || !id) return json({ error: "올바르지 않은 요청입니다." }, 400, req);
+        const mpu = env.BUCKET.resumeMultipartUpload(key, id);
+        if (op === "abort") {
+          try { await mpu.abort(); } catch (e) {}
+          return json({ ok: true }, 200, req);
+        }
+        const parts = (Array.isArray(b.parts) ? b.parts : [])
+          .map((p) => ({ partNumber: parseInt(p && p.n, 10), etag: String((p && p.etag) || "") }))
+          .filter((p) => p.partNumber >= 1 && p.etag)
+          .sort((x, y) => x.partNumber - y.partNumber);
+        if (!parts.length) return json({ error: "조각이 없습니다." }, 400, req);
+        try {
+          await mpu.complete(parts);
+        } catch (e) {
+          return json({ error: "파일을 다 맞추지 못했습니다. 다시 올려 주세요." }, 502, req);
+        }
+        return json({ url: `${url.origin}/f/${key.split("/").map(encodeURIComponent).join("/")}`, key }, 200, req);
+      }
+      return json({ error: "지원하지 않는 요청입니다." }, 404, req);
     }
 
     // ----- 삭제(본인 파일만) -----

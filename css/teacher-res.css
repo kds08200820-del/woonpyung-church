@@ -1,0 +1,49 @@
+/* 자료실 > 교사자료실 (js/teacher-res.js, 2026-12-11) — 모던 테마: 흰 바탕 · 먹색 · 가는 선 · 각진 모양 */
+.tr-area { margin-bottom: 26px; }
+.tr-box { border: 1px solid var(--line); background: #fff; padding: 16px 20px 18px; transition: background .15s, border-color .15s; }
+.tr-box.drag { border-color: var(--ink); background: var(--paper-alt); }
+.tr-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.tr-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font-size: .95rem; }
+.tr-crumb { background: none; border: 0; padding: 2px 0; font: inherit; color: var(--ink-soft); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.tr-crumb:hover { color: var(--ink); text-decoration-color: var(--ink); }
+.tr-crumb-cur { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.tr-root { font-size: 1.05rem; }
+.tr-sep { color: var(--muted); }
+.tr-acts { display: flex; gap: 8px; flex: 0 0 auto; }
+.tr-acts .btn { padding: 6px 14px; font-size: .85rem; }
+.tr-acts .btn:disabled { opacity: .4; cursor: default; }
+.tr-hint { margin: 10px 0 0; font-size: .8rem; color: var(--muted); }
+.tr-list { margin-top: 6px; }
+.tr-row { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.tr-row:last-child { border-bottom: 0; }
+.tr-open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; font: inherit; text-align: left; color: var(--ink); cursor: pointer; }
+.tr-open.tr-plain { cursor: default; }
+.tr-folder .tr-open:hover .tr-name, .tr-view:hover .tr-name { text-decoration: underline; text-underline-offset: 3px; }
+.tr-name { font-size: .95rem; overflow-wrap: anywhere; }
+.tr-folder .tr-name { font-weight: 500; }
+.tr-ico { width: 20px; height: 16px; flex: 0 0 20px; color: var(--ink); }
+.tr-ext { flex: 0 0 auto; min-width: 40px; text-align: center; font-size: .66rem; letter-spacing: .06em; color: var(--ink-soft); border: 1px solid var(--line); padding: 2px 4px; }
+.tr-file .tr-open { gap: 0; }
+.tr-meta { flex: 0 0 auto; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tr-btns { flex: 0 0 auto; display: flex; gap: 6px; }
+.tr-btn { background: #fff; border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: .8rem; padding: 4px 10px; cursor: pointer; border-radius: 0; }
+.tr-btn:hover { border-color: var(--ink); }
+.tr-btn:disabled { opacity: .5; cursor: default; }
+.tr-del, .tr-del-folder { color: #A33A2A; }
+.tr-empty { margin: 14px 0 2px; font-size: .88rem; color: var(--muted); }
+.tr-prog { margin-top: 12px; padding: 12px 14px; background: var(--paper-alt); border: 1px solid var(--line); font-size: .86rem; }
+.tr-prog[hidden] { display: none !important; }
+.tr-prog-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tr-prog-top .tr-btn { margin-left: auto; }
+.tr-bar-out { height: 4px; background: #fff; border: 1px solid var(--line); margin-top: 8px; }
+.tr-bar-in { height: 100%; background: var(--ink); transition: width .3s; }
+.tr-now { margin: 6px 0 0; color: var(--ink-soft); font-size: .8rem; overflow-wrap: anywhere; }
+.tr-bad { color: #A33A2A; }
+.tr-fails { margin: 8px 0 0; padding-left: 18px; color: #A33A2A; font-size: .8rem; }
+@media (max-width: 640px) {
+  .tr-box { padding: 12px 12px 14px; }
+  .tr-row { flex-wrap: wrap; gap: 4px 10px; }
+  .tr-open { flex: 1 1 100%; }
+  .tr-meta { margin-right: auto; }
+  .tr-hint { display: none; }
+}

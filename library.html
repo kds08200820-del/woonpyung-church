@@ -26,6 +26,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=20261111m19" />
   <link rel="stylesheet" href="css/meeting-docs.css?v=20261121md1" />
+  <link rel="stylesheet" href="css/teacher-res.css?v=20261211tr1" />
 </head>
 <body>
 
@@ -44,6 +45,24 @@
         <p>리더 대본·교재 등 교육 자료를 카테고리별로 내려받을 수 있습니다. (로그인한 교인 전용)</p>
       </div>
       <div id="resourceArea"><p class="qt-loading">불러오는 중…</p></div>
+    </div>
+  </section>
+
+  <!-- ===== 교사자료실 (회원 전용 — 주일학교 · 중고등부, 폴더째 올리기) — js/teacher-res.js ===== -->
+  <section id="teacher" class="block">
+    <div class="container">
+      <div class="block-head">
+        <span class="eyebrow2">TEACHERS</span>
+        <h2>교사자료실</h2>
+        <p>주일학교 · 중고등부 교사용 공과 · 예배 · 찬양 자료를 폴더째 모아 둡니다. 폴더를 눌러 들어가 내려받을 수 있습니다. (로그인한 교인 전용)</p>
+      </div>
+      <!-- 칸 이름(주일학교 · 중고등부)은 각 칸 맨 위 위치 표시의 첫 마디로 보인다 -->
+      <div class="tr-area" aria-label="주일학교 교사자료실">
+        <div id="teacherSS"><p class="qt-loading">불러오는 중…</p></div>
+      </div>
+      <div class="tr-area" aria-label="중고등부 교사자료실">
+        <div id="teacherYouth"><p class="qt-loading">불러오는 중…</p></div>
+      </div>
     </div>
   </section>
 
@@ -161,11 +180,12 @@
   <script src="js/config.js?v=20260908lib"></script>
   <script src="js/bulletins.js?v=20261122s1"></script>
   <script src="js/bulletins-live.js?v=20261025jb1"></script>
-  <script src="js/layout.js?v=20261127wk1"></script>
+  <script src="js/layout.js?v=20261211tr1"></script>
   <script src="js/counsel.js?v=20260906fix"></script>
   <script src="js/main.js?v=20261111m2"></script>
   <script src="js/upload.js?v=20261125p1"></script>
-  <script src="js/resources.js?v=20261128signed1"></script>
+  <script src="js/resources.js?v=20261211tr1"></script>
+  <script src="js/teacher-res.js?v=20261211tr1"></script>
   <script src="js/meeting-docs.js?v=20261121md1"></script>
 </body>
 </html>

@@ -94,8 +94,10 @@
     try { const r = await jsonFetch(window.SUPABASE_URL + "/rest/v1/admins?uid=eq." + uid + "&select=uid", { headers: authHeaders() }, 8000); return Array.isArray(r) && r.length > 0; }
     catch (e) { return false; }
   }
+  // 이 페이지 구역들의 칸만 읽는다 — 교사자료실(js/teacher-res.js, 2026-12-11)은 파일이 많아 함께 읽으면 1000줄 상한에 걸린다
   async function listRows() {
-    return jsonFetch(window.SUPABASE_URL + "/rest/v1/resources?select=*&order=created_at.desc", { headers: authHeaders() }, 9000);
+    const cats = [].concat(...GROUPS.map((g) => g.cats.map((c) => c.id))).join(",");
+    return jsonFetch(window.SUPABASE_URL + "/rest/v1/resources?select=*&category=in.(" + cats + ")&order=created_at.desc", { headers: authHeaders() }, 9000);
   }
   function encPath(p) { return p.split("/").map(encodeURIComponent).join("/"); }
   async function signedUrl(path, title) {

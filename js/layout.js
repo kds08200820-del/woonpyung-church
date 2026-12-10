@@ -47,6 +47,7 @@
     ] },
     { href: "library.html", label: "자료실", sub: [
       { href: "library.html#edu", label: "교육 자료실" },
+      { href: "library.html#teacher", label: "교사자료실" },   // 2026-12-11: 주일학교 · 중고등부, 폴더째 올리기 — js/teacher-res.js
       { href: "library.html#worship", label: "예배 자료실" },
       // 회의자료실(2026-11-21 담임목사): 당회록 = 당회원만 · 공동의회록 = 세례교인 / 요람 = 정회원 — js/meeting-docs.js
       { href: "library.html#meeting", label: "회의자료실" },
