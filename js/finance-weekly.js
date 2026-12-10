@@ -119,6 +119,7 @@ window.FinWeekly = (function () {
       '.wk-form .wk-exf .wk-t td{height:var(--rh,4.25mm);font-size:8.5pt;padding-top:0;padding-bottom:0}',
       '.wk-form .wk-exf .wk-t td.g{background:#F2F2F2;font-weight:700}',
       '.wk-form .wk-exf .wk-t td.it{padding-left:4.5mm}',
+      '.wk-form .wk-exf .wk-t td.exv{text-align:right;padding-right:2mm;font-variant-numeric:tabular-nums}',
       '.wk-form .wk-extotf{justify-content:flex-end;gap:3mm}',
       '.wk-form .wk-extotf small{font-weight:700;font-size:9.5pt}',
       '.wk-form .wk-extotf .box{display:inline-block;width:30mm;height:100%;border-left:.5pt solid #BDBDBD;margin-right:-3mm}',
@@ -149,6 +150,10 @@ window.FinWeekly = (function () {
       '.wk-ud{border:0;background:none;color:#A7A6A3;cursor:pointer;font-size:.72rem;padding:2px 3px}.wk-ud:hover{color:#111}',
       '.wk-pet-ed tr.wk-dragging td{background:#FBEDEA!important}',
       '.wk-x{border:0;background:none;color:#A7A6A3;cursor:pointer;font-size:1rem;padding:2px 6px}.wk-x:hover{color:#C62828}',
+      '.wk-nx{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;margin-right:2px;color:#9E9D9A;border-radius:2px;vertical-align:middle}.wk-nx svg{display:block;pointer-events:none}.wk-nx:hover{color:#C62828;background:#FBEDEA}',
+      '.wk-rc-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}',
+      '.wk-rc-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid #E5E4E1;border-radius:2px;padding:0 0 0 6px;font-size:.75rem;background:#fff}.wk-rc-chip a{color:#C62828;text-decoration:none}.wk-rc-chip .wk-x{font-size:.8rem;padding:0 4px}',
+      '.wk-rc-add{display:inline-flex;align-items:center;border:1px dashed #BDBDBD;border-radius:2px;padding:1px 7px;font-size:.75rem;color:#565552;cursor:pointer;white-space:nowrap}.wk-rc-add:hover{border-color:#111;color:#111}',
       '.wk-rt{position:relative;display:block;height:16px;background:#F2F2F2;border-radius:2px;overflow:hidden;min-width:90px}',
       '.wk-rt i{position:absolute;left:0;top:0;bottom:0;background:#BDBDBD}',
       '.wk-rt.over i{background:#C62828}',
@@ -185,6 +190,9 @@ window.FinWeekly = (function () {
       '.wk-side button.on{border-left-color:#C62828;background:#FBFAF7;font-weight:700}',
       '.wk-badge{background:#C62828;color:#fff;border-radius:999px;font-size:.7rem;font-weight:700;padding:1px 7px}',
       '.wk-hide{display:none}',
+      // 지출결의서 화면에서도 헌금 내역서 쪽은 보인다(2026-12-09 담임목사: "여기서 일괄출력을 할 수 있지만 헌금 내역서는 볼 수 없습니다") — 결의서 아래에
+      '.wk-doc.wk-petv{display:flex;flex-direction:column;align-items:flex-start}.wk-onlyof{order:2}.wk-onlyof .wk-page:not(.wk-ofpage),.wk-onlyof .wk-sec:not(.wk-ofsec){display:none}',
+      '.wk-noside{grid-template-columns:minmax(0,1fr)}.wk-noside>.wk-side{display:none}',
       '.wk-carry{border-left:4px solid #C62828}',
       '.wk-carry-l{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;font-size:.9rem}',
       '.wk-carry-l label{display:flex;gap:6px;align-items:center;cursor:pointer}',
@@ -273,8 +281,9 @@ window.FinWeekly = (function () {
   ];
   function render(panel, X) {
     injectCSS();
+    if (X.view) state.view = X.view;   // 재정관리 위 메뉴(오직 짜임)에서 화면을 골라 열었다 → 왼쪽 메뉴 없이
     if (!state.view) state.view = 'report';
-    panel.innerHTML = '<div class="wk-layout"><nav class="wk-side">' + VIEWS.map(function (v) {
+    panel.innerHTML = '<div class="wk-layout' + (X.view ? ' wk-noside' : '') + '"><nav class="wk-side">' + VIEWS.map(function (v) {
       if (v.grp) return '<div class="wk-side-g">' + v.grp + '</div>';
       return '<button data-view="' + v.k + '"' + (state.view === v.k ? ' class="on"' : '') + '>' + v.label + (v.badge ? ' <span class="wk-badge" id="wkBadge" hidden></span>' : '') + '</button>';
     }).join('') + '</nav><div class="wk-main" id="wkMain"></div></div>';
@@ -286,7 +295,9 @@ window.FinWeekly = (function () {
       panel.__wkGoto = true;
       panel.addEventListener('click', function (e) {
         var g = e.target.closest && e.target.closest('[data-goto]');
-        if (g) { state.view = g.getAttribute('data-goto'); render(panel, X); }
+        if (!g) return;
+        if (X.goto) { X.goto(g.getAttribute('data-goto')); return; }
+        state.view = g.getAttribute('data-goto'); render(panel, X);
       });
     }
     var main = panel.querySelector('#wkMain');
@@ -328,7 +339,7 @@ window.FinWeekly = (function () {
       '<select id="wkSel">' + opts + '</select>' +
       '<button class="btn btn-line wk-nav" id="wkNext" title="다음 주">▶</button>' +
       '<button class="btn btn-line" id="wkThis">이번 주</button>' + btns +
-      '</div><p class="wk-note" id="wkNote"></p></div>' +
+      '</div><p class="wk-note" id="wkNote"></p><p class="wk-note" id="wkLed" style="margin-top:2px"></p></div>' +
       '<div id="wkBody"></div>' +
       '<div class="wk-scaler" id="wkScaler"' + (view === 'claims' ? ' style="position:absolute;left:-99999px;top:0;width:1200px"' : '') + '><p class="qt-loading">불러오는 중…</p></div>';
     var sel = main.querySelector('#wkSel');
@@ -348,7 +359,7 @@ window.FinWeekly = (function () {
     X.load().then(function () { return loadOnline(X, state.sunday); }).then(function (online) {
       var badge = panel.querySelector('#wkBadge');
       if (badge && online.pending && online.pending.length) { badge.hidden = false; badge.textContent = online.pending.length; }
-      var rep = state.fill ? build(X, fyR) : buildForm(X, fyR);
+      var rep = state.fill ? build(X, fyR) : buildForm(X, fyR, petRows(X, online));
       var docEl = null;
       function fit() {
         if (!scaler.isConnected) { window.removeEventListener('resize', fit); return; }
@@ -359,10 +370,15 @@ window.FinWeekly = (function () {
         scaler.style.height = Math.ceil(docEl.scrollHeight * k) + 'px';
       }
       // 미리보기: 화면마다 자기 쪽만 보이고, 나머지 쪽은 숨긴 채 두어 「일괄 출력」이 함께 찍는다
+      state.online = { sun: state.sunday, data: online };
+      function ledEl() { var e = main.querySelector('#wkLed'); return e && e.isConnected ? e : null; }
       function preview() {
         var rows = petRows(X, online);
-        scaler.innerHTML = '<div class="wk-doc">' +
-          '<div class="' + (view === 'report' ? '' : 'wk-hide') + '"><div class="wk-sec">주간 재정보고서 (가로 A4' + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + rep.html + '</div>' +
+        signDraftReceipts(rows, function () { preview(); var b = main.querySelector('#wkBody'); if (b && b._wk && b._wk.rerender && view === 'petition') b._wk.rerender(); });
+        if (shouldSync(X, state.sunday)) ledgerSync(X, state.sunday, rows, ledEl);
+        if (!state.fill) rep = buildForm(X, fyR, rows);   // 결의서를 고치면 재정보고서 지출 칸도 따라 바뀐다
+        scaler.innerHTML = '<div class="wk-doc' + (view === 'petition' ? ' wk-petv' : '') + '">' +
+          '<div class="' + (view === 'report' ? '' : (view === 'petition' ? 'wk-onlyof' : 'wk-hide')) + '"><div class="wk-sec">주간 재정보고서 (가로 A4' + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + (view === 'petition' ? '<div class="wk-sec wk-ofsec">헌금 내역서 (가로 A4 · 「일괄 출력」에 함께 나옵니다)</div>' : '') + rep.html + '</div>' +
           '<div class="' + (view === 'petition' ? '' : 'wk-hide') + '"><div class="wk-sec">지출결의서 (세로 A4)</div>' + petitionPages(X, fyR, rows) + receiptPages(X, rows) + '</div>' +
           '</div>';
         docEl = scaler.querySelector('.wk-doc');
@@ -498,7 +514,9 @@ window.FinWeekly = (function () {
   //  2026-11-25 담임목사: 재정보고서는 A4 양면 2장(4쪽)으로
   // =====================================================================
   var ROWS_F = 23;   // 빈 양식 헌금 내역서 한 단의 줄 수(2쪽 × 4단)
-  function buildForm(X, fyR) {
+  // rows: 이 주 지출결의서 줄(petRows). 2026-11-29 담임목사: "지출결의서에 있는 내용이 재정보고서에도 표기되도록"
+  //   → 2쪽 지출의 항 칸에 결의서 금액(같은 관 · 항끼리 더함)을 채운다. "지출 합계는 넣지 마세요" → 지출 합계 · 소계 칸은 손으로.
+  function buildForm(X, fyR, rows) {
     var won = X.won, esc = X.esc, M = X.M;
     var sun = state.sunday, from = sun;   // 한 주 = 주일 ~ 토요일
     var opening = X.balanceBefore(from);
@@ -511,11 +529,14 @@ window.FinWeekly = (function () {
     }
     function page(kind, side, body) {
       pageNo++;
-      return '<div class="wk-page wk-land wk-form">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
+      return '<div class="wk-page wk-land wk-form' + (kind === '헌금 내역서' ? ' wk-ofpage' : '') + '">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
     }
     // 예산·계정 표의 계정(관 → 항), 이월금 계정은 뺀다
+    // 2026-11-29: 그 회기 예산이 있는 계정만(예산 0 인데 그 회기 장부에 쓴 계정은 남김) — 2027 예산안에서 지운 계정이 양식에 남지 않게
+    var usedFY = {};
+    (M.vouchers || []).forEach(function (v) { var dd = X.fmtD(v['일자']); if (dd >= fyR.from && dd <= fyR.to) usedFY[v['계정']] = 1; });
     function accTree(gubun) {
-      var all = (M.budget || []).filter(function (b) { return String(b['구분']) === gubun; });
+      var all = (M.budget || []).filter(function (b) { return String(b['구분']) === gubun && (String(b['계정코드']).slice(-4) === '0000' || Number(b['예산']) > 0 || usedFY[b['계정이름']]); });
       var gs = all.filter(function (b) { return String(b['계정코드']).slice(-4) === '0000'; }).sort(function (a, b) { return String(a['계정코드']).localeCompare(String(b['계정코드'])); });
       return gs.map(function (g) {
         var p3 = String(g['계정코드']).slice(0, 3);
@@ -557,11 +578,21 @@ window.FinWeekly = (function () {
     exTree.forEach(function (g, i) { if (cur < 2 && acc + sizes[i] / 2 > total / 3 * (cur + 1)) cur++; cols[cur].push(g); acc += sizes[i]; });
     var nrows = Math.max.apply(null, cols.map(function (c) { return c.reduce(function (s, g) { return s + 1 + g.items.length; }, 0); }));
     var exH = nrows > 36 ? Math.max(3.4, Math.floor(150 / nrows * 10) / 10) : 4.25;
+    // 결의서 금액 → 관 · 항 칸. 관이 맞지 않으면 그 항 이름이 하나뿐인 곳에. 맞는 칸이 없는 줄은 안내에 적는다.
+    function nk(x) { return String(x || '').replace(/\s+/g, ''); }
+    var exAmt = {}, hangAt = {}, unmatched = [];
+    exTree.forEach(function (g) { g.items.forEach(function (nm) { (hangAt[nk(nm)] = hangAt[nk(nm)] || []).push(nk(g.name) + '|' + nk(nm)); }); });
+    (rows || []).forEach(function (r) {
+      var a = Number(r.amount) || 0; if (!a) return;
+      var k = nk(r.gwan) + '|' + nk(r.hang), hs = hangAt[nk(r.hang)] || [];
+      if (hs.indexOf(k) < 0) k = hs.length === 1 ? hs[0] : null;
+      if (k) exAmt[k] = (exAmt[k] || 0) + a; else unmatched.push((r.gwan ? r.gwan + ' · ' : '') + (r.hang || '(항 없음)') + ' ' + won(a) + '원');
+    });
     function exCol(list) {
       var rows = '', n = 0;
       list.forEach(function (g) {
         rows += '<tr><td class="g">' + esc(g.name) + '</td><td class="g"></td></tr>'; n++;
-        g.items.forEach(function (nm) { rows += '<tr><td class="it">' + esc(nm) + '</td><td></td></tr>'; n++; });
+        g.items.forEach(function (nm) { var v = exAmt[nk(g.name) + '|' + nk(nm)]; rows += '<tr><td class="it">' + esc(nm) + '</td><td class="exv">' + (v ? won(v) : '') + '</td></tr>'; n++; });
       });
       for (; n < nrows; n++) rows += '<tr><td></td><td></td></tr>';
       return '<table class="wk-t"><colgroup><col><col style="width:30mm"></colgroup><thead><tr><th>계정</th><th>금액</th></tr></thead><tbody>' + rows + '</tbody></table>';
@@ -570,19 +601,43 @@ window.FinWeekly = (function () {
       '<div class="wk-extot wk-extotf">지출 합계 &nbsp;<small>(분류 줄 오른쪽 칸 = 소계)</small><span class="box"></span></div>';
     html += page('재정보고서', '지출', exBody);
 
-    // ── 3~4쪽: 헌금 내역서(빈 칸) ──
+    // ── 3~4쪽: 헌금 내역서 ──
+    //   2026-12-09 담임목사: "헌금내역이 없습니다. 현재 봉투로 입력 된 헌금 내역이 들어가 있어야 합니다"
+    //   → 이 주에 넣은 헌금 전표(봉투 스캔 · 은행 파일 · 직접 입력)를 항목별로, 넣은 순서대로 채운다. 남는 줄은 손으로 쓰게 비워 둔다.
+    //     합계는 찍지 않는다(같은 날: "합계 미출력"). 많으면 줄 높이를 줄여 2쪽 안에 맞춘다.
+    var ofOrd = {}; (M.accounts || []).forEach(function (a, i) { if (String(a['구분']) === '수입') ofOrd[a['계정명']] = i; });
+    var ofTo = addDays(sun, 6), ofBy = {}, ofKeys = [];
+    (M.vouchers || []).filter(function (v) { var d = X.fmtD(v['일자']); return String(v['종류']) === '헌금' && d >= sun && d <= ofTo; })
+      .sort(function (x, y) { return (parseInt(String(x['전표ID']).slice(1), 10) || 0) - (parseInt(String(y['전표ID']).slice(1), 10) || 0); })
+      .forEach(function (v) {
+        var a = v['계정'] || '기타', nm = String(v['헌금자'] || '').trim() || '무명', mt = /통장|온라인|계좌|이체/.test(String(v['수단'] || '')) ? '온라인' : '현금', key = (v['매칭키'] ? v['매칭키'] + '|' + nm : 'n:' + nm) + '|' + mt;   // 「현금과 온라인이 구분 되어야」(2026-12-09) — 같은 사람도 현금 · 온라인은 따로 한 줄
+        var A = ofBy[a]; if (!A) { A = ofBy[a] = { list: [], idx: {} }; ofKeys.push(a); }
+        if (A.idx[key] == null) { A.idx[key] = A.list.length; A.list.push({ name: nm, amt: 0, mt: mt }); }
+        A.list[A.idx[key]].amt += Number(v['금액']) || 0;
+      });
+    ofKeys.sort(function (a, b) { return (ofOrd[a] == null ? 9999 : ofOrd[a]) - (ofOrd[b] == null ? 9999 : ofOrd[b]); });
+    var ofLines = [];
+    ofKeys.forEach(function (a) { ofLines.push({ h: a }); ofBy[a].list.forEach(function (x) { ofLines.push(x); }); });
+    var ofRows = Math.max(ROWS_F, Math.ceil((ofLines.length + 8) / 8)), ofH = Math.min(6.6, 152 / ofRows), ofAt = 0;
+    var ofCss = ofRows > ROWS_F ? ' style="height:' + ofH.toFixed(2) + 'mm;font-size:' + (ofH >= 5 ? 9 : ofH >= 4 ? 8 : 7) + 'pt"' : '';
     for (var pg = 1; pg <= 2; pg++) {
       var blocks = '';
       for (var b = 0; b < 4; b++) {
         var trs = '';
-        for (var r = 0; r < ROWS_F; r++) trs += '<tr><td></td><td></td></tr>';
+        for (var r = 0; r < ofRows; r++) {
+          var L = ofLines[ofAt++];
+          trs += !L ? '<tr><td' + ofCss + '></td><td' + ofCss + '></td></tr>' :
+            (L.h ? '<tr><td' + ofCss + '><b>( ' + esc(L.h) + ' )</b></td><td' + ofCss + '></td></tr>' :
+              '<tr><td' + ofCss + '>' + esc(L.name) + '<span style="float:right;font-size:.78em;' + (L.mt === '온라인' ? 'font-weight:700' : 'color:#666') + '">' + L.mt + '</span></td><td class="n"' + ofCss + '>' + won(L.amt) + '</td></tr>');
+        }
         blocks += '<table class="wk-t"><colgroup><col><col style="width:28mm"></colgroup><thead><tr><th>이름 / (항목)</th><th>헌금액</th></tr></thead><tbody>' + trs + '</tbody></table>';
       }
       html += page('헌금 내역서', '헌금 내역 ' + pg,
-        '<div class="wk-ofhint">항목이 바뀌는 곳은 이름 칸에 ( 십일조 ) 처럼 항목을 적고, 그 아래 줄부터 이름과 금액을 적습니다.</div><div class="wk-of wk-off">' + blocks + '</div>');
+        '<div class="wk-ofhint">' + (ofLines.length ? '이 주에 넣은 헌금 전표를 항목별로 채웠습니다(넣은 순서 · 이름 옆에 현금 / 온라인). 더 적을 것은 빈 줄에 손으로 적습니다.' : '항목이 바뀌는 곳은 이름 칸에 ( 십일조 ) 처럼 항목을 적고, 그 아래 줄부터 이름과 금액을 적습니다.') + '</div><div class="wk-of wk-off">' + blocks + '</div>');
     }
     var note = year + '년 ' + wname + '(' + md(from) + ' ~ ' + md(addDays(sun, 6)) + ') 수기 작성용 양식입니다. 전주 이월금 <b>' + won(opening) + '원</b>은 장부로 자동 계산해 채웠습니다' +
-      '(회계연도 시작 이월금 + ' + md(fyR.from) + '부터 이번 주 직전까지의 수입·지출). 나머지 금액 칸은 비워 둡니다. 「재정보고서 인쇄」 = 가로 A4 4쪽(양면 2장, 헌금 내역서 2쪽).';
+      '(회계연도 시작 이월금 + ' + md(fyR.from) + '부터 이번 주 직전까지의 수입·지출). 2쪽 지출의 항 칸에는 이 주 지출결의서 금액을 채웠습니다(지출 합계 · 소계는 손으로). 나머지 금액 칸은 비워 둡니다.' +
+      (unmatched.length ? ' <b style="color:#C62828">재정보고서 계정에 없어 채우지 못한 결의서 줄: ' + esc(unmatched.join(', ')) + '</b>' : '') + ' 「재정보고서 인쇄」 = 가로 A4 4쪽(양면 2장, 헌금 내역서 2쪽).';
     return { html: html, note: note };
   }
 
@@ -653,7 +708,7 @@ window.FinWeekly = (function () {
     }
     function page(kind, side, body) {
       pageNo++;
-      return '<div class="wk-page wk-land">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
+      return '<div class="wk-page wk-land' + (kind === '헌금 내역서' ? ' wk-ofpage' : '') + '">' + head(kind, side) + body + '<div class="wk-foot">운평장로교회 재정부 · <b>' + pageNo + '</b></div></div>';
     }
 
     // ── 1쪽: 수입 + 금주 재정 요약 ──
@@ -720,7 +775,7 @@ window.FinWeekly = (function () {
     var order = [];
     inTree.forEach(function (g) { g.items.forEach(function (it) { order.push(it.name); }); });
     var byAcc = {};
-    incV.forEach(function (v) {
+    incV.slice().sort(function (x, y) { return (parseInt(String(x['전표ID']).slice(1), 10) || 0) - (parseInt(String(y['전표ID']).slice(1), 10) || 0); }).forEach(function (v) {   // 입력 순
       var a = v['계정'] || '', nm = String(v['헌금자'] || '').trim() || '무명', key = v['매칭키'] || ('n:' + nm), amt = Number(v['금액']) || 0;
       var A = byAcc[a] = byAcc[a] || { list: [], idx: {} };
       if (A.idx[key] == null) { A.idx[key] = A.list.length; A.list.push({ name: nm, amt: 0 }); }
@@ -729,7 +784,8 @@ window.FinWeekly = (function () {
     var lines = [];
     order.forEach(function (a) {
       var A = byAcc[a]; if (!A) return;
-      var list = A.list.slice().sort(function (x, y) { return x.name.localeCompare(y.name, 'ko'); });
+      // 2026-12-06 담임목사: "헌금자 표기는 입력 순으로 해야 장부와 맞출 수 있다" → 이름순 정렬을 빼고 입력 순(전표 번호 순) 그대로
+      var list = A.list;
       lines.push({ h: true, name: a, amt: list.reduce(function (s, x) { return s + x.amt; }, 0), n: list.length });
       list.forEach(function (x) { lines.push({ name: x.name, amt: x.amt }); });
     });
@@ -879,8 +935,84 @@ window.FinWeekly = (function () {
       note: g('note', (p.dept ? p.dept + ' ' : '') + (p.requester_name || '')),
       edited: Object.keys(v).some(function (k) { return k !== 'noRcpt'; }), noRcpt: !!v.noRcpt };
   }
+  // 다른 주(보통 다음 주) 결의서 저장본에 줄 하나 또는 온라인 청원의 고친 내용을 더한다.
+  //   그 주를 아직 저장한 적이 없으면 그 주의 정기 청구 줄로 먼저 채운 뒤 더한다(정기 줄이 사라지지 않게).
+  function addToWeek(X, wk, add) {
+    var key = 'petition_' + wk, o = {};
+    try { o = JSON.parse((X.M.settings || {})[key] || '{}') || {}; } catch (e) { o = {}; }
+    var rows = Array.isArray(o.rows) ? o.rows : autoRows(X, wk).map(function (r) { rowKey(r); return r; });
+    if (add.row) { rowKey(add.row); rows.push(add.row); }
+    var over = o.over || {}; if (add.overId) over[add.overId] = add.over;
+    var body = { rows: rows, at: X.today() + ' ' + new Date().toTimeString().slice(0, 5), over: over, order: o.order || [] };
+    return X.save(key, JSON.stringify(body)).then(function () { forgetWeek(wk); });
+  }
   // 저장이 다른 분과 겹쳤을 때 그 주의 화면 기억을 지워 최신 저장본으로 다시 그리게 한다
   function forgetWeek(sun) { if (state.pet) delete state.pet[sun]; if (state.ovr) delete state.ovr[sun]; if (state.ord) delete state.ord[sun]; }
+  // =====================================================================
+  //  지출결의서 → 지출입력 (2026-11-29 담임목사: "재정보고서, 지출결의서에 등록된 지출 내역은 자동으로 그 주 지출입력에 기록되어 있어야")
+  //   결의서 줄마다 지출 전표 하나(일자 = 그 주일, 계정 = 항, 적요 = 지출내역, 거래처 = 비고, 금액).
+  //   전표의 category 에 「wk:주일|줄열쇠」를 적어 결의서 줄과 잇는다 → 결의서를 고치면 그 전표를 고치고, 줄을 빼면 전표도 지운다.
+  //   처음 맞출 때 그 주에 손으로 넣어 둔 같은 계정 · 같은 금액 전표가 있으면 새로 넣지 않고 그것을 잇는다(두 번 들어가지 않게).
+  //   예전 주(SYNC_FROM 앞)는 건드리지 않는다 — 그때 지출은 이미 손으로 넣었다.
+  //   2026-12-06 담임목사(마지막 결정): "지출을 자동으로 입력하기 버튼을 만들어 주세요. 그래서 누르면 입력되도록 하세요."
+  //     → 저절로 넣지 않는다. 일반전표입력의 「지출 자동 입력」 단추 → 그 주에 넣을 것을 미리 보여 주고 「입력」을 한 번 더 눌러야 들어간다.
+  //     결의서를 저장하지 않았어도 그 주 정기 지출 · 할부 · 선교헌금 줄이 대상이다.
+  //     다시 눌러도 두 번 들어가지 않는다(연결 표시로 찾고, DB 도 같은 표시를 두 번 받지 않는다 — 20261206_1500).
+  //     손으로 넣은 같은 계정 · 금액 전표는 새로 넣지 않고 잇는다.
+  //   손으로 고친 자동 전표는 연결을 「wkx:」로 바꿔 다시 덮어쓰지 않고, 손으로 지운 것은 ledger_skip 에 적어 다시 넣지 않는다.
+  // =====================================================================
+  var SYNC_FROM = '2026-11-29';
+  var ledState = {};
+  function linkKey(r) { return (r.src && /^(c|o):/.test(r.src)) ? r.src : rowKey(r); }
+  // 결의서 · 주간 재정보고 화면을 볼 때 저절로 넣던 것은 껐다(단추로만)
+  function shouldSync() { return false; }
+  function ledgerSync() { }
+  function showSync() { }
+  function skipSet(X) {
+    var a = []; try { a = JSON.parse((X.M.settings || {}).ledger_skip || '[]') || []; } catch (e) { a = []; }
+    var o = {}; a.forEach(function (k) { o[k] = 1; }); return o;
+  }
+  // 그 주에 넣을 것 계산(아무것도 바꾸지 않음)
+  //   add: 새로 넣음 · adopt: 손으로 넣은 같은 계정 · 금액 전표와 이음 · upd: 결의서와 달라 고침 · del: 결의서에서 빠져 지움
+  //   same: 이미 들어감 · skip: 손으로 고쳤거나 지워서 건드리지 않음 · other: 그 밖에 손으로 넣은 지출
+  function planWeek(X, sun) {
+    if (!X.call) return Promise.reject(new Error('전표를 넣을 수 없습니다.'));
+    if (sun < SYNC_FROM) return Promise.reject(new Error(SYNC_FROM + ' 앞 주는 손으로 넣은 주라 자동 입력을 하지 않습니다.'));
+    return X.load().then(function () { return loadOnline(X, sun); }).then(function (online) {
+      var rows = petRows(X, online, sun), pre = 'wk:' + sun + '|', skip = skipSet(X);
+      var want = rows.filter(function (r) { return (Number(r.amount) || 0) > 0 && r.hang; }).map(function (r) {
+        return { link: pre + linkKey(r), date: sun, type: '지출', kind: '일반', account: r.hang, payer: r.note || '', memo: r.text || '', amount: Number(r.amount) || 0, method: '', service: '', memberKey: '' };
+      });
+      return X.call('listWeekExpenses', { from: sun, to: addDays(sun, 6) }).then(function (res) {
+        var have = res.rows || [], P = { sun: sun, add: [], adopt: [], upd: [], del: [], same: [], skip: [], other: [] };
+        have.forEach(function (v) { var l = String(v['연결'] || ''); if (l.indexOf('wkx:' + sun + '|') === 0) skip['wk:' + l.slice(4)] = 1; });
+        var tagged = {}; have.forEach(function (v) { if (String(v['연결']).indexOf(pre) === 0) tagged[v['연결']] = v; });
+        var free = have.filter(function (v) { return !v['연결']; });
+        function same(v, w) { return String(v['일자']).slice(0, 10) === w.date && v['계정'] === w.account && Number(v['금액']) === w.amount && (v['적요'] || '') === w.memo && (v['헌금자'] || '') === w.payer; }
+        want.forEach(function (w) {
+          if (skip[w.link]) { P.skip.push({ w: w }); return; }
+          var t = tagged[w.link];
+          if (t) { delete tagged[w.link]; if (same(t, w)) P.same.push({ w: w, v: t }); else P.upd.push({ w: w, v: t }); return; }
+          var i = -1; free.some(function (v, k) { if (v['계정'] === w.account && Number(v['금액']) === w.amount) { i = k; return true; } return false; });
+          if (i >= 0) { P.adopt.push({ w: w, v: free.splice(i, 1)[0] }); return; }
+          P.add.push({ w: w });
+        });
+        Object.keys(tagged).forEach(function (k) { P.del.push({ v: tagged[k] }); });
+        P.other = free;
+        return P;
+      });
+    });
+  }
+  // 계산한 대로 넣기
+  function applyPlan(X, P) {
+    var jobs = [], n = { add: 0, upd: 0, del: 0 };
+    P.add.forEach(function (o) { jobs.push(function () { return X.call('addVoucher', { voucher: o.w }).then(function () { n.add++; }, function (er) { if (!/duplicate|23505|409|unique/i.test(String(er && er.message))) throw er; }); }); });
+    P.adopt.concat(P.upd).forEach(function (o) { jobs.push(function () { return X.call('updateVoucher', { id: o.v['전표ID'], voucher: o.w }).then(function () { n.upd++; }); }); });
+    P.del.forEach(function (o) { jobs.push(function () { return X.call('deleteVoucher', { id: o.v['전표ID'], fromSync: true }).then(function () { n.del++; }); }); });
+    return jobs.reduce(function (pr, j) { return pr.then(j); }, Promise.resolve()).then(function () { X.M.loaded = false; return n; });
+  }
+
+
   // ── 줄 순서 (2026-11-28 담임목사: 끌어서 · ▲▼ 로 줄 순서를 바꾸고, 미리보기 · 인쇄도 같은 순서) ──
   //   줄마다 열쇠: 직접 · 정기 줄은 r.k(저장되는 줄에 함께 남는다), 온라인 청원은 'o:' + 청원 번호.
   //   순서는 결의서 저장본의 order(열쇠 목록). 순서에 없는 줄(새로 들어온 줄)은 맨 아래에 원래 차례대로.
@@ -903,15 +1035,16 @@ window.FinWeekly = (function () {
     if (rows) body.rows = rows;
     return X.save('petition_' + sun, JSON.stringify(body));
   }
-  function petRows(X, online) {
-    var rows = draftRows(X, state.sunday).map(function (r) { rowKey(r); return r; });
+  function petRows(X, online, sunArg) {
+    var sun = sunArg || state.sunday;
+    var rows = draftRows(X, sun).map(function (r) { rowKey(r); return r; });
     (online.approved || []).forEach(function (p) {
-      var e = onlRow(X, state.sunday, p);
+      var e = onlRow(X, sun, p);
       rows.push({ gwan: e.gwan, hang: e.hang, text: e.text, amount: e.amount, k: 'o:' + p.id,
         note: e.note, noRcpt: e.noRcpt, src: 'o:' + p.id, receipts: p.receipts || [], dept: p.dept,
         pay: p.pay_account ? (p.pay_bank + ' ' + p.pay_account + ' (예금주 ' + p.pay_holder + ')') : '' });
     });
-    return sortByOrder(rows, ordOf(X, state.sunday), function (r) { return r.k; });   // 합계 · 집행률은 순서와 상관없다
+    return sortByOrder(rows, ordOf(X, sun), function (r) { return r.k; });   // 합계 · 집행률은 순서와 상관없다
   }
   // 영수증은 청원자와 재정 담당자만 — 저장소 워커의 서명 주소로 바꿔서 보인다(js/upload.js)
   function signRows(rows) { return (window.ChurchUpload && window.ChurchUpload.signReceiptRows) ? window.ChurchUpload.signReceiptRows(rows).catch(function () { return rows; }) : Promise.resolve(rows); }
@@ -958,7 +1091,8 @@ window.FinWeekly = (function () {
 
   // ── 예산 계정 목록(관 → 항) ──
   function expenseTree(X) {
-    var all = (X.M.budget || []).filter(function (b) { return String(b['구분']) === '지출'; });
+    // 결의서에서 고르는 관 · 항: 그 회기 예산이 있는 계정만(직접 적으면 다른 계정도 됨)
+    var all = (X.M.budget || []).filter(function (b) { return String(b['구분']) === '지출' && (String(b['계정코드']).slice(-4) === '0000' || Number(b['예산']) > 0); });
     var gs = all.filter(function (b) { return String(b['계정코드']).slice(-4) === '0000'; }).sort(function (a, b) { return String(a['계정코드']).localeCompare(String(b['계정코드'])); });
     return gs.map(function (g) {
       var p = String(g['계정코드']).slice(0, 3);
@@ -981,17 +1115,29 @@ window.FinWeekly = (function () {
     var rows = draftRows(X, sun), dl = datalists(X, esc);
     var savedRaw = (X.M.settings || {})['petition_' + sun], savedAt = '';
     try { savedAt = savedRaw ? (JSON.parse(savedRaw).at || '') : ''; } catch (e) { savedAt = ''; }
+    // 직접 쓴 줄의 영수증 (2026-12-06 담임목사: "직접 지출결의서를 작성하는데 영수증 첨부하는 곳이 없습니다")
+    //   청원 영수증과 같은 곳(fin-receipts, 청원자 · 재정 담당자만 보는 서명 주소)에 올리고, 주소는 그 줄에 담아 결의서와 함께 저장한다.
+    function rcptCell(r, i) {
+      var list = r.receipts || [];
+      return '<div class="wk-rc-l">' + list.map(function (u, j) {
+        var pdf = /\.pdf(\?|$)/i.test(u);
+        return '<span class="wk-rc-chip"><a href="' + esc(rsig(u)) + '" target="_blank" rel="noopener">' + (pdf ? 'PDF' : '영수증') + ' ' + (j + 1) + '</a><button class="wk-x" data-rdel="' + i + ':' + j + '" title="이 영수증 떼기">✕</button></span>';
+      }).join('') +
+        '<label class="wk-rc-add" title="영수증 사진이나 PDF를 붙입니다">📎 영수증 붙이기<input type="file" accept="image/*,application/pdf" multiple data-rup="' + i + '" hidden></label>' +
+        (list.length ? ' <label class="wk-rp" title="끄면 이 줄의 영수증은 인쇄하지 않습니다"><input type="checkbox" data-rnp="' + i + '"' + (r.noRcpt ? '' : ' checked') + '> 영수증 인쇄</label>' : '') +
+        '</div>';
+    }
     function rowHTML(r, i) {
       var ro = String(r.src || '').indexOf('o:') === 0;
       if (ro) return '';
       return '<tr data-i="' + i + '" data-key="' + esc(rowKey(r)) + '">' + mvCell() +
         '<td><input data-k="gwan" list="wkGwanList" value="' + esc(r.gwan) + '"></td>' +
         '<td><input data-k="hang" list="' + hangListId(dl.tree, r.gwan) + '" value="' + esc(r.hang) + '"></td>' +
-        '<td><input data-k="text" value="' + esc(r.text) + '"></td>' +
+        '<td><input data-k="text" value="' + esc(r.text) + '">' + rcptCell(r, i) + '</td>' +
         '<td><input data-k="amount" class="n" inputmode="numeric" value="' + (r.amount ? won(r.amount) : '') + '"></td>' +
         '<td><input data-k="note" value="' + esc(r.note) + '"></td>' +
         '<td class="rate" data-h="' + esc(r.hang) + '"></td>' +
-        '<td><button class="wk-x" data-del="' + i + '" title="이 줄 지우기">✕</button></td></tr>';
+        '<td style="white-space:nowrap"><button class="wk-x wk-nx" data-nextrow="' + i + '" title="이 줄을 다음 주 결의서로 넘기기" aria-label="다음 주로"><svg viewBox="0 0 10 12" width="12" height="14" aria-hidden="true"><path d="M1 1.2 9 6 1 10.8Z" fill="currentColor"/></svg></button><button class="wk-x" data-del="' + i + '" title="이 줄 지우기">✕</button></td></tr>';
     }
     function mvCell() { return '<td class="wk-mv"><span class="wk-drag" title="끌어서 순서 바꾸기">⋮⋮</span><button class="wk-ud" data-up="1" title="위로">▲</button><button class="wk-ud" data-dn="1" title="아래로">▼</button></td>'; }
     var onlHTML = {};
@@ -1003,7 +1149,7 @@ window.FinWeekly = (function () {
         '<td><input data-k="text" value="' + esc(e.text) + '"><div style="margin-top:3px"><span class="tag">온라인 청원 · ' + esc(p.dept || '') + '</span>' + (e.edited ? ' <span class="tag" title="청원 원래 내용: ' + esc((p.hang || '') + ' · ' + (p.item || '') + ' · ' + won(p.amount) + '원') + '">고침</span>' : '') + (p.paid_at ? ' <span class="tag">지급 완료</span>' : '') + rcpLinks(p, esc) +
         ((p.receipts || []).length ? ' <label class="wk-rp" title="끄면 이 청원의 영수증은 인쇄하지 않습니다"><input type="checkbox" data-rp="' + p.id + '"' + (e.noRcpt ? '' : ' checked') + '> 영수증 인쇄</label>' : '') + '</div>' + payLine(p, esc) + '</td>' +
         '<td><input data-k="amount" class="n" inputmode="numeric" value="' + (e.amount ? won(e.amount) : '') + '"></td>' +
-        '<td><input data-k="note" value="' + esc(e.note) + '"></td><td class="rate" data-h="' + esc(e.hang) + '"></td><td>' + (p.paid_at ? '' : '<button class="wk-x" data-drop="' + p.id + '" title="이 청원을 결의서에서 빼기">✕</button>') + '</td></tr>';
+        '<td><input data-k="note" value="' + esc(e.note) + '"></td><td class="rate" data-h="' + esc(e.hang) + '"></td><td style="white-space:nowrap">' + (p.paid_at ? '' : '<button class="wk-x wk-nx" data-next="' + p.id + '" title="이 청원을 다음 주 결의서로 넘기기(영수증 · 고친 내용 함께)" aria-label="다음 주로"><svg viewBox="0 0 10 12" width="12" height="14" aria-hidden="true"><path d="M1 1.2 9 6 1 10.8Z" fill="currentColor"/></svg></button><button class="wk-x" data-drop="' + p.id + '" title="이 청원을 결의서에서 빼기">✕</button>') + '</td></tr>';
     });
     // 직접 · 정기 줄과 온라인 청원을 정한 순서대로 섞어 그린다
     var bodyRows = sortByOrder(rows.map(function (r, i) { return { k: rowKey(r), h: rowHTML(r, i) }; })
@@ -1061,6 +1207,27 @@ window.FinWeekly = (function () {
         c.refreshRates(); clearTimeout(box._wkPv); box._wkPv = setTimeout(c.preview, 250);
         autoSave(box, 800);
       });
+      box.addEventListener('change', function (e) {   // 직접 쓴 줄: 영수증 올리기 · 인쇄 켜고 끄기
+        var t0 = e.target, c0 = box._wk; if (!c0) return;
+        if (t0.getAttribute && t0.getAttribute('data-rup') != null) {
+          var ri = Number(t0.getAttribute('data-rup')), row = c0.rows[ri], files = [].slice.call(t0.files || []);
+          if (!row || !files.length) return;
+          if (!(window.ChurchUpload && window.ChurchUpload.isReady && window.ChurchUpload.isReady())) { alert('영수증을 올릴 수 없습니다(파일 서버 준비 전). 잠시 뒤 다시 해 주세요.'); return; }
+          var lab = t0.closest('label'); if (lab) lab.firstChild.textContent = '올리는 중… ';
+          files.reduce(function (pr, f) {
+            return pr.then(function () { return window.ChurchUpload.upload(f, { folder: 'fin-receipts', compress: true }).then(function (up) { (row.receipts = row.receipts || []).push(up.url); }); });
+          }, Promise.resolve()).then(function () {
+            autoSave(box, 0); c0.rerender(); c0.preview();
+          }).catch(function (er) { alert('영수증을 올리지 못했습니다: ' + er.message); c0.rerender(); });
+          return;
+        }
+        if (t0.getAttribute && t0.getAttribute('data-rnp') != null) {
+          var r2 = c0.rows[Number(t0.getAttribute('data-rnp'))]; if (!r2) return;
+          if (t0.checked) delete r2.noRcpt; else r2.noRcpt = true;
+          autoSave(box, 0); c0.preview();
+          return;
+        }
+      });
       box.addEventListener('change', function (e) {   // 영수증 인쇄 켜고 끄기
         var t = e.target, id = t.getAttribute && t.getAttribute('data-rp'); if (!id) return;
         var c = box._wk, ov = ovrOf(c.X, c.sun); ov[id] = ov[id] || {};
@@ -1104,6 +1271,34 @@ window.FinWeekly = (function () {
       box.addEventListener('click', function (e) {
         var c = box._wk, t = e.target;
         if (t.getAttribute('data-del') != null) { c.rows.splice(Number(t.getAttribute('data-del')), 1); autoSave(box, 0); c.rerender(); c.preview(); }
+        else if (t.getAttribute('data-rdel') != null) {
+          var pr = t.getAttribute('data-rdel').split(':'), rr = c.rows[Number(pr[0])];
+          if (!rr || !confirm('이 영수증을 이 줄에서 뗄까요?')) return;
+          rr.receipts.splice(Number(pr[1]), 1); if (!rr.receipts.length) { delete rr.receipts; delete rr.noRcpt; }
+          autoSave(box, 0); c.rerender(); c.preview();
+        }
+        // 다음 주로 넘기기 (2026-12-06 담임목사: "다음 주로 넘길 수 있는 기능이 있어야 합니다. 이번 주는 지출이 끝났습니다.")
+        else if (t.getAttribute('data-nextrow') != null) {
+          var ri = Number(t.getAttribute('data-nextrow')), row = c.rows[ri], nx = addDays(c.sun, 7);
+          if (!row) return;
+          if (!confirm('「' + (row.text || row.hang || '이 줄') + '」 ' + c.X.won(row.amount) + '원을 다음 주(' + weekName(nx) + ', ' + nx + ') 결의서로 넘길까요?')) return;
+          var copy = JSON.parse(JSON.stringify(row)); delete copy.k;
+          flushSave(box);
+          addToWeek(c.X, nx, { row: copy }).then(function () {
+            c.rows.splice(ri, 1); autoSave(box, 0); c.rerender(); c.preview();
+          }).catch(function (er) { alert('넘기지 못했습니다: ' + er.message); });
+        }
+        else if (t.getAttribute('data-next')) {
+          var pid = t.getAttribute('data-next'), nx2 = addDays(c.sun, 7);
+          if (!confirm('이 청원을 다음 주(' + weekName(nx2) + ', ' + nx2 + ') 결의서로 넘길까요? 영수증과 여기서 고친 내용도 함께 넘어갑니다.')) return;
+          flushSave(box);
+          var ov = ovrOf(c.X, c.sun), mine = ov[pid];
+          c.X.call('movePetition', { id: pid, week: nx2 }).then(function () {
+            if (!mine) return;
+            delete ov[pid];
+            autoSave(box, 0); return addToWeek(c.X, nx2, { overId: pid, over: mine });   // 이 주 저장은 한 번에 하나씩(자동 저장 줄을 탄다)
+          }).then(c.reload).catch(function (er) { alert('넘기지 못했습니다: ' + er.message); });
+        }
         else if (t.getAttribute('data-ok')) review(t.getAttribute('data-ok'), 'approved');
         else if (t.getAttribute('data-no')) { var why = prompt('돌려보내는 까닭을 적어 주세요(부장에게 보입니다).', ''); if (why != null) review(t.getAttribute('data-no'), 'rejected', why); }
         else if (t.getAttribute('data-drop')) { var why2 = prompt('이 청원을 결의서에서 뺄까요? 까닭을 적어 주세요(청원자에게 「결의서에서 뺌」으로 보입니다. 비워 둬도 됩니다).', ''); if (why2 != null) review(t.getAttribute('data-drop'), 'rejected', why2); }
@@ -1164,6 +1359,8 @@ window.FinWeekly = (function () {
     }
     d.X.save('petition_' + d.sun, JSON.stringify({ rows: d.rows, at: at, over: d.over || {}, order: d.order || [] })).then(function () {
       var st = box.querySelector('.wk-st'); if (st && box._wk && box._wk.sun === d.sun && !box._wkDirty && !lock.again) st.textContent = '저장됨 ' + at;
+      var on = state.online && state.online.sun === d.sun ? state.online.data : null;
+      if (on && d.sun === state.sunday && shouldSync(d.X, d.sun)) ledgerSync(d.X, d.sun, petRows(d.X, on));
       next();
     }).catch(function (er) {
       var st = box.querySelector('.wk-st');
@@ -1183,10 +1380,13 @@ window.FinWeekly = (function () {
   // 당회장 도장: 재정관리 ▸ 설정 ▸ 「당회장 도장」(app_settings.rcp_img_chair). 지출결의서 결재란 당회장 칸에 찍는다.
   function chairSeal(X) { return (X.M.settings || {}).rcp_img_chair || ''; }
   // 재정보고서 확인란 — 당회장 칸에 도장(2026-11-25 담임목사 지시)
+  // 결재선(설정 ▸ 결재선관리, 2026-12-07). 없으면 예전 그대로(결의서: 재정부장 · 당회장 / 보고서: 작성자 · 재정부장 · 당회장)
+  function apLine(X) { return window.FinReports ? window.FinReports.approvalLine(X.M) : { pet: ['재정부장', '당회장'], rep: ['작성자', '재정부장', '당회장'], seal: '당회장' }; }
   function signBox(X) {
     var seal = chairSeal(X);
-    return '<div class="wk-gap"></div><div class="wk-sub">확인</div><table class="wk-t wk-sign"><thead><tr><th>작성자</th><th>재정부장</th><th>당회장</th></tr></thead>' +
-      '<tbody><tr><td></td><td></td><td class="sl">' + (seal ? '<img class="seal" src="' + X.esc(seal) + '" alt="당회장 도장">' : '') + '</td></tr></tbody></table>';
+    var ap = apLine(X);
+    return '<div class="wk-gap"></div><div class="wk-sub">확인</div><table class="wk-t wk-sign"><thead><tr>' + ap.rep.map(function (x) { return '<th>' + X.esc(x) + '</th>'; }).join('') + '</tr></thead>' +
+      '<tbody><tr>' + ap.rep.map(function (x) { return x === ap.seal ? '<td class="sl">' + (seal ? '<img class="seal" src="' + X.esc(seal) + '" alt="' + X.esc(x) + ' 도장">' : '') + '</td>' : '<td></td>'; }).join('') + '</tr></tbody></table>';
   }
   function payLine(p, esc) {
     return p.pay_account ? '<div class="memo" style="font-size:.78rem;color:#565552">받는 계좌: ' + esc(p.pay_bank) + ' ' + esc(p.pay_account) + ' (예금주 ' + esc(p.pay_holder) + ')</div>' : '';
@@ -1216,7 +1416,7 @@ window.FinWeekly = (function () {
       html += '<div class="wk-page wk-pet">' +
         '<div class="ph"><div><div class="org"><img src="' + LOGO + '" alt="운평장로교회 로고">운평장로교회 재정부</div>' +
         '<h1>지출결의서</h1><div class="wk">' + sd.getFullYear() + '년 ' + weekName(sun) + (pages > 1 ? ' (' + (pp + 1) + '/' + pages + ')' : '') + '</div></div>' +
-        '<table class="ap"><tr><td class="k" rowspan="2">결<br>재</td><td>재정부장</td><td>당회장</td></tr><tr><td></td><td>' + (chairSeal(X) ? '<img class="seal" src="' + esc(chairSeal(X)) + '" alt="당회장 도장">' : '') + '</td></tr></table></div>' +
+        (function () { var ap = apLine(X); return '<table class="ap"><tr><td class="k" rowspan="2">결<br>재</td>' + ap.pet.map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr><tr>' + ap.pet.map(function (x) { return '<td>' + (x === ap.seal && chairSeal(X) ? '<img class="seal" src="' + esc(chairSeal(X)) + '" alt="' + esc(x) + ' 도장">' : '') + '</td>'; }).join('') + '</tr></table>'; })() + '</div>' +
         '<table class="wk-t"><colgroup><col style="width:21mm"><col style="width:34mm"><col><col style="width:22mm"><col style="width:14mm"><col style="width:31mm"></colgroup>' +
         '<thead><tr><th>관</th><th>항</th><th>지출내역</th><th>금액</th><th>집행률</th><th>비고</th></tr></thead><tbody>' + trs +
         // 2026-11-24 담임목사: 목록의 합계는 적는다(목록 금액을 쉽게 파악). 아래 「합 계 금」만 비워 둔다(수기로 더 적을 수 있게).
@@ -1230,9 +1430,22 @@ window.FinWeekly = (function () {
     return html;
   }
   // ── 영수증 첨부 쪽(세로 A4, 한 쪽에 2장) ──
+  // 직접 쓴 줄의 영수증 주소 → 서명 주소(보일 때만). 온라인 청원 영수증은 읽을 때 이미 바뀌어 온다.
+  var rsigMap = {};
+  function rsig(u) { return rsigMap[u] || u; }
+  function signDraftReceipts(rows, then) {
+    var need = [];
+    (rows || []).forEach(function (r) { if (String(r.src || '').indexOf('o:') === 0) return; (r.receipts || []).forEach(function (u) { if (!rsigMap[u]) need.push(u); }); });
+    if (!need.length || !(window.ChurchUpload && window.ChurchUpload.receiptUrls)) return;
+    window.ChurchUpload.receiptUrls(need).then(function (m) {
+      var got = false; Object.keys(m || {}).forEach(function (k) { rsigMap[k] = m[k]; got = true; });
+      need.forEach(function (u) { if (!rsigMap[u]) rsigMap[u] = u; });
+      if (got && then) then();
+    }).catch(function () { need.forEach(function (u) { rsigMap[u] = u; }); });
+  }
   function receiptPages(X, rows) {
     var won = X.won, esc = X.esc, items = [];
-    rows.forEach(function (r) { if (r.noRcpt) return; (r.receipts || []).forEach(function (u) { items.push({ u: u, r: r }); }); });   // 「영수증 인쇄」를 끈 줄은 뺀다
+    rows.forEach(function (r) { if (r.noRcpt) return; (r.receipts || []).forEach(function (u) { items.push({ u: rsig(u), r: r }); }); });   // 「영수증 인쇄」를 끈 줄은 뺀다
     var html = '';
     for (var i = 0; i < items.length; i += 2) {
       html += '<div class="wk-page wk-pet wk-rcp"><div class="rh">지출결의서 영수증 첨부 · ' + dt(state.sunday).getFullYear() + '년 ' + weekName(state.sunday) + '</div>' +
@@ -1532,5 +1745,5 @@ window.FinWeekly = (function () {
     });
   }
 
-  return { render: render, renderRecurring: renderRecurring, renderDepts: renderDepts };
+  return { render: render, renderRecurring: renderRecurring, renderDepts: renderDepts, planWeek: planWeek, applyPlan: applyPlan, sundayOf: sundayOf, weekName: weekName, SYNC_FROM: SYNC_FROM, setWeek: function (s) { state.sunday = sundayOf(s); } };
 })();

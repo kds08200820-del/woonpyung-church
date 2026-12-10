@@ -143,7 +143,10 @@
       } else {
         const s = duesSummary(me.dues, me.rate);
         if (J.justJoined) h += `<div class="mj-welcome"><b>정회원으로 가입되었습니다.</b> 회비는 1년에 10만 원(월 1만 원)입니다. 아래 「회비 내기」에서 토스로 보내시거나 계좌로 보내 주세요. 납부일을 정해 두시면 날짜가 지났을 때 알려 드립니다.</div>`;
+        // 정회원은 회기와 상관없이 이어진다(회칙 제4조 ④) — 이 회기 전에 가입했으면 "지난 회기에서 이어짐"을 보인다
+        const carried = m.approved_at && me.from && String(m.approved_at).slice(0, 10) < String(me.from).slice(0, 10);
         h += `<p class="ms-member-me">구제선교위원회 정회원이십니다${m.exec ? " · 실행위원" : ""}.</p>
+          <p class="ms-form-hint mj-carry">${carried ? "지난 회기 정회원 자격이 이번 회기에도 그대로 이어졌습니다. " : ""}정회원은 탈퇴하지 않는 한 다음 회기에도 자격이 그대로 이어집니다(회칙 제4조 ④). 회비는 회기마다 새로 냅니다.</p>
           <div class="mj-mine">
             <h4>${esc(me.year)}년도 회비 <small class="ms-names-who">(${dot(me.from)} ~ ${dot(me.to)} · 회계가 확인한 것)</small></h4>
             ${duesStrip(me.dues)}

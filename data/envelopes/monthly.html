@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<title>운평장로교회 월정 헌금봉투 (1년용 · 105×220mm)</title>
+<style>
+  /* 매주 헌금봉투 — 매주 드리는 분용, 1년 동안 한 봉투 (2026-12-07 담임목사: "어떤 사람은 매주 십일조를 하기도 합니다" → 「1년 봉투 만들기」)
+     · 월정 봉투와 같은 크기 · 같은 스티커 자리. 표만 다르다: 달마다 한 줄, 그 줄을 1주 ~ 5주 다섯 칸(그 달 몇째 주일)으로 나눈다.
+     · 칸 오른쪽 위 작은 네모 = 재정부 확인(✓ 또는 도장).
+     · 띠는 「매주 헌금」(「주정헌금」은 헌금 계정 이름이라 헷갈려 쓰지 않음).
+  (아래는 월정 봉투 설명)
+     · 십일조 · 건축헌금 · 선교헌금 세 가지(이 파일 한 장 = 한 항목, 3쪽).
+     · 맨 위 띠는 「월정 헌금」만 크게.
+     · 이름 · 배우자 · QR 은 스티커 한 장(65×34mm, A4 24칸 라벨지)으로 붙인다 — 재정관리 ▸ 봉투 스티커 에서 뽑는다.
+       스티커 자리는 붙일 때 조금 어긋나도 되도록 67×36mm. 스티커가 없으면 그 자리에 이름(배우자)을 손으로 적는다.
+     · 매달 그 달 줄에 금액과 드린 날을 적어 내고, 재정부는 「확인」 칸에 도장을 찍어 돌려준다.
+     · 금액은 넓은 칸에 자유롭게 적는다(숫자 칸을 나누면 작아져 어르신들이 쓰기 어렵다).
+     크기: 인쇄소 규격 소봉투 105×220mm. */
+  @page { size: 100mm 190mm; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet { position: relative; width: 100mm; height: 190mm; padding: 22.5mm 6mm 0; overflow: hidden; background: #fff; page-break-after: always; }
+  .sheet:last-child { page-break-after: auto; }
+  .mk { position: absolute; width: 4mm; height: 4mm; background: #111; }
+  .mk.tl { top: 18mm; left: 3mm; } .mk.tr { top: 18mm; right: 3mm; }
+  .mk.bl { bottom: 3mm; left: 3mm; } .mk.br { bottom: 3mm; right: 3mm; border-radius: 50%; }
+  .band { background: #fff; color: #111; border-top: .7mm solid #111; border-bottom: .7mm solid #111; text-align: center; font-size: 6.4mm; font-weight: 700; letter-spacing: 2.2mm; padding: .8mm 0 1mm 2.2mm; line-height: 1.15; }
+  .title { display: flex; align-items: baseline; gap: 1.4mm; border-bottom: .45mm solid #111; padding: 1.6mm 0 1.2mm; }
+  .title .it { font-size: 7.6mm; font-weight: 700; letter-spacing: .4mm; line-height: 1; }
+  .title .sub { font-size: 3.4mm; font-weight: 700; color: #333; }
+  .lab { font-size: 3.4mm; font-weight: 700; white-space: nowrap; }
+  .boxes { display: inline-flex; }
+  .boxes i { display: inline-block; width: 6mm; height: 6.8mm; border: .3mm solid #333; margin-right: -.3mm; }
+  .stk { width: 62mm; height: 31mm; margin: 1.8mm auto 0; border: .4mm dashed #777; border-radius: 1.5mm; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #898885; font-size: 2.5mm; line-height: 1.5; }
+  .stk b { font-size: 3.6mm; color: #565552; letter-spacing: .2mm; }
+  .verse { font-size: 2.6mm; color: #565552; text-align: center; margin-top: 1.6mm; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1.4mm; table-layout: fixed; }
+  th { font-size: 3mm; font-weight: 700; background: #EDEDED; border: .3mm solid #333; padding: 1mm 0; text-align: center; }
+  td { border: .3mm solid #333; height: 7.2mm; }
+  td.m { text-align: center; font-size: 3.3mm; font-weight: 700; background: #F6F6F6; }
+  td.amt { position: relative; }
+  td.amt::after { content: "원"; position: absolute; right: 1.4mm; bottom: 1mm; font-size: 2.6mm; color: #565552; }
+  td.d { text-align: center; font-size: 2.6mm; color: #565552; }
+  td.ok { background: #FAFAFA; }
+  tr.q td { border-top: .6mm solid #111; }
+  td.w { position: relative; height: 7.2mm; }
+  td.w::before { content: ""; position: absolute; top: .7mm; right: .7mm; width: 2.4mm; height: 2.4mm; border: .25mm solid #898885; }
+  th.wk { font-size: 2.7mm; }
+  .foot { margin-top: 1.3mm; font-size: 2.3mm; color: #565552; line-height: 1.45; }
+  .foot b { color: #111; }
+  .church { position: absolute; left: 0; right: 0; bottom: 5.6mm; display: flex; align-items: center; justify-content: center; gap: 2mm; font-size: 3.1mm; font-weight: 700; letter-spacing: .5mm; border-top: .3mm solid #111; margin: 0 9mm; padding-top: 1.2mm; }
+  .church img { height: 5mm; }
+  @media screen { body { background: #E9E8E5; padding: 10mm; } .sheet { box-shadow: 0 2mm 6mm rgba(0,0,0,.2); margin: 0 auto 10mm; } }
+</style>
+<style id="big220">
+  @page { size: 105mm 220mm; margin: 0; }
+  .sheet { width: 105mm; height: 220mm; padding: 22.5mm 5.5mm 0; }
+  .band { font-size: 8.6mm; letter-spacing: 2.4mm; padding: 1mm 0 1.2mm 2.4mm; }
+  .lab { font-size: 4.8mm; color: #111; }
+  .row { margin-top: 2.2mm; gap: 2mm; }
+  .boxes i, .nb i, .nb.big i { width: 11mm; height: 11mm; }
+  .boxes i.fill, .nb i.fill, .nb.big i.fill { font-style: normal; font-weight: 700; text-align: center; color: #111; font-size: 6mm; line-height: 10.4mm; }
+  .title .boxes i, .boxes.yr i { width: 8mm; height: 9.4mm; }
+  .title .boxes i.fill, .boxes.yr i.fill { font-size: 6mm; line-height: 8.8mm; }
+  .opt { font-size: 4.6mm; font-weight: 700; gap: 1.6mm; margin-right: 3mm; }
+  .opt .cb { width: 5.6mm; height: 5.6mm; }
+  .hint2 { font-size: 3.2mm; }
+  th { font-size: 4.2mm; color: #111; }
+  .foot { font-size: 3.1mm; word-break: keep-all; }
+  table th:first-child { white-space: nowrap; }
+  .church { bottom: 5mm; font-size: 4.9mm; }
+  .church img { height: 8.4mm; }
+  /* 실제 인쇄에서 양옆 약 5.5mm 가 잘림(2026-12-07 담임목사 사진) — 글 · 선 · 네 귀퉁이 표시를 모두 가장자리에서 7mm 넘게 안쪽으로 */
+  .sheet { padding-left: 8.5mm; padding-right: 8.5mm; }
+  .mk.tl, .mk.bl { left: 7.5mm; } .mk.tr, .mk.br { right: 7.5mm; }
+  .church { left: 11.5mm; right: 11.5mm; letter-spacing: 0; white-space: nowrap; gap: 1.6mm; font-size: 4.75mm; }
+  .opt { margin-right: 1.2mm; }
+  .sheet > .foot[style] { left: 8.5mm !important; right: 8.5mm !important; }
+
+  .title { padding: 2mm 0 1.4mm; }
+  .title .it { font-size: 9mm; }
+  .title .sub { font-size: 4.8mm; }
+  .stk { width: 78mm; height: 34mm; margin-top: 2mm; font-size: 3.4mm; }
+  .stk b { font-size: 4.6mm; }
+  .stk-nm { font-size: 9mm; font-weight: 700; letter-spacing: 1mm; line-height: 1.5; text-align: center; }
+  table { margin-top: 2mm; }
+  th, th.wk { font-size: 4.2mm; padding: 1mm 0; }
+  td, td.w { height: 8.25mm; }
+  td.m { font-size: 4.8mm; }
+  td.w::before { width: 3mm; height: 3mm; }
+  colgroup col:first-child { width: 13mm !important; }
+  </style>
+<style id="finbox"></style>
+<style id="acct">
+  .acct { display: flex; justify-content: center; align-items: baseline; column-gap: 3mm; margin-top: 1mm; line-height: 1.2; white-space: nowrap; }
+  .acct span { font-size: 3.8mm; font-weight: 700; }
+  .acct b { font-size: 5mm; letter-spacing: .2mm; }
+  td, td.w { height: 7.8mm; }</style>
+</head>
+<body>
+<div class="sheet">
+  <span class="mk tl"></span><span class="mk tr"></span><span class="mk bl"></span><span class="mk br"></span>
+  <div class="band">월정 헌금</div>
+  <div class="title"><span class="it">십일조</span><span class="sub">봉투</span><span style="margin-left:auto" class="boxes"><i></i><i></i></span><span class="lab">년</span></div>
+  <div class="stk"><b>이름 · QR 스티커 붙이는 곳</b>스티커가 없으면 이름(배우자)을 적어 주세요</div>
+  <table>
+    <colgroup><col style="width:13mm"><col><col><col><col><col></colgroup>
+    <thead><tr><th>월</th><th class="wk">1주</th><th class="wk">2주</th><th class="wk">3주</th><th class="wk">4주</th><th class="wk">5주</th></tr></thead>
+    <tbody>
+      <tr><td class="m">1월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">2월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">3월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">4월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">5월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">6월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">7월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">8월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">9월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">10월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">11월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">12월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+    </tbody>
+  </table>
+  <div class="foot">· 드린 주일 칸에 <b>금액</b>을 적어 주세요. □는 재정부 확인(O · V).</div>
+  <div class="acct"><span>온라인 헌금</span><b>농협 351-1344-7987-23</b></div>
+  <div class="church"><img src="/images/finance-logo-bw.png" alt="">대한예수교장로회 운평장로교회</div>
+</div>
+<div class="sheet">
+  <span class="mk tl"></span><span class="mk tr"></span><span class="mk bl"></span><span class="mk br"></span>
+  <div class="band">월정 헌금</div>
+  <div class="title"><span class="it">건축헌금</span><span class="sub">봉투</span><span style="margin-left:auto" class="boxes"><i></i><i></i></span><span class="lab">년</span></div>
+  <div class="stk"><b>이름 · QR 스티커 붙이는 곳</b>스티커가 없으면 이름(배우자)을 적어 주세요</div>
+  <table>
+    <colgroup><col style="width:13mm"><col><col><col><col><col></colgroup>
+    <thead><tr><th>월</th><th class="wk">1주</th><th class="wk">2주</th><th class="wk">3주</th><th class="wk">4주</th><th class="wk">5주</th></tr></thead>
+    <tbody>
+      <tr><td class="m">1월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">2월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">3월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">4월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">5월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">6월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">7월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">8월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">9월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">10월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">11월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">12월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+    </tbody>
+  </table>
+  <div class="foot">· 드린 주일 칸에 <b>금액</b>을 적어 주세요. □는 재정부 확인(O · V).</div>
+  <div class="acct"><span>온라인 헌금</span><b>농협 351-1344-7987-23</b></div>
+  <div class="church"><img src="/images/finance-logo-bw.png" alt="">대한예수교장로회 운평장로교회</div>
+</div>
+<div class="sheet">
+  <span class="mk tl"></span><span class="mk tr"></span><span class="mk bl"></span><span class="mk br"></span>
+  <div class="band">월정 헌금</div>
+  <div class="title"><span class="it">선교헌금</span><span class="sub">봉투</span><span style="margin-left:auto" class="boxes"><i></i><i></i></span><span class="lab">년</span></div>
+  <div class="stk"><b>이름 · QR 스티커 붙이는 곳</b>스티커가 없으면 이름(배우자)을 적어 주세요</div>
+  <table>
+    <colgroup><col style="width:13mm"><col><col><col><col><col></colgroup>
+    <thead><tr><th>월</th><th class="wk">1주</th><th class="wk">2주</th><th class="wk">3주</th><th class="wk">4주</th><th class="wk">5주</th></tr></thead>
+    <tbody>
+      <tr><td class="m">1월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">2월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">3월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">4월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">5월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">6월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">7월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">8월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">9월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr class="q"><td class="m">10월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">11월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+      <tr><td class="m">12월</td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td><td class="w"></td></tr>
+    </tbody>
+  </table>
+  <div class="foot">· 드린 주일 칸에 <b>금액</b>을 적어 주세요. □는 재정부 확인(O · V).</div>
+  <div class="acct"><span>온라인 헌금</span><b>농협 351-1344-7987-23</b></div>
+  <div class="church"><img src="/images/finance-logo-bw.png" alt="">대한예수교장로회 운평장로교회</div>
+</div>
+</body>
+</html>

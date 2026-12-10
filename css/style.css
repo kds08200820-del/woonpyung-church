@@ -2347,3 +2347,45 @@ body.management-ui .af-shell.af-home #afPanel, .af-shell.af-home #afPanel { max-
   .hp-today .hp-wbox em { margin-top: 2px; }
 }
 @media (max-width: 1000px) { .hp, .af-hp { height: auto; } }
+
+/* =====================================================================
+   움직임 최소화 (2026-12-06 담임목사: "홈페이지가 너무 인터렉티브하게 움직여대니 불편합니다. 움직임을 최소화해 주세요.")
+   남기는 것: 링크 · 단추에 마우스를 올릴 때 색 · 밑줄 · 그림자 · 테두리가 바뀌는 정도. 자리를 옮기거나 커지는 움직임은 모두 멈춘다.
+   신앙정원(garden.html) 화면 안의 움직임은 garden.css 에 있어 그대로다.
+   ===================================================================== */
+html { scroll-behavior: auto; }
+/* 첫 화면 칸: 넓어지고 좁아짐 · 사진 확대 · 원 확대 · 나무 흔들림 · 마우스 따라 움직임 */
+.hp-panel, .hp-bg, .hp-veil, .hp-plant, .hp-ring, .hp-reveal { transition: none !important; }
+.hp:hover .hp-panel, .hp .hp-panel:hover, .hp .hp-panel:focus-visible { flex-grow: 1 !important; }
+.hp-bg, .hp-panel:hover .hp-bg { transform: none !important; }
+.hp-dash:hover .hp-ring { transform: none !important; }
+.hp-plant, .hp-plant img, .hp-garden:hover .hp-plant img { animation: none !important; transform: none !important; }
+/* 첫 화면 위쪽(예배 안내): 글자가 떠오르며 나타남 · 아래 화살표 튕김 · 슬라이드 바뀔 때 흐려짐 */
+.hero-since, .hero-title, .hero-sub, .hero-verse { animation: none !important; opacity: 1 !important; transform: none !important; }
+.hero-scroll { animation: none !important; }
+.hero-slide, .hn-slide { transition: none !important; }
+/* 스크롤할 때 아래에서 떠오르며 나타남 */
+.reveal, .reveal.visible { opacity: 1 !important; transform: none !important; transition: none !important; }
+/* 카드 · 단추에 마우스를 올리면 들썩이거나 커지거나 기울어짐 → 색 · 그림자만 */
+.servant-card:hover, .worship-card:hover, .qt-card-today:hover, .bulletin-card:hover, .mission-card:hover, .entry-card:hover,
+.community-card:hover, .group-card:hover, .region-card-link:hover, .story-card:hover, .album-card:hover, .board-item:hover,
+.post-images a:hover img, .info-card-link:hover, .book-cover-clickable:hover, .book-cover-clickable:focus-visible,
+.book-preview-btn:hover, .book-buy-btn:hover, .book-store-btn:hover, .qt-listen-btn:hover, .askai-form button:hover { transform: none !important; }
+.servant-card, .worship-card, .qt-card-today, .bulletin-card, .mission-card, .entry-card, .community-card, .group-card, .region-card-link,
+.story-card, .album-card, .board-item, .post-images img, .info-card-link, .book-cover-clickable, .book-preview-btn, .book-buy-btn,
+.book-store-btn, .qt-listen-btn { transition-property: color, background-color, border-color, box-shadow !important; }
+/* 위 메뉴 펼침: 미끄러지며 나타남 → 바로 */
+/*   가운데 맞춤 밀기는 넓은 화면에서만 — 휴대폰 서랍에서는 하위 메뉴가 왼쪽 밖으로 밀려 안 보였다(2026-12-07) */
+.nav-dropdown { transition: none !important; }
+@media (min-width: 761px) {
+  #header:not(.hdr-drawer) .nav-dropdown, #header:not(.hdr-drawer) .nav-item.has-sub:hover .nav-dropdown { transform: translateX(-50%) !important; }
+}
+/* 창 · 알림: 튀어 오르며 나타남 → 바로 */
+.modal-backdrop, .modal-box, .install-bar, .ig-heartburst.go, .igv-heartburst.go { animation: none !important; }
+
+/* 첫 화면 「나의 신앙정원」 — 휴대폰에서는 알림 상자(오늘의 예배 · QT · 영상 · 이슈)가 나무를 가리지 않게,
+   나무를 배경이 아니라 상자들 아래 따로 놓는다 (2026-12-07 담임목사: "나무를 따로 보여지도록") */
+@media (max-width: 720px) {
+  .hp-garden { min-height: 0; justify-content: flex-start; padding-bottom: 0; }
+  .hp-garden .hp-stage { position: relative; inset: auto; z-index: 0; order: 1; margin: 18px -20px 0; padding-top: 10px; }
+}

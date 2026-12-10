@@ -8,7 +8,7 @@
  *  비어 있어 아무것도 안 열린다). 그래서 화면 안에서는 항상 rid(=교적ID,
  *  없으면 불러온 순번)로 사람을 찾는다.
  */
-console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승인 · 돌려보냄)');
+console.log('[gyojeok.js] v20261201oj1 (오직 교적처럼: 홈 · 성도관리 · 출석 · 심방 · 가계도 · 권한 관리)');
 
 (function () {
   var root = document.getElementById('gjRoot');
@@ -26,7 +26,7 @@ console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승�
   function tagRids(list) { list.forEach(function (m, i) { m._rid = String(m['교적ID'] != null && m['교적ID'] !== '' ? m['교적ID'] : 'i' + i); }); return list; }
   function byRid(list, rid) { for (var i = 0; i < list.length; i++) if (list[i]._rid === rid) return list[i]; return null; }
 
-  var tries = 0, tab = 'access';
+  var tries = 0, tab = 'home';
   function boot() {
     if (!window.FINANCE_API_URL) { root.innerHTML = msgCard('준비 중', '재정 API가 설정되지 않았습니다.'); return; }
     if (!(window.WPF && WPF.token())) {
@@ -36,13 +36,17 @@ console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승�
     render();
   }
   function render() {
-    root.innerHTML = '<div class="fin-tabs"><button data-t="access">권한 관리</button><button data-t="members">교적 명단</button><button data-t="family">가계도</button></div><div id="gjPanel"></div>';
+    var X = window.GJX && GJX.ext;   // js/gyojeok-ohjic.js (오직 교적처럼) 가 있으면 홈·출석·심방 탭을 더한다
+    if (!X && (tab === 'home' || tab === 'attend' || tab === 'visit')) tab = 'members';
+    root.innerHTML = '<div class="fin-tabs">' + (X ? '<button data-t="home">홈</button>' : '') + '<button data-t="members">성도관리</button>' + (X ? '<button data-t="attend">출석</button><button data-t="visit">심방</button>' : '') + '<button data-t="family">가계도</button><button data-t="access">권한 관리</button></div><div id="gjPanel"></div>';
     Array.prototype.forEach.call(root.querySelectorAll('.fin-tabs button'), function (b) {
       if (b.dataset.t === tab) b.classList.add('active');
       b.onclick = function () { tab = b.dataset.t; render(); };
     });
     var p = document.getElementById('gjPanel');
-    if (tab === 'access') renderAccess(p); else if (tab === 'family') renderFamily(p); else renderMembers(p);
+    if (tab === 'access') renderAccess(p); else if (tab === 'family') renderFamily(p);
+    else if (X && tab === 'home') X.home(p); else if (X && tab === 'attend') X.attend(p); else if (X && tab === 'visit') X.visit(p);
+    else renderMembers(p);
   }
 
   /* ── 권한 관리: 정/준회원·교적연결 + 관리자/재정권한 ── */
@@ -262,6 +266,7 @@ console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승�
   /* ── 교적 명단 ── */
   var ALL = [];
   function renderMembers(panel) {
+    if (window.GJX && GJX.ext && panel) { if (tab !== 'members') { render(); return; } return GJX.ext.members(panel); }   // 오직식 성도관리(그룹 막대·교인구분·보기옵션). 다른 탭에서 고쳤으면 그 탭을 다시 그린다
     loading(panel);
     WPF.call('listGyojeok').then(function (r) {
       var ms = (r.members || []).filter(function (m) { return m['이름']; });
@@ -390,6 +395,15 @@ console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승�
     ['세대주', '세대주', 'text'], ['세대주와 관계', '관계', 'text'], ['배우자', '배우자', 'text'],
     ['구역/부서', '그룹', 'text'], ['회원상태', '회원상태', 'status'], ['주소', '주소', 'text']
   ];
+  // 오직 교적카드 칸(20261201_0900) — SQL 실행 뒤에만 보인다('교인구분' 키가 있을 때)
+  var MTYPE_OPTS = ['교인', '미분류', '비교인', '소천'];
+  var OJ_FIELDS = [
+    ['교인구분', '교인구분', 'mtype'], ['이메일', '이메일', 'text'], ['영문이름', '영문이름', 'text'], ['혈액형', '혈액형', 'text'],
+    ['집 전화', '전화번호', 'tel'], ['결혼상태', '결혼상태', 'marry'], ['결혼기념일', '결혼기념일', 'date'], ['환영일', '환영일', 'date'],
+    ['인도자', '인도자', 'text'], ['임직교회', '임직교회', 'text'], ['집례교회', '집례교회', 'text'], ['집례자', '집례자', 'text'],
+    ['이전교회(교회·직분·봉사)', '이전교회', 'long'], ['직장(업종·직장명·직위)', '직장', 'long'], ['학교(학교명·학년·반)', '학교', 'long'],
+    ['차량(차종·번호)', '차량', 'text'], ['개인 특이사항', '특이사항', 'long'], ['보안 특이사항(관리자만)', '보안특이사항', 'long']
+  ];
   var GRADE_OPTS = ['원입', '학습', '세례', '입교', '유아세례', '안수'];
   var ROLE_OPTS = ['담임목사', '원로목사', '장로', '원로장로', '안수집사', '권사', '은퇴권사', '집사', '권찰', '성도'];
   // 주일학교 직분(대시보드 권한·학생 명단과 연동).
@@ -449,10 +463,26 @@ console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승�
   }
   function eduLabel(r) { return esc(r.title) + (r.cohort ? ' · ' + esc(r.cohort) : '') + (r.class_name ? ' · ' + esc(r.class_name) : ''); }
 
+  // 헌금봉투 QR — 교적에 정해 둔 고유번호(2026-12-07 담임목사: "개인 또는 부부의 qr은 고유 데이터로 교적에서 관리")
+  function showQr(el, cur) {
+    if (!el || !cur['QR번호'] || !window.FinSticker) return;
+    function mem(x) { return { name: x['이름'], key: x['매칭키'], qr: x['QR번호'], spouse: x['배우자'], spouseKey: x['배우자매칭키'], head: x['세대주'], rel: x['관계'] }; }
+    var me = mem(cur), sp = FinSticker._t.spouseOf(ALL.map(mem), me);
+    var list = [['개인', me, null]]; if (sp && sp.qr) list.push(['부부', me, sp]);
+    var lib = window.qrcode ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    lib.then(function () { return Promise.all(list.map(function (x) { return FinSticker._t.payload(x[1], x[2]); })); }).then(function (codes) {
+      el.innerHTML = '<div style="color:#898885;font-size:.85rem;margin-bottom:5px">헌금봉투 QR (교적 고유번호 — 이름 · 생년월일을 고쳐도 바뀌지 않습니다)</div><div style="display:flex;gap:22px;flex-wrap:wrap">' + codes.map(function (c, i) {
+        var q = window.qrcode(0, 'M'); q.addData(c); q.make();
+        var who = list[i][2] ? list[i][1].name + ' · ' + list[i][2].name : list[i][1].name;
+        return '<div style="text-align:center"><div style="width:92px;height:92px;margin:auto">' + q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }) + '</div><div style="font-size:.82rem;margin-top:4px"><b>' + list[i][0] + '</b> ' + esc(who) + '</div><div style="font-size:.7rem;color:#898885;font-family:monospace">' + esc(c.slice(5)) + '</div></div>';
+      }).join('') + '</div>';
+    }).catch(function () { el.innerHTML = '<small style="color:#898885">QR 을 만들지 못했습니다(인터넷 연결 확인).</small>'; });
+  }
+
   function showDetail(m) {
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:9999;padding:24px 16px;overflow:auto';
-    ov.innerHTML = '<div class="fin-card" id="gd_box" style="max-width:580px;width:100%;background:#fff;margin:auto"></div>';
+    ov.innerHTML = '<div class="fin-card" id="gd_box" style="max-width:760px;width:100%;background:#fff;margin:auto"></div>';
     document.body.appendChild(ov);
     var box = ov.querySelector('#gd_box');
     function close() { ov.remove(); }
@@ -474,13 +504,17 @@ console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승�
         '</div><div style="flex:1;min-width:240px">' +
         row('세대주', cur['세대주']) + row('세대주와 관계', cur['관계']) + row('배우자', cur['배우자']) + row('회원상태', cur['회원상태']) + row('임직일', cur['임직일']) + row('주일학교', cur['주일학교']) +
         '</div></div>' + (cur['주소'] ? row('주소', cur['주소']) : '') + (groupsOf(cur).length ? '<div style="margin-top:12px"><div style="color:#898885;font-size:.85rem;margin-bottom:5px">소속 그룹</div>' + groupsOf(cur).map(function (g) { return '<span class="fin-pill" style="background:#F9F8F5;color:#62615E;margin:0 6px 6px 0;display:inline-block">' + esc(g) + '</span>'; }).join('') + '</div>' : '') +
+        '<div id="gd_qr" style="margin-top:12px"></div>' +
         '<div id="gd_edu" style="margin-top:12px"></div>' +
         '<div id="gd_class" style="margin-top:12px"></div>' +
+        '<div id="gd_more" style="margin-top:14px"></div>' +
         '<div style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="color:var(--accent,#111111)">가족 관계</b><button class="btn btn-line" id="gd_family" style="padding:3px 12px;font-size:.8rem">👪 가족 구성/수정</button></div><div style="overflow:auto;margin-top:6px"><table class="fin-table" style="font-size:.86rem"><thead><tr><th>이름</th><th>관계</th><th>생년월일</th><th>직책</th></tr></thead><tbody>' + famRows + '</tbody></table></div></div>';
       box.querySelector('#gd_close').onclick = close;
       box.querySelector('#gd_edit').onclick = function () { editMode(cur); };
       box.querySelector('#gd_del').onclick = function () { showDelete(cur, function () { close(); renderMembers(document.getElementById('gjPanel')); }); };
       box.querySelector('#gd_family').onclick = function () { familyMode(cur); };
+      showQr(box.querySelector('#gd_qr'), cur);
+      if (window.GJX && GJX.ext) GJX.ext.detailTabs(box.querySelector('#gd_more'), cur, close);
       Array.prototype.forEach.call(box.querySelectorAll('.gd-fam'), function (a) { a.onclick = function (e) { e.preventDefault(); var f = byRid(ALL, a.dataset.rid); if (f) viewMode(f); }; });
       loadOngoingEdu().then(function () {
         var el = box.querySelector('#gd_edu'); if (!el) return;
@@ -511,15 +545,18 @@ console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승�
         else if (type === 'role') ctrl = '<select data-col="' + col + '">' + selOpts(ROLE_OPTS, v) + '</select>';
         else if (type === 'ssrole') ctrl = '<select data-col="' + col + '">' + selOpts(SS_OPTS, v) + '</select>';
         else if (type === 'status') ctrl = '<select data-col="' + col + '">' + selOpts(STATUS_OPTS, v) + '</select>';
+        else if (type === 'mtype') ctrl = '<select data-col="' + col + '">' + MTYPE_OPTS.map(function (o) { return '<option' + (o === (v || '교인') ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>';
+        else if (type === 'marry') ctrl = '<select data-col="' + col + '">' + selOpts(['기혼', '미혼', '사별', '이혼', '재혼'], v) + '</select>';
+        else if (type === 'long') ctrl = '<textarea data-col="' + col + '" rows="2" style="width:100%;padding:8px 10px;border:1px solid #F4F3F0;border-radius:2px;font:inherit">' + esc(v) + '</textarea>';
         else ctrl = '<input type="text" data-col="' + col + '" value="' + esc(v) + '"' + (type === 'tel' ? ' inputmode="numeric"' : '') + (type === 'birth' ? ' placeholder="예: 1981-08-19"' : '') + (type === 'date' ? ' placeholder="예: 2010-03-21"' : '') + '>';
-        return '<div class="af-field"><label>' + esc(label) + '</label>' + ctrl + '</div>';
+        return '<div class="af-field"' + (type === 'long' ? ' style="grid-column:1/-1"' : '') + '><label>' + esc(label) + '</label>' + ctrl + '</div>';
       }
       box.innerHTML =
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0;color:var(--accent,#111111)">교적 수정 — ' + esc(cur['이름']) + '</h3><button class="btn btn-line" id="gd_cancel" style="padding:4px 12px">취소</button></div>' +
         '<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px">' +
         '<div style="text-align:center"><div id="gd_drop" style="border:2px dashed #D9D8D5;border-radius:2px;padding:10px;cursor:pointer;transition:.15s"><div id="gd_photo">' + avatar(cur, 96) + '</div><div style="font-size:.7rem;color:#A7A6A3;margin-top:6px;line-height:1.4">사진을 여기로<br>드래그하세요</div></div><div style="margin-top:8px"><input type="file" id="gd_file" accept="image/*" style="display:none"><button type="button" class="btn btn-line" id="gd_upbtn" style="padding:4px 10px;font-size:.8rem">📷 사진 선택</button></div><input type="hidden" data-col="사진" id="gd_photourl" value="' + esc(photoUrl(cur)) + '"><div id="gd_upmsg" style="font-size:.76rem;color:#898885;margin-top:4px"></div></div>' +
         '<div class="fin-grid" style="flex:1;min-width:260px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">' +
-        EDIT_FIELDS.concat('등록일' in cur ? REG_FIELDS : []).map(function (f) { return inp(f[0], f[1], f[2]); }).join('') +
+        EDIT_FIELDS.concat('등록일' in cur ? REG_FIELDS : []).concat('교인구분' in cur ? OJ_FIELDS : []).map(function (f) { return inp(f[0], f[1], f[2]); }).join('') +
         '</div></div>' +
         '<div style="margin-bottom:12px;border-top:1px solid #F9F8F5;padding-top:12px;display:flex;gap:18px;flex-wrap:wrap;align-items:center">' +
         '<label class="sw"><input type="checkbox" id="gd_ishead"' + (fIsHead ? ' checked' : '') + '> ⌂ 세대주(본인이 세대주)</label>' +
@@ -937,6 +974,14 @@ console.log('[gyojeok.js] v20261124mm1 (권한 관리: 교적 인증 신청 승�
     }
     load();
   }
+
+  // js/gyojeok-ohjic.js 가 쓰는 공용 도구(같은 화면의 명단 ALL·상세창·추가·보관함을 그대로 쓴다)
+  window.GJX = window.GJX || {};
+  GJX.esc = esc; GJX.birthOf = birthOf; GJX.fmtPhone = fmtPhone; GJX.msgCard = msgCard; GJX.loading = loading;
+  GJX.tagRids = tagRids; GJX.byRid = byRid; GJX.groupsOf = groupsOf; GJX.avatar = avatar; GJX.token = sbToken;
+  GJX.setAll = function (list) { ALL = list; }; GJX.getAll = function () { return ALL; };
+  GJX.showDetail = showDetail; GJX.showAdd = showAddMember; GJX.showTrash = showTrash; GJX.linkCheck = linkCheckBox;
+  GJX.go = function (t) { tab = t; render(); };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

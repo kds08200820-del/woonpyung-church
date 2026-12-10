@@ -1550,7 +1550,8 @@ document.querySelectorAll(".qna-q").forEach((btn) => {
     slides[i].classList.add("is-active");
     if (dots[i]) dots[i].classList.add("active");
   }
-  function start() { stop(); if (!reduce && slides.length > 1) timer = setInterval(() => go(i + 1), 5200); }
+  // 2026-12-06 담임목사: 움직임 최소화 → 슬라이드는 저절로 넘기지 않는다(점 · 밀기로만)
+  function start() { stop(); }
   function stop() { if (timer) { clearInterval(timer); timer = null; } }
 
   build();

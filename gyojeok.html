@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261111m19" />
+  <link rel="stylesheet" href="css/style.css?v=20261207menu1" />
   <style>
     .fin-wrap{max-width:1280px}
     .fin-tabs{display:flex;gap:6px;border-bottom:2px solid var(--line,#F5F4F1);margin:8px 0 20px;flex-wrap:wrap}
@@ -36,6 +36,63 @@
     .sw input{width:16px;height:16px}
     .af-field label{display:block;font-size:.8rem;color:var(--ink-soft,#898885);margin-bottom:4px}
     .af-field input,.af-field select{width:100%;padding:8px 10px;border:1px solid #F4F3F0;border-radius:2px;font:inherit}
+    /* 오직 교적처럼(2026-12-01) */
+    .oj-sub{color:var(--ink-soft,#898885);font-size:.85rem;margin:0 0 10px}
+    .oj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+    .oj-w{background:#fff;border:1px solid var(--line,#F5F4F1);border-radius:2px;min-height:190px;display:flex;flex-direction:column}
+    .oj-wh{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid #F5F4F1}
+    .oj-wh small{font-weight:400;color:var(--ink-soft,#898885)}
+    .oj-wb{padding:10px 14px;flex:1;max-height:260px;overflow:auto}
+    .oj-empty{color:#A7A6A3;text-align:center;padding:26px 0;font-size:.86rem;margin:0}
+    .oj-note{color:var(--ink-soft,#898885);font-size:.8rem;margin:6px 0}
+    .oj-list{list-style:none;margin:0;padding:0}
+    .oj-list li{padding:6px 0;border-bottom:1px solid #FAF9F6;font-size:.9rem}
+    .oj-list li>span{float:right;color:var(--ink-soft,#898885);font-size:.8rem}
+    .oj-body{clear:both;color:#4F4E4B;font-size:.84rem;margin-top:3px;white-space:pre-wrap}
+    a.oj-nm{color:var(--accent,#111111);font-weight:700;text-decoration:none;border-bottom:1px dashed #ABAAA7}
+    .oj-stat{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px;padding:14px 0}
+    .oj-stat b{display:block;font-size:1.5rem}.oj-stat span{font-size:.78rem;color:var(--ink-soft,#898885)}
+    .oj-bars .oj-bar{display:flex;align-items:center;gap:8px;font-size:.8rem;margin:5px 0}
+    .oj-bar .t{flex:0 0 92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .oj-bar .b{flex:1;height:9px;background:#EEF1F5;border-radius:9px;overflow:hidden}.oj-bar .b i{display:block;height:100%;background:#111}
+    .oj-bar .n{flex:0 0 42px;text-align:right;color:var(--ink-soft,#898885)}
+    .oj-seg{display:inline-flex;border:1px solid #D9D8D5;border-radius:2px;overflow:hidden}
+    .oj-seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:.8rem;cursor:pointer;color:#62615E}
+    .oj-seg button.on{background:#111;color:#fff}
+    .oj-split{display:flex;gap:14px;align-items:flex-start}
+    .oj-gbar{flex:0 0 150px;display:flex;flex-direction:column;gap:2px;position:sticky;top:80px;max-height:80vh;overflow:auto;background:#fff;border:1px solid var(--line,#F5F4F1);padding:6px}
+    .oj-gbar button{text-align:left;border:0;background:none;padding:7px 9px;font:inherit;font-size:.86rem;cursor:pointer;border-radius:2px;color:#4F4E4B}
+    .oj-gbar button small{color:#A7A6A3;float:right}
+    .oj-gbar button:hover{background:#F9F8F5}.oj-gbar button.on{background:#111;color:#fff}.oj-gbar button.on small{color:#ddd}
+    .oj-main{flex:1;min-width:0}
+    .oj-ttabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid #F5F4F1}
+    .oj-ttabs button{border:0;background:none;padding:8px 12px;font:inherit;font-weight:700;color:var(--ink-soft,#898885);cursor:pointer;border-bottom:3px solid transparent}
+    .oj-ttabs button.on{color:#111;border-bottom-color:#111}
+    .oj-tool{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+    .oj-tool input[type=text]{padding:7px 11px;border:1px solid #D9D8D5;border-radius:2px;font:inherit;min-width:140px;max-width:220px}
+    .oj-tool select,.oj-tool input[type=month]{padding:6px 9px;border:1px solid #D9D8D5;border-radius:2px;font:inherit}
+    .oj-btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:auto}.oj-btns .btn{padding:6px 11px;white-space:nowrap;font-size:.85rem}
+    .oj-muted{color:var(--ink-soft,#898885);font-size:.85rem}
+    .oj-colbox{border:1px solid #E5E4E1;background:#FCFBF8;padding:12px;margin-bottom:10px}
+    .oj-colgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px 12px;margin:8px 0 10px}
+    .oj-tablewrap{overflow:auto;max-height:680px}
+    .oj-table th{cursor:pointer;position:sticky;top:0;background:#fff}
+    .oj-table tr.oj-head{background:#FEFDFA}
+    .oj-ph img{width:28px;height:28px;object-fit:cover;border-radius:2px;display:block}.oj-ph span{color:#C9C8C5}
+    .oj-att td.c,.oj-att th.c,td.c,th.c{text-align:center}
+    .oj-att .at-cell{cursor:pointer;min-width:34px;color:#111}.oj-att .at-cell:hover{background:#F3F2EF}.oj-att .at-cell.on{background:#EEF6F0}
+    .fin-table td.wrap{white-space:normal;min-width:220px}
+    .oj-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:10000;padding:24px 16px;overflow:auto}
+    .oj-modal{max-width:620px;width:100%;margin:auto}.oj-mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.oj-mh h3{margin:0}
+    .oj-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+    .oj-form textarea,.oj-noteform textarea{width:100%;padding:8px 10px;border:1px solid #F4F3F0;border-radius:2px;font:inherit}
+    .oj-dtabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #F5F4F1;margin-bottom:8px}
+    .oj-dtabs button{border:0;background:none;padding:7px 11px;font:inherit;font-size:.86rem;font-weight:700;color:var(--ink-soft,#898885);cursor:pointer;border-bottom:3px solid transparent}
+    .oj-dtabs button.on{color:#111;border-bottom-color:#111}.oj-dtabs .oj-dprint{margin-left:auto;font-weight:400}
+    .oj-kv{display:flex;padding:6px 0;border-bottom:1px solid #FAF9F6;font-size:.9rem}.oj-kv>span{flex:0 0 110px;color:#898885;font-size:.84rem}
+    .oj-noteform{display:grid;grid-template-columns:auto auto auto 1fr auto;gap:6px;align-items:start}
+    .oj-noteform select,.oj-noteform input{padding:6px 8px;border:1px solid #E5E4E1;border-radius:2px;font:inherit}
+    @media (max-width:760px){.oj-split{flex-direction:column}.oj-gbar{position:static;flex-direction:row;flex-wrap:wrap;max-height:none;width:100%}.oj-noteform{grid-template-columns:1fr 1fr}}
   </style>
   <link rel="stylesheet" href="css/admin-workspace.css?v=20261111m20" />
 </head>
@@ -43,7 +100,7 @@
   <section class="page-hero">
     <p class="ph-eyebrow">ADMIN</p>
     <h1>교적관리</h1>
-    <p>교인 명단 확인 · 관리자/재정 권한 지정 (관리자 전용)</p>
+    <p>홈 · 성도관리 · 출석 · 심방 · 가계도 · 권한 관리 (관리자 전용)</p>
   </section>
 
   <section class="block">
@@ -53,12 +110,14 @@
   </section>
 
   <script src="js/config.js?v=20260908lib"></script>
-  <script src="js/bulletins.js?v=20261122s1"></script>
+  <script src="js/bulletins.js?v=20261206b1"></script>
   <script src="js/bulletins-live.js?v=20261025jb1"></script>
   <script src="js/layout.js?v=20261211tr1"></script>
-  <script src="js/main.js?v=20261111m2"></script>
+  <script src="js/main.js?v=20261206calm1"></script>
   <script src="js/upload.js?v=20261125p1"></script>
-  <script src="js/finance-api.js?v=20261125sv1"></script>
-  <script src="js/gyojeok.js?v=20261124mm1"></script>
+  <script src="js/finance-api.js?v=20261207qr1"></script>
+  <script src="js/finance-sticker.js?v=20261207qr1"></script>
+  <script src="js/gyojeok-ohjic.js?v=20261207ss1"></script>
+  <script src="js/gyojeok.js?v=20261207qr1"></script>
 </body>
 </html>

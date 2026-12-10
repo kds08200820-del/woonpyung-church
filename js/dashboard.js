@@ -169,6 +169,8 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
       '</div>' +
       /* 신청서에 교회가 보낸 안내(납부 확인 요청 등)가 있으면 맨 위에 한 줄 (2026-10-10) */
       '<div id="formsNotice"></div>' +
+      /* 헌금봉투 신청 — 대시보드 상단 (2026-12-07 담임목사) js/env-request.js 가 채운다 */
+      '<div id="erTop"></div>' +
       /* 대시보드는 '나' 를 돌보는 곳 — 탭: 나의 신앙생활 / 자녀의 신앙생활 / 교사 생활 (자녀·교사 탭은 해당될 때만, 2026-09-29) */
       '<div id="dashTabs"></div>' +
       '<div class="dash-pane" data-pane="me">' +
@@ -2486,7 +2488,8 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
 
   /* ================= QT·필사 인증 (인증샷 → R2, 기록 → ss_submissions) ================= */
   var TYPE_COLOR = { 'QT': '#62615E', '필사': '#555555', '미션': '#777673' };  // 달력 점 색
-  function certPill(stype) {
+  function certPill(stype, lesson) {
+    if (lesson) return certPill(stype) + '<span style="font-size:.78rem;color:#333333" title="' + esc(pilsaName(lesson)) + '">' + pad2(lesson) + '과</span>';
     var qt = stype === 'QT', ms = stype === '미션';
     return '<span style="font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 9px;background:' + (ms ? '#fdf3e0' : qt ? '#F9F8F5' : '#FCFBF8') + ';color:' + (ms ? '#777673' : qt ? '#62615E' : '#555555') + ';">' + esc(stype) + '</span>';
   }
@@ -2522,6 +2525,9 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
   }
   function likeBtnStyle(mine) { return 'padding:3px 10px;font-size:.78rem;' + (mine ? 'background:#fdeef5;border-color:#555555;color:#555555;' : ''); }
 
+  /* 창세기 52주 필사 교재(2026-12-07) — [장, 제목]. 저학년 · 고학년 교재는 제목 · 장이 같고 절 범위만 다르다 */
+  var PILSA = [[1,"태초에 하나님이 천지를 창조하셨어요"],[1,"하나님이 하늘과 땅과 바다를 만드셨어요"],[1,"하나님이 해와 달과 별을 만드셨어요"],[1,"하나님이 물고기와 새를 만드셨어요"],[1,"하나님이 우리를 하나님의 형상으로 지으셨어요"],[2,"하나님이 일곱째 날에 안식하셨어요"],[2,"하나님이 사람에게 생기를 불어넣으셨어요"],[2,"하나님이 사람에게 돕는 배필을 주셨어요"],[3,"사람이 죄를 지어 타락했어요"],[3,"하나님이 구원자를 약속하셨어요"],[4,"가인과 아벨, 하나님께 드리는 예배"],[5,"하나님과 동행한 에녹"],[6,"노아가 하나님께 은혜를 입었어요"],[6,"하나님이 방주로 구원의 길을 주셨어요"],[7,"노아가 방주로 들어갔어요"],[8,"하나님이 노아를 기억하셨어요"],[9,"하나님은 무지개로 약속하셨어요"],[11,"바벨탑, 사람들이 흩어졌어요"],[12,"하나님이 아브람을 부르셨어요"],[13,"아브람이 롯에게 먼저 고르게 했어요"],[14,"멜기세덱이 아브람을 축복했어요"],[15,"하나님이 별처럼 많은 자손을 약속하셨어요"],[17,"하나님이 아브라함과 언약을 세우셨어요"],[18,"하나님께는 능하지 못한 일이 없어요"],[18,"아브라함이 소돔을 위해 기도했어요"],[19,"하나님이 롯을 구원하셨어요"],[21,"약속의 아들 이삭이 태어났어요"],[22,"여호와 이레, 하나님이 준비하셨어요"],[24,"하나님이 이삭의 길을 인도하셨어요"],[25,"에서가 장자의 명분을 팔았어요"],[26,"이삭이 우물을 양보했어요"],[27,"이삭이 야곱을 축복했어요"],[28,"절망 속에서 만난 하나님, 야곱의 사닥다리"],[28,"야곱이 벧엘에서 서원했어요"],[29,"야곱이 라헬을 위해 일했어요"],[31,"하나님이 야곱을 지켜 주셨어요"],[32,"야곱이 하나님과 씨름했어요"],[33,"야곱과 에서가 화해했어요"],[35,"하나님이 야곱을 이스라엘이라 부르셨어요"],[37,"요셉이 꿈을 꾸었어요"],[37,"요셉이 형들에게 팔렸어요"],[39,"하나님이 요셉과 함께하셨어요"],[39,"요셉이 유혹을 이겼어요"],[41,"하나님이 요셉에게 꿈을 풀게 하셨어요"],[41,"요셉이 애굽의 총리가 되었어요"],[42,"요셉이 형들을 다시 만났어요"],[43,"요셉이 베냐민을 보고 울었어요"],[44,"유다가 동생을 대신하겠다고 했어요"],[45,"요셉이 형들에게 자기를 알렸어요"],[45,"하나님이 요셉을 먼저 보내셨어요"],[46,"하나님이 야곱과 함께 애굽으로 가셨어요"],[50,"하나님은 선으로 바꾸셨어요"]];
+  function pilsaName(n) { var x = PILSA[n - 1]; return x ? pad2(n) + '과 · 창세기 ' + x[0] + '장 · ' + x[1] : ''; }
   /* ── QT·필사 인증 올리기 + 내역 (어린이 본인 또는 보호자가 자녀 대신)
    * onChange: 업로드/삭제 후 호출 — 달란트 카드 새로고침용(자동 지급 반영) ── */
   function loadMyCerts(container, subjKey, subjName, onChange, opts) {
@@ -2538,23 +2544,27 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
         // 이번 주 미션(없으면 null) — SQL 미실행 등으로 RPC가 없으면 조용히 없는 것으로 처리
         brFetch('rpc/ss_current_mission', { method: 'POST', body: '{}' }).catch(function () { return null; }),
         // 진행 중인 연속 QT 미션(없으면 null, SQL 20261115_1800 미실행이면 조용히 없는 것으로)
-        brFetch('rpc/ss_qt_streak_current', { method: 'POST', body: '{}' }).catch(function () { return null; })
+        brFetch('rpc/ss_qt_streak_current', { method: 'POST', body: '{}' }).catch(function () { return null; }),
+        // 이미 올린 필사 과(300건 제한과 따로)
+        brFetch('ss_submissions?select=lesson&stype=eq.' + encodeURIComponent('필사') + '&lesson=not.is.null&member_key=eq.' + encodeURIComponent(subjKey) + '&limit=1000').catch(function () { return []; })
       ])
         .then(function (res) {
           var rows = res[0] || [];
           var mission = res[1] || null;
+          var pilDone = {}; (res[3] || []).forEach(function (r) { if (r.lesson) pilDone[r.lesson] = 1; });
+          var pilNext = 1; while (pilNext < 52 && pilDone[pilNext]) pilNext++;
           var streak = (res[2] && res[2].start_date && res[2].end_date) ? res[2] : null;
           var ym = monthKey(todayStr());
           var mQt = rows.filter(function (r) { return r.stype === 'QT' && monthKey(r.sub_date) === ym; }).length;
           var mPil = rows.filter(function (r) { return r.stype === '필사' && monthKey(r.sub_date) === ym; }).length;
-          // QT는 하루 한 번, 필사는 한 주에 한 번 — 이미 올렸으면 버튼을 '완료'로 바꿔 헛걸음을 막는다
+          // QT는 하루 한 번 — 이미 올렸으면 버튼을 '완료'로 바꿔 헛걸음을 막는다. 필사는 제한 없음(2026-12-07), 달란트는 과마다 한 번
           var td = todayStr();
           function doneToday(t) { return rows.filter(function (r) { return r.stype === t && r.sub_date === td; }).length > 0; }
           // 이번 주 일요일 — 주일학교의 '한 주'는 주일에 시작(서버 ss_week_start와 같은 기준)
           var wsD = new Date(td + 'T00:00:00'); wsD.setDate(wsD.getDate() - wsD.getDay());
           var weekStart = wsD.getFullYear() + '-' + pad2(wsD.getMonth() + 1) + '-' + pad2(wsD.getDate());
           function doneThisWeek(t) { return rows.filter(function (r) { return r.stype === t && r.sub_date >= weekStart; }).length > 0; }
-          var doneQt = doneToday('QT'), donePil = doneThisWeek('필사');
+          var doneQt = doneToday('QT');
           // 이번 주 미션으로 올린 내 인증들
           var msMine = mission ? rows.filter(function (r) { return r.stype === '미션' && String(r.mission_id) === String(mission.id); }) : [];
           // 연속미션(daily_days>0): 하루 1장씩 n일 채우면 성공 / 일반(0): 주 1회 한 번에
@@ -2580,7 +2590,7 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
           container.innerHTML =
             (opts.bare ? '<div>' : '<div class="form-card" style="padding:16px 18px;">') +
             '<h3 style="margin:0 0 4px;font-size:1rem;color:var(--accent,#111111);">QT·필사·미션 인증</h3>' +
-            '<p style="color:var(--ink-soft);font-size:.82rem;margin:0 0 12px;">QT는 <b>하루에 한 번</b>, 필사·미션은 <b>한 주에 한 번</b> 올릴 수 있어요. 올리면 <b style="color:#777673;">달란트가 자동 지급</b>되고, 홈 화면 <b>‘주일학교 성장기’</b> 섹션에 게시됩니다. 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b></p>' +
+            '<p style="color:var(--ink-soft);font-size:.82rem;margin:0 0 12px;">QT는 <b>하루에 한 번</b>, 미션은 <b>한 주에 한 번</b>, 필사는 <b>몇 번이든</b> 올릴 수 있어요(필사 달란트는 새 과를 올릴 때마다). 올리면 <b style="color:#777673;">달란트가 자동 지급</b>되고, 홈 화면 <b>‘주일학교 성장기’</b> 섹션에 게시됩니다. 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b></p>' +
             calParts.cal +   // 달력을 맨 위로(2026-08-25 요청) — 미션·버튼은 그 아래
             (mission ?
               '<div style="border:1px solid #D6D5D2;background:#FBFAF7;border-radius:2px;padding:12px 14px;margin-bottom:12px;">' +
@@ -2629,9 +2639,12 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
                 : stMissed > 0 ? '빠진 날이 있어 이번 추가 달란트는 받지 못해요. QT 인증은 계속 올릴 수 있어요.'
                   : mdLabel(streak.end_date) + '(' + stDays[stDays.length - 1].dow + ')까지 <b>하루도 빠지지 않고</b> QT 인증을 올리면 달란트 <b>' + stAmt + '개</b>를 더 받아요.' + (doneQt ? '' : ' 오늘 QT 인증을 올려 주세요.')) +
               '</div></div>' : '') +
+            '<label style="display:block;font-size:.84rem;color:#333333;margin:0 0 8px"><b>필사한 과</b> <span style="color:#8A8A86">(고른 뒤 「필사 인증 올리기」)</span><br>' +
+            '<select id="sscLesson" style="width:100%;max-width:420px;padding:7px 8px;margin-top:4px">' +
+            PILSA.map(function (x, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === pilNext ? ' selected' : '') + '>' + (pilDone[i + 1] ? '✓ ' : '') + pilsaName(i + 1) + '</option>'; }).join('') + '</select></label>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
             '<button type="button" class="btn ' + (doneQt ? 'btn-line' : 'btn-solid') + '" id="sscUpQt" style="padding:8px 16px;' + (doneQt ? 'color:#555555;border-color:#E1E0DD;background:#FCFBF8;' : '') + '">' + (doneQt ? '✓ 오늘 QT 인증 완료' : 'QT 인증 올리기') + '</button>' +
-            '<button type="button" class="btn ' + (donePil ? 'btn-line' : 'btn-solid') + '" id="sscUpPil" style="padding:8px 16px;' + (donePil ? 'color:#555555;border-color:#E1E0DD;background:#FCFBF8;' : 'background:#555555;border-color:#555555;') + '">' + (donePil ? '✓ 이번 주 필사 인증 완료' : '필사 인증 올리기') + '</button>' +
+            '<button type="button" class="btn btn-solid" id="sscUpPil" style="padding:8px 16px;background:#555555;border-color:#555555;">필사 인증 올리기</button>' +
             '<input type="file" id="sscFile" accept="image/*" style="display:none;"></div>' +
             '<p class="fin-msg" id="sscMsg" style="margin:0 0 8px;"></p>' +
             (opts.listEl ? '' : calParts.list) +
@@ -2690,7 +2703,7 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
                   return '<div style="display:flex;gap:10px;align-items:center;border:1px solid #F7F6F3;border-radius:2px;padding:8px 10px;margin-bottom:8px;">' +
                     certThumb(r, 56) +
                     '<div style="flex:1;min-width:0;">' +
-                    '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' + certPill(r.stype) + '<span style="font-size:.8rem;color:#898885;">' + esc(r.sub_date) + '</span></div>' +
+                    '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' + certPill(r.stype, r.lesson) + '<span style="font-size:.8rem;color:#898885;">' + esc(r.sub_date) + '</span></div>' +
                     '<div style="font-size:.8rem;margin-top:3px;">' +
                     (likes ? '<span style="color:#555555;">좋아요 ' + likes + '</span> ' : '') +
                     (r.confirmed_by ? '<span style="color:#555555;font-weight:700;">✓ ' + esc(r.confirmed_by) + ' 선생님 확인</span>' : '<span style="color:#A7A6A3;">확인 대기중</span>') +
@@ -2721,9 +2734,9 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
           var msg = container.querySelector('#sscMsg');
           function flash(ok, t) { msg.style.color = ok ? 'green' : '#A33A2A'; msg.textContent = t; }
           var fileInp = container.querySelector('#sscFile'), curType = 'QT';
-          // QT 하루 1회 / 필사·미션 주 1회 — 이미 올렸으면 사진 고르는 창을 열지 않는다(서버도 트리거로 한 번 더 막는다)
+          // QT 하루 1회 / 미션 주 1회(필사는 제한 없음) — 이미 올렸으면 사진 고르는 창을 열지 않는다(서버도 트리거로 한 번 더 막는다)
           function pick(t) {
-            var done = (t === '미션') ? (doneMission || (msDaily > 0 && msDoneToday)) : (t === '필사') ? donePil : doneToday(t);
+            var done = (t === '미션') ? (doneMission || (msDaily > 0 && msDoneToday)) : (t === '필사') ? false : doneToday(t);
             if (done) {
               flash(false, t === '미션'
                 ? (msDaily > 0
@@ -2731,9 +2744,7 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
                     ? '연속미션 ' + msDaily + '일을 모두 인증했어요. 이번 주 미션 성공!'
                     : '오늘 미션 인증은 이미 올렸어요. 연속미션은 하루에 1장만 올릴 수 있어요. 내일 또 올려 주세요!')
                   : '이번 주 미션 인증은 이미 올렸어요. 미션은 한 주에 한 번만 올릴 수 있어요.')
-                : t === '필사'
-                  ? '이번 주 필사 인증은 이미 올렸어요. 필사는 한 주에 한 번만 올릴 수 있어요. 바꾸시려면 아래 목록에서 이번 주 것을 삭제한 뒤 다시 올려 주세요.'
-                  : '오늘 ' + t + ' 인증은 이미 올렸어요. 하루에 한 번만 올릴 수 있어요. 바꾸시려면 아래 목록에서 오늘 것을 삭제한 뒤 다시 올려 주세요.');
+                : '오늘 ' + t + ' 인증은 이미 올렸어요. 하루에 한 번만 올릴 수 있어요. 바꾸시려면 아래 목록에서 오늘 것을 삭제한 뒤 다시 올려 주세요.');
               return;
             }
             curType = t;
@@ -2773,6 +2784,8 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
               var body = { member_key: subjKey, child_name: subjName || '', stype: curType, photo_url: ups[0].url, photo_key: ups[0].key };
               if (ups.length > 1) body.photos = ups;   // 여러 장일 때만(1장은 기존 칼럼 그대로)
               if (curType === '미션' && mission) body.mission_id = mission.id;
+              var lessonEl = container.querySelector('#sscLesson');
+              if (curType === '필사' && lessonEl) body.lesson = Number(lessonEl.value);
               return brFetch('ss_submissions', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) });
             }).then(function () {
               if (curType === '미션' && msDaily > 0) {
@@ -2787,7 +2800,8 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
                   ? '✓ QT 인증이 올라갔어요! 연속 QT 미션 ' + stDays.length + '일 완료 — 추가 달란트 ' + stAmt + '개 지급'
                   : '✓ QT 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료 · 연속 QT 미션 ' + sGot + '/' + stDays.length + '일');
               } else {
-                flash(true, '✓ ' + curType + ' 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료');
+                var lessonNow = container.querySelector('#sscLesson');
+                flash(true, curType === '필사' && lessonNow && pilDone[lessonNow.value] ? '✓ 필사 인증이 올라갔어요! 성장기 게시 완료 (이 과 달란트는 이미 받았어요)' : '✓ ' + curType + ' 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료');
               }
               draw(); if (onChange) onChange();
             })
@@ -2899,6 +2913,7 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
     var sub = function (t) { return '<b style="font-size:.86rem;color:var(--accent,#111111);display:block;margin:14px 0 4px">' + t + '</b>'; };
     el.innerHTML =
       '<div id="kbCerts"></div>' +
+      '<div id="kbPil"></div>' +
       '<div id="kbAtt">' + sec('올해 출석', '1월부터') + '</div><p class="qt-loading" style="margin:6px 0">불러오는 중…</p></div>' +
       '<div id="kbTal"></div>' +
       '<details id="kbDetails" style="margin-top:14px;border-top:1px solid #E6E5E1;padding-top:10px">' +
@@ -2920,8 +2935,14 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
         el.querySelector('#kbTalTable').innerHTML = talentTable(rows);
       }).catch(function () { el.querySelector('#kbTal').innerHTML = ''; });
     }
+    // 필사 진행(2026-12-07 담임목사: "개인의 필사 진행 상황을 대시보드에서 (자녀) 알 수 있도록") — 본인 · 보호자 같은 화면
+    function loadKidPilsa() {
+      brFetch('ss_submissions?select=sub_date,lesson&stype=eq.' + encodeURIComponent('필사') + '&member_key=eq.' + encodeURIComponent(kid.member_key) + '&order=sub_date.desc,id.desc&limit=1000').then(function (rows) {
+        el.querySelector('#kbPil').innerHTML = sec('필사 진행', '창세기 52과') + pilsaProgress(rows || []);
+      }).catch(function () { el.querySelector('#kbPil').innerHTML = ''; });
+    }
     // 인증 — 목록은 상세 보기 안(kbCertList)에. 올리거나 지우면 달란트가 자동으로 바뀌므로 달란트도 다시 읽는다
-    loadMyCerts(el.querySelector('#kbCerts'), kid.member_key, kid.name, loadKidTalents, { bare: true, listEl: el.querySelector('#kbCertList') });
+    loadMyCerts(el.querySelector('#kbCerts'), kid.member_key, kid.name, function () { loadKidTalents(); loadKidPilsa(); }, { bare: true, listEl: el.querySelector('#kbCertList') });
     // 출석 — 부모·교사·어린이가 같은 숫자를 본다(attendance 표 + 올해 주일학교가 모인 날)
     Promise.all([
       brFetch('attendance?select=att_date,service,late&member_key=eq.' + encodeURIComponent(kid.member_key) + '&service=eq.' + encodeURIComponent('주일학교') + '&att_date=gte.' + yr + '-01-01&order=att_date.asc&limit=500'),
@@ -2933,11 +2954,39 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
       el.querySelector('#kbAttDetail').innerHTML = st.days.length ? attNumbers(st) + attDetail(rows) : '<p style="color:#A7A6A3;font-size:.84rem;margin:0">아직 출석 기록이 없어요.</p>';
     }).catch(function () { el.querySelector('#kbAtt').innerHTML = sec('올해 출석') + '</div><p style="color:#A7A6A3;font-size:.84rem;margin:6px 0 0">출석을 읽지 못했습니다.</p>'; });
     loadKidTalents();
+    loadKidPilsa();
     // 헌금 — 상세 보기를 처음 열 때 한 번만 읽는다
     var det = el.querySelector('#kbDetails'), offEl = el.querySelector('#kbOff');
     if (det && offEl) det.addEventListener('toggle', function () {
       if (det.open && !offEl.getAttribute('data-done')) { offEl.setAttribute('data-done', '1'); ssGuardianOfferings(offEl, kid); }
     });
+  }
+  /* 필사 진행 — 창세기 52과 중 몇 과를 했는지(칸 52개). sec() 의 머리 줄을 이어서 닫는다 */
+  function pilsaProgress(all) {
+    var today = todayStr();
+    var wd = new Date(today + 'T00:00:00'); wd.setDate(wd.getDate() - wd.getDay());
+    var week = wd.getFullYear() + '-' + pad2(wd.getMonth() + 1) + '-' + pad2(wd.getDate());
+    var done = {}, free = 0, last = '', wk = 0;
+    all.forEach(function (r) {
+      var s = String(r.sub_date);
+      if (r.lesson) done[r.lesson] = done[r.lesson] && done[r.lesson] < s ? done[r.lesson] : s; else free++;
+      if (s > last) last = s;
+      if (s >= week) wk++;
+    });
+    var n = Object.keys(done).length, next = 1; while (next <= 52 && done[next]) next++;
+    var md = function (s) { return Number(s.slice(5, 7)) + '월 ' + Number(s.slice(8, 10)) + '일'; };
+    var head = '<span style="margin-left:auto;white-space:nowrap"><span style="font-size:1.5rem;font-weight:800;color:#555555">' + n + '</span><span style="font-size:.9rem;color:#8A8A86"> / 52과</span></span></div>';
+    var bar = '<div style="height:10px;background:#EEEDEA;border-radius:5px;overflow:hidden;margin:8px 0"><div style="height:100%;width:' + Math.round(n / 52 * 100) + '%;background:#555555"></div></div>';
+    var grid = '<div id="pilGrid" style="display:grid;grid-template-columns:repeat(13,1fr);gap:3px">' + PILSA.map(function (x, i) {
+      var d = done[i + 1];
+      return '<span title="' + esc(pilsaName(i + 1)) + (d ? ' — ' + md(d) : '') + '" style="text-align:center;font-size:.68rem;line-height:22px;border-radius:2px;' +
+        (d ? 'background:#555555;color:#fff;font-weight:700' : 'background:#fff;color:#A7A6A3;border:1px solid #E6E5E1') + '">' + (i + 1) + '</span>';
+    }).join('') + '</div>';
+    var line = '<div id="pilLine" style="font-size:.86rem;color:#333333;margin:8px 0 0;line-height:1.8">' +
+      (next <= 52 ? '다음 — <b>' + esc(pilsaName(next)) + '</b><br>' : '<b>52과를 모두 마쳤어요!</b><br>') +
+      '이번 주 <b>' + wk + '번</b>' + (last ? ' · 마지막 <b>' + md(last) + '</b>' : ' · 아직 올린 필사가 없어요') +
+      (free ? ' <span style="color:#8A8A86">· 과를 적지 않은 예전 필사 ' + free + '번</span>' : '') + '</div>';
+    return head + bar + grid + line;
   }
   /* 달란트 월별 그래프 — 올해 1월부터 달마다 받은 달란트 합 */
   function talentGraph(rows) {
@@ -3038,7 +3087,7 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
         return '<div style="display:flex;gap:10px;align-items:center;border:1px solid ' + (r.confirmed_by ? '#d7ead9' : '#F7F6F3') + ';background:' + (r.confirmed_by ? '#FCFBF8' : '#fff') + ';border-radius:2px;padding:8px 10px;margin-bottom:8px;">' +
           certThumb(r, 56) +
           '<div style="flex:1;min-width:0;">' +
-          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><b style="font-size:.88rem;">' + esc(r.child_name || '') + '</b>' + certPill(r.stype) + '<span style="font-size:.78rem;color:#898885;">' + esc(r.sub_date) + '</span></div>' +
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><b style="font-size:.88rem;">' + esc(r.child_name || '') + '</b>' + certPill(r.stype, r.lesson) + '<span style="font-size:.78rem;color:#898885;">' + esc(r.sub_date) + '</span></div>' +
           '<div class="ssct-likes" data-id="' + r.id + '" style="font-size:.76rem;color:#A7A6A3;margin-top:3px;">' +
           likeLine(r) +
           '</div></div>' +
@@ -3101,7 +3150,13 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
               if (ln) ln.innerHTML = likeLine(r);
               b.disabled = false;
             })
-            .catch(function (e) { b.disabled = false; ssFlash(el, false, '좋아요 실패: ' + e.message); });
+            .catch(function (e) {
+              b.disabled = false;
+              if (String(e.message).indexOf('인증 기록을 찾을 수 없') >= 0) {   // 그사이 지워진 인증 — 줄을 걷는다
+                rows.splice(rows.indexOf(r), 1); render(true); ssFlash(el, false, '지워진 인증이라 목록에서 뺐습니다.'); return;
+              }
+              ssFlash(el, false, '좋아요 실패: ' + e.message);
+            });
         };
       });
       Array.prototype.forEach.call(box.querySelectorAll('.ssct-ok'), function (b) {

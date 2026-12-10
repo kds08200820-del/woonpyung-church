@@ -158,6 +158,18 @@ console.log('[ss-growth.js] v20260908pubonce');
       .catch(function () { return null; });
   }
 
+  // 지워진 인증 카드 걷어내기 — 펼쳐 둔 수 · 고른 어린이는 그대로 두고, 첫 장 안이면 서버 목록으로 다시 맞춘다
+  function dropGone(id) {
+    rows = rows.filter(function (x) { return String(x.id) !== String(id); });
+    render();
+    alert('이 인증은 지워진 기록이에요. 목록을 새로 맞췄습니다.');
+    if (rows.length >= PAGE) return;
+    fetchPage(0).then(function (res) {
+      if (!res) return;
+      rows = res; hasMore = pagingOk && rows.length >= PAGE; render();
+    });
+  }
+
   // 좋아요 — 로그인한 성도 누구나. 교사 화면과 같은 함수(rpc/ss_toggle_like)를 쓴다.
   function bindLikes() {
     Array.prototype.forEach.call(body.querySelectorAll('.ssg-like'), function (b) {
@@ -178,7 +190,12 @@ console.log('[ss-growth.js] v20260908pubonce');
             paintLike(b, res && res.likes, res && res.mine);   // 이 버튼만 갱신 → 보던 자리 그대로
             b.disabled = false;
           })
-          .catch(function () { b.disabled = false; alert('좋아요를 저장하지 못했어요. 잠시 후 다시 눌러 주세요.'); });
+          .catch(function (e) {
+            b.disabled = false;
+            // 화면을 열어 둔 사이에 지워진 인증(2026-12-07) — 다시 눌러도 저장될 수 없으니 카드를 걷고 목록을 맞춘다
+            if (String(e && e.message).indexOf('인증 기록을 찾을 수 없') >= 0) { dropGone(b.dataset.id); return; }
+            alert('좋아요를 저장하지 못했어요. 잠시 후 다시 눌러 주세요.');
+          });
       };
     });
   }

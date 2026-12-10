@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261111m19" />
+  <link rel="stylesheet" href="css/style.css?v=20261207menu1" />
   <style>
     .fin-wrap{max-width:1280px}
     .fin-tabs{display:flex;gap:6px;border-bottom:2px solid var(--line,#F5F4F1);margin:8px 0 20px;flex-wrap:wrap}
@@ -32,6 +32,39 @@
     .fm-drop button{display:block;width:100%;text-align:left;background:none;border:none;padding:9px 13px;border-radius:2px;cursor:pointer;font:inherit;color:var(--ink,#111111)}
     .fm-drop button:hover{background:#FDFCF9}
     .fm-drop button.active{background:var(--accent,#111111);color:#fff}
+    /* 오직 재정 짜임(2026-11-29): 위 탭(폴더 모양) · 드롭다운 · 연 화면 탭 줄 · 회계 기수 */
+    .oj-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 6px}
+    .oj-org{display:flex;align-items:baseline;gap:8px}.oj-org b{font-size:1rem}.oj-org span{font-size:.82rem;color:#898885}
+    .oj-kisu{font-size:.88rem;font-weight:700;display:flex;align-items:center;gap:6px}
+    .oj-kisu select{padding:4px 8px;border:1px solid #BDBDBD;border-radius:2px;font:inherit;font-weight:400;background:#fff}
+    .fin-menu.oj-menu{gap:3px;border-bottom:3px solid #C62828;margin:0;padding:6px 0 0;box-shadow:none;flex-wrap:nowrap;overflow:visible}
+    .oj-menu .fm-top,.oj-menu .fm-group>.fm-top{background:linear-gradient(#5C5B58,#3E3D3B);color:#fff;border:none;border-radius:6px 6px 0 0;padding:8px 18px;margin:0;font-size:.92rem;font-weight:700;letter-spacing:.02em}
+    .oj-menu .fm-top:hover,.oj-menu .fm-group:hover>.fm-top{background:linear-gradient(#6E6D6A,#4A4947);color:#fff;border:none}
+    .oj-menu .fm-top.active,.oj-menu .fm-group>.fm-top.active{background:linear-gradient(#D84343,#C62828);color:#fff;border:none}
+    .oj-menu .fm-drop{border-radius:0;padding:0;min-width:200px;border:1px solid #D9D8D5;box-shadow:0 6px 14px rgba(0,0,0,.15)}
+    .oj-menu .fm-drop button{border-radius:0;border-bottom:1px solid #EEEDEA;padding:9px 14px;font-size:.88rem;display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .oj-menu .fm-drop button:hover{background:#F4F4F2;color:#C62828}
+    .oj-menu .fm-drop button.active{background:#FBEDEA;color:#C62828;font-weight:700}
+    .oj-menu .fm-drop button.soon{color:#A7A6A3}.oj-menu .fm-drop button small{font-size:.68rem;color:#BDBDBD;font-weight:400}
+    .oj-menu .fm-drop hr{border:0;border-top:2px solid #D9D8D5;margin:0}
+    .oj-open{display:flex;gap:4px;flex-wrap:wrap;background:#F4F4F2;border-bottom:1px solid #D9D8D5;padding:5px 6px 0;margin:0 0 18px}
+    .oj-ot{display:inline-flex;align-items:center;gap:8px;min-width:120px;padding:7px 10px;background:#fff;border:1px solid #D9D8D5;border-bottom:0;font-size:.85rem;color:#565552;cursor:pointer;user-select:none}
+    .oj-ot.on{color:#111;font-weight:700;border-top:2px solid #C62828}
+    .oj-ot i{margin-left:auto;font-style:normal;color:#A7A6A3;padding:0 2px}.oj-ot i:hover{color:#C62828}
+    @media (max-width:860px){.fin-menu.oj-menu{flex-wrap:wrap}.oj-menu .fm-top,.oj-menu .fm-group>.fm-top{padding:7px 11px;font-size:.84rem}.oj-ot{min-width:0}}
+    /* 전표입력 한 줄 입력(오직처럼 머리 줄 + 입력 줄) */
+    .oj-line{display:grid;border:1px solid #D9D8D5;border-bottom:0;margin:10px 0 0}
+    .oj-line .form-field{margin:0;border-right:1px solid #E5E4E1;border-bottom:1px solid #D9D8D5;display:flex;flex-direction:column;min-width:0}
+    .oj-line .form-field:last-child{border-right:0}
+    .oj-line .form-field>label{background:#F4F4F2;border-bottom:1px solid #D9D8D5;padding:6px 8px;margin:0;font-size:.8rem;font-weight:700;color:#565552;text-align:center;justify-content:center}
+    .oj-line .form-field input,.oj-line .form-field select{border:1px solid #BDBDBD;border-radius:2px;margin:6px;width:calc(100% - 12px);padding:6px 7px;font-size:.9rem;box-sizing:border-box}
+    /* 넓은 화면은 넘침을 자르지 않는다(계정 · 이름 찾기 목록이 아래로 펼쳐져야 함). 좁은 화면만 옆으로 밀기 */
+    .oj-scroll{overflow:visible}
+    @media (max-width:1000px){.oj-scroll .oj-line{grid-template-columns:1fr 1fr!important}}
+    body.management-ui .oj-line .form-field input:not([type=checkbox]),body.management-ui .oj-line .form-field select{height:36px!important;min-height:0!important;padding:0 8px!important;line-height:normal!important;font-size:.9rem!important;margin:6px!important}
+    body.management-ui .oj-line .form-field select{padding-right:22px!important}
+    .oj-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .oj-bar .btn{padding:6px 14px;font-size:.86rem}
     .fin-card{background:#fff;border:1px solid var(--line,#F5F4F1);border-radius:2px;padding:18px;margin-bottom:18px}
     .fin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 14px}
     .fin-table{width:100%;border-collapse:collapse;font-size:.9rem}
@@ -64,14 +97,20 @@
   </section>
 
   <script src="js/config.js?v=20260908lib"></script>
-  <script src="js/bulletins.js?v=20261122s1"></script>
+  <script src="js/bulletins.js?v=20261206b1"></script>
   <script src="js/bulletins-live.js?v=20261025jb1"></script>
   <script src="js/layout.js?v=20261211tr1"></script>
-  <script src="js/main.js?v=20261111m2"></script>
+  <script src="js/main.js?v=20261206calm1"></script>
   <script src="js/upload.js?v=20261125p1"></script>
+  <script src="js/xls-reader.js?v=20261206xl1"></script>
+  <script src="js/finance-mobile.js?v=20261206mb3"></script>
+  <script src="js/finance-sticker.js?v=20261207qr1"></script>
+  <script src="js/finance-reports.js?v=20261209se1"></script>
+  <script src="js/finance-envelope.js?v=20261209ck1"></script>
   <script src="js/jszip.min.js?v=20260906lib13"></script>
-  <script src="js/finance-api.js?v=20261125sv1"></script>
-  <script src="js/finance-weekly.js?v=20261128ord2"></script>
-  <script src="js/finance.js?v=20261125sv1"></script>
+  <script src="js/finance-api.js?v=20261207ss1"></script>
+  <script src="js/finance-weekly.js?v=20261209of3"></script>
+  <script src="js/finance-flow.js?v=20261209fl4"></script>
+  <script src="js/finance.js?v=20261209fl3"></script>
 </body>
 </html>

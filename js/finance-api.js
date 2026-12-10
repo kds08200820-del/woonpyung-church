@@ -84,18 +84,27 @@ window.WPF = (function () {
     // 등록일·학습일(20261025_1700, 학습·세례 대상 기준) — 칼럼이 있을 때만 키를 둔다(화면이 이 키로 칸을 보일지 정한다)
     if ('reg_date' in r) o['등록일'] = r.reg_date;
     if ('learn_date' in r) o['학습일'] = r.learn_date;
+    o['최초입력일'] = r.created_at ? String(r.created_at).slice(0, 10) : '';
+    // 오직 교적처럼(20261201_0900) — 칼럼이 있을 때만 키를 둔다(SQL 실행 전에는 화면이 새 칸을 숨긴다)
+    Object.keys(GJ_MAP).forEach(function (k) { var c = GJ_MAP[k]; if (c === 'member_type' || ['email', 'eng_name', 'blood', 'tel', 'marriage', 'wedding_date', 'welcome_date', 'inducer', 'ordain_church', 'baptism_church', 'baptism_by', 'prev_church', 'job', 'school', 'car', 'memo', 'memo_secure'].indexOf(c) >= 0) { if (c in r) o[k] = r[c] == null ? '' : r[c]; } });
     return o;
   }
-  var GJ_MAP = { '이름': 'name', '생년월일': 'birth', '매칭키': 'member_key', '세대주': 'head', '관계': 'relation', '배우자': 'spouse', '배우자매칭키': 'spouse_key', '그룹': 'groups', '직책': 'role', '신급': 'grade', '성별': 'sex', '휴대폰': 'phone', '주소': 'address', '회원상태': 'status', '사진': 'photo', '세례일': 'baptism_date', '임직일': 'ordination_date', '소속그룹': 'belong_groups', '부모세대': 'origin_head', '주일학교': 'ss_role', '등록일': 'reg_date', '학습일': 'learn_date' };
-  var GJ_DATECOLS = { birth: 1, baptism_date: 1, ordination_date: 1, reg_date: 1, learn_date: 1 };
-  function memOut(r) { return { name: r.name, key: r.member_key, birth: r.birth, group: r.groups, role: r.role, spouse: r.spouse, spouseKey: r.spouse_key, head: r.head, rel: r.relation, address: r.address || '' }; }
+  var GJ_MAP = { '이름': 'name', '생년월일': 'birth', '매칭키': 'member_key', '세대주': 'head', '관계': 'relation', '배우자': 'spouse', '배우자매칭키': 'spouse_key', '그룹': 'groups', '직책': 'role', '신급': 'grade', '성별': 'sex', '휴대폰': 'phone', '주소': 'address', '회원상태': 'status', '사진': 'photo', '세례일': 'baptism_date', '임직일': 'ordination_date', '소속그룹': 'belong_groups', '부모세대': 'origin_head', '주일학교': 'ss_role', '등록일': 'reg_date', '학습일': 'learn_date',
+    /* 오직 교적처럼(20261201_0900) */ '교인구분': 'member_type', '이메일': 'email', '영문이름': 'eng_name', '혈액형': 'blood', '전화번호': 'tel', '결혼상태': 'marriage', '결혼기념일': 'wedding_date', '환영일': 'welcome_date', '인도자': 'inducer', '임직교회': 'ordain_church', '집례교회': 'baptism_church', '집례자': 'baptism_by', '이전교회': 'prev_church', '직장': 'job', '학교': 'school', '차량': 'car', '특이사항': 'memo', '보안특이사항': 'memo_secure' };
+  var GJ_DATECOLS = { birth: 1, baptism_date: 1, ordination_date: 1, reg_date: 1, learn_date: 1, wedding_date: 1, welcome_date: 1 };
+  // 교적 QR 고유번호(supabase/20261207_1300_gyojeok_qr.sql) — { 교적 행 번호: 번호 }. 못 읽으면 빈 표(예전 방식으로 계산)
+  function qrCodes() {
+    return rest('GET', 'gyojeok_qr?select=gj_id,code&limit=20000').then(function (rows) { var m = {}; (rows || []).forEach(function (r) { m[r.gj_id] = r.code; }); return m; }, function () { return {}; });
+  }
+  function memOut(r) { return { id: r.id, belong: r.belong_groups, sex: r.sex, grade: r.grade, status: r.status, name: r.name, key: r.member_key, birth: r.birth, group: r.groups, role: r.role, ss: r.ss_role, type: r.member_type, spouse: r.spouse, spouseKey: r.spouse_key, head: r.head, rel: r.relation, address: r.address || '' }; }
   function recOut(r) { return { id: r.id, no: r.receipt_no, fy: r.fy, key: r.member_key, name: r.donor_name, birth: r.donor_birth, rrn: r.donor_rrn, addr: r.donor_addr, includedKeys: r.included_keys || [], detail: r.detail, spouse: r.spouse, period: r.period_label, amount: r.amount, cnt: r.cnt, method: r.method, status: r.status, issuedBy: r.issued_by, issuedAt: r.issued_at, cancelledAt: r.cancelled_at }; }
   function accOut(r) { return { '구분': r.atype, '분류': (r.atype === '수입' ? '헌금' : (r.category || '')), '계정명': r.name, '계정코드': r.code, '상위': r.category }; }
   function offOut(r) { return { '전표ID': 'O' + r.id, '일자': r.offer_date, '구분': '수입', '종류': '헌금', '계정': r.category || '', '예배': r.service || '', '헌금자': r.giver || '', '매칭키': r.member_key || '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '' }; }
-  function expOut(r) { return { '전표ID': 'E' + r.id, '일자': r.exp_date, '구분': '지출', '종류': '일반', '계정': r.account || '', '예배': '', '헌금자': r.payee || '', '매칭키': '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '' }; }
+  function expOut(r) { return { '전표ID': 'E' + r.id, '일자': r.exp_date, '구분': '지출', '종류': '일반', '계정': r.account || '', '예배': '', '헌금자': r.payee || '', '매칭키': '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '', '연결': r.category || '' }; }
   function budOut(r) { return { '계정코드': r.code, '계정이름': r.name, '구분': r.atype, '예산': r.budget, '전년예산': r.prev_budget, '전년결산': r.prev_actual }; }
   function toOffering(v) { return { offer_date: v.date || null, category: v.account || null, service: v.service || null, giver: v.payer || null, member_key: v.memberKey || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; }
-  function toExpense(v) { return { exp_date: v.date || null, account: v.account || null, category: null, payee: v.payer || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; }
+  // category = 지출결의서 줄과 잇는 표(wk:주일|줄열쇠, 2026-11-29). v.link 를 넘기지 않으면 고칠 때 건드리지 않는다.
+  function toExpense(v) { var o = { exp_date: v.date || null, account: v.account || null, payee: v.payer || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; if (v.link !== undefined) o.category = v.link || null; return o; }
 
   // ── 액션 라우팅 (Apps Script 호환) ──
   function call(action, params) {
@@ -122,7 +131,8 @@ window.WPF = (function () {
         return Promise.all([
           rest('GET', 'gyojeok?select=*&order=name&limit=20000'),
           rest('GET', 'budget?select=code,name,atype&order=code&limit=5000'),
-          rest('GET', 'services?select=*&order=sort&limit=500')
+          rest('GET', 'services?select=*&order=sort&limit=500'),
+          qrCodes()
         ]).then(function (res) {
           // 계정과목(드롭다운)은 budget 테이블 단일 소스에서 파생: 0000(항) 제외, 목만.
           var bud = res[1] || [], nameByCode = {};
@@ -133,11 +143,21 @@ window.WPF = (function () {
           });
           return {
             ok: true,
-            members: (res[0] || []).map(memOut),
+            members: (res[0] || []).map(function (r) { var o = memOut(r); o.qr = res[3][r.id] || ''; return o; }),
             accounts: accounts,
             services: (res[2] || []).filter(function (s) { return s.active !== false; }).map(function (s) { return { '예배명': s.name }; })
           };
         });
+      // 예배코드관리(2026-12-07): services 표 — 지우지 않고 active 로 숨긴다
+      case 'listServices':
+        return rest('GET', 'services?select=*&order=sort&limit=500').then(function (rows) { return { ok: true, services: rows || [] }; });
+      case 'addService':
+        return rest('POST', 'services', { name: params.name, sort: num(params.sort), active: true }, 'return=minimal').then(function () { return { ok: true }; });
+      case 'updateService': {
+        var sf = params.fields || {}, sp = {};
+        if (sf.name != null) sp.name = String(sf.name); if (sf.sort != null) sp.sort = num(sf.sort); if (sf.active != null) sp.active = !!sf.active;
+        return rest('PATCH', 'services?id=eq.' + encodeURIComponent(params.id), sp, 'return=minimal').then(function () { return { ok: true }; });
+      }
       case 'addAccount':
         return rest('POST', 'budget', { code: params.code, name: params.name, atype: params.atype, budget: num(params.budget), prev_budget: 0, prev_actual: 0 }, 'return=minimal').then(function () { return { ok: true }; });
       case 'updateAccount':
@@ -147,7 +167,7 @@ window.WPF = (function () {
       case 'deleteAccountTree': // 항 + 하위 목(같은 앞 3자리)을 한 번에 삭제
         return rest('DELETE', 'budget?code=like.' + String(params.code || '').slice(0, 3) + '*', null, 'return=representation').then(function (rows) { return { ok: true, deleted: (rows || []).length }; });
       case 'listGyojeok':
-        return rest('GET', 'gyojeok?select=*&order=name&limit=20000').then(function (rows) { return { ok: true, members: (rows || []).map(gjOut) }; });
+        return Promise.all([rest('GET', 'gyojeok?select=*&order=name&limit=20000'), qrCodes()]).then(function (a) { return { ok: true, members: (a[0] || []).map(function (r) { var o = gjOut(r); o['QR번호'] = a[1][r.id] || ''; return o; }) }; });
       // 계정 연결 점검·복구 (supabase/20260930_0900_gyojeok_rekey.sql). SQL 을 아직 안 돌렸으면 PGRST202 오류가 난다.
       case 'ssLinkCheck':
         return rpc('ss_link_check').then(function (rows) { return { ok: true, rows: rows || [] }; });
@@ -183,6 +203,14 @@ window.WPF = (function () {
         return rest('GET', 'gyojeok_deleted?select=*&order=deleted_at.desc&limit=2000').then(function (rows) {
           return { ok: true, members: (rows || []).map(function (r) { var o = gjOut(r); o['삭제일시'] = r.deleted_at; o['삭제사유'] = r.delete_reason || ''; return o; }) };
         });
+      case 'linkSpouse': {   // 2026-12-06: 헌금전표입력에서 「배우자 (부부)」로 함께 넣으면 교적에서 서로 배우자로 잇는다
+        var A = params.a || {}, B = params.b || {};
+        if (!A.key || !B.key || A.key === B.key) return Promise.reject(new Error('부부로 이을 두 분을 교적에서 골라 주세요.'));
+        return Promise.all([
+          rest('PATCH', 'gyojeok?member_key=eq.' + encodeURIComponent(A.key), { spouse: B.name, spouse_key: B.key }, 'return=representation'),
+          rest('PATCH', 'gyojeok?member_key=eq.' + encodeURIComponent(B.key), { spouse: A.name, spouse_key: A.key }, 'return=representation')
+        ]).then(function (r) { return { ok: true, count: ((r[0] || []).length) + ((r[1] || []).length) }; });
+      }
       case 'updateGyojeok': {
         var f = params.fields || {}, patch = {};
         Object.keys(f).forEach(function (k) {
@@ -199,10 +227,14 @@ window.WPF = (function () {
           restAll('offerings?select=*&order=id'),
           restAll('expenses?select=*&order=id')
         ]).then(function (res) { return { ok: true, vouchers: (res[0] || []).map(offOut).concat((res[1] || []).map(expOut)) }; });
+      case 'listWeekExpenses':   // 지출결의서 → 지출입력 맞추기: 그 주(주일 ~ 토요일) 지출만 서버에서 새로
+        return restAll('expenses?select=*&exp_date=gte.' + encodeURIComponent(params.from) + '&exp_date=lte.' + encodeURIComponent(params.to) + '&order=id')
+          .then(function (rows) { return { ok: true, rows: (rows || []).map(expOut) }; });
       case 'addVoucher': {
         var v = params.voucher || {};
-        if (v.type === '지출') return rest('POST', 'expenses', toExpense(v), 'return=minimal').then(function () { return { ok: true }; });
-        return rest('POST', 'offerings', toOffering(v), 'return=minimal').then(function () { return { ok: true }; });
+        // 넣은 전표를 돌려받는다(2026-12-06: 화면이 장부 전체를 다시 받지 않고 이것만 끼워 넣게)
+        if (v.type === '지출') return rest('POST', 'expenses', toExpense(v), 'return=representation').then(function (rows) { return { ok: true, voucher: rows && rows[0] ? expOut(rows[0]) : null }; });
+        return rest('POST', 'offerings', toOffering(v), 'return=representation').then(function (rows) { return { ok: true, voucher: rows && rows[0] ? offOut(rows[0]) : null }; });
       }
       case 'addVouchersBulk': {
         var vs = params.vouchers || [];
@@ -215,8 +247,8 @@ window.WPF = (function () {
       }
       case 'updateVoucher': {
         var id = String(params.id || ''), vv = params.voucher || {};
-        if (id.charAt(0) === 'E') return rest('PATCH', 'expenses?id=eq.' + id.slice(1), toExpense(vv), 'return=minimal').then(function () { return { ok: true }; });
-        return rest('PATCH', 'offerings?id=eq.' + id.slice(1), toOffering(vv), 'return=minimal').then(function () { return { ok: true }; });
+        if (id.charAt(0) === 'E') return rest('PATCH', 'expenses?id=eq.' + id.slice(1), toExpense(vv), 'return=representation').then(function (rows) { return { ok: true, voucher: rows && rows[0] ? expOut(rows[0]) : null }; });
+        return rest('PATCH', 'offerings?id=eq.' + id.slice(1), toOffering(vv), 'return=representation').then(function (rows) { return { ok: true, voucher: rows && rows[0] ? offOut(rows[0]) : null }; });
       }
       case 'deleteVoucher': {
         var did = String(params.id || '');
@@ -225,8 +257,14 @@ window.WPF = (function () {
       }
       case 'clearVouchers':   // 전체 삭제 — 지우기 전에 DB 가 보관 표에 옮겨 둔다(2026-11-25, supabase/20261125_1200_fin_db_guards.sql)
         return rpc('fin_clear_vouchers', { p_type: params.type === '지출' ? '지출' : '수입' }).then(function (r) { r = r || {}; return { ok: true, deleted: r.deleted || 0, kept: r.kept }; });
-      case 'budget':
-        return rest('GET', 'budget?select=*&order=code&limit=5000').then(function (rows) { return { ok: true, budget: (rows || []).map(budOut) }; });
+      case 'budget': {   // 회기별: 지난 회기는 보관본(fin_budget_snap, 20261129_2300), 없으면 지금 예산(budget 표)
+        var live = function () { return rest('GET', 'budget?select=*&order=code&limit=5000').then(function (rows) { return { ok: true, budget: (rows || []).map(budOut) }; }); };
+        if (!params.fy) return live();
+        return rest('GET', 'fin_budget_snap?select=*&fy=eq.' + encodeURIComponent(params.fy) + '&order=code&limit=5000').then(function (rows) {
+          if (rows && rows.length) return { ok: true, snap: true, budget: rows.map(budOut) };
+          return live();
+        }, live);
+      }
       case 'updateBudget':
         return rest('PATCH', 'budget?code=eq.' + encodeURIComponent(params.code), { budget: num(params.amount) }, 'return=minimal').then(function () { return { ok: true }; });
       case 'listAccess':
@@ -286,6 +324,31 @@ window.WPF = (function () {
           '&week_sunday=gte.' + encodeURIComponent(f0) + '&week_sunday=lte.' + encodeURIComponent(t0) + '&status=neq.cancelled&order=week_sunday.desc,id.desc&limit=3000')
           .then(function (rows) { return { ok: true, rows: rows || [] }; });
       }
+      // ── 봉투 스캔 입력 (2026-12-06): AI 키(supabase/20261206_2100_fin_ai_key.sql) · 봉투 읽기(supabase/functions/envelope-ocr) ──
+      case 'aiKeyStatus':
+        return rpc('fin_ai_key_status', {});
+      case 'aiKeySet':
+        return rpc('fin_ai_key_set', { p_provider: params.provider, p_key: params.key || '', p_model: params.model || null });
+      // 봉투 글씨 학습(supabase/20261206_2300_fin_env_learn.sql)
+      case 'envLearnList':
+        return rpc('fin_env_learn_list', {});
+      case 'envLearnSave':
+        return rpc('fin_env_learn_save', { p_learn: params.learn || [], p_log: params.log || [] });
+      case 'readEnvelope':
+        return fetch(SB() + '/functions/v1/envelope-ocr', { method: 'POST', headers: headers(), body: JSON.stringify({ image: params.image }) })
+          .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+            if (!r.ok || !j || !j.ok) { var er = new Error((j && j.error) || t || ('HTTP ' + r.status)); er.needKey = !!(j && j.needKey); throw er; }
+            return j; }); });
+      case 'listMissing':   // 헌금누락확인요청 (supabase/20261206_1900_fin_missing_reqs.sql)
+        return rest('GET', 'fin_missing_reqs?select=*&order=created_at.desc&limit=500').then(function (rows) { return { ok: true, rows: rows || [] }; });
+      case 'handleMissing':
+        return rpc('fin_missing_handle', { p_id: Number(params.id), p_status: params.status, p_reply: params.reply || '' }).then(function (r) { return r || { ok: true }; });
+      case 'listEnvReqs':   // 헌금봉투 신청 (supabase/20261207_1000_fin_env_reqs.sql · 1100 회비)
+        return rest('GET', 'fin_env_reqs?select=*&order=created_at.desc&limit=1000').then(function (rows) { return { ok: true, rows: rows || [] }; });
+      case 'handleEnvReq':
+        return rpc('fin_envreq_handle', { p_id: Number(params.id), p_status: params.status, p_reply: params.reply || '' }).then(function (r) { return r || { ok: true }; });
+      case 'movePetition':   // 온라인 청원을 다른 주 결의서로 (supabase/20261206_1700_fin_petition_move.sql)
+        return rpc('fin_petition_move', { p_id: Number(params.id), p_week: params.week }).then(function (r) { return r || { ok: true }; });
       case 'reviewPetition':
         return rpc('fin_petition_review', { p_id: Number(params.id), p_status: params.status, p_note: params.note || '' }).then(function () { return { ok: true }; });
       case 'markPetitionsPaid':   // 당회장 도장 찍힌 지출결의서 인쇄 → 지급 완료 (supabase/20261124_1000_fin_petition_paid.sql)

@@ -209,7 +209,8 @@
     carEl.querySelectorAll(".hn-dot").forEach((d, i) => d.classList.toggle("on", i === curSlide));
   }
   function stop() { if (timer) { clearInterval(timer); timer = null; } }
-  function rearm() { stop(); if (slides.length > 1) timer = setInterval(() => go(curSlide + 1), 3800); }
+  // 2026-12-06 담임목사: 움직임 최소화 → 소식은 저절로 넘기지 않는다(점 · 밀기로만)
+  function rearm() { stop(); }
 
   /* ===================== 액션 버튼(＋) ===================== */
   function renderActions() {
