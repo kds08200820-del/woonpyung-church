@@ -3,10 +3,12 @@
    - 자료실(library.html) 「교사자료실」: 주일학교 · 중고등부 두 칸
    - 구글 드라이브처럼 폴더를 통째로 올리고(끌어 놓기 · 「폴더 올리기」), 폴더를 눌러 들어가고 나온다.
      폴더 안의 폴더 · 파일 이름이 그대로 남는다.
-   - 저장: 파일은 파일 워커(R2) resources/ — 지키는 폴더라 로그인한 교인에게만 6시간 서명 주소로 열린다.
+   - 저장: 파일은 파일 워커(R2) resources/ — 지키는 폴더라 볼 수 있는 사람에게만 6시간 서명 주소로 열린다.
            목록은 resources 테이블: category = 'teacher-ss' | 'teacher-youth',
            title = 칸 안의 경로("2612_hk/01_주차별예배자료/…/파일.pptx" — 마지막 마디가 파일 이름)
-   - 보기 · 내려받기: 로그인한 교인 / 올리기 · 지우기: 관리자 (resources 테이블 · 워커 권한과 같다)
+   - 보기 · 내려받기: 교사(교적 주일학교 직분 교사 · 부장 · 서기) · 관리자 — 2026-12-11 담임목사 지시,
+                       데이터베이스가 막는다(supabase/20261211_1130_teacher_res_teachers_only.sql)
+     올리기 · 지우기: 관리자 (resources 테이블 · 워커 권한과 같다)
    - 100MB 넘는 파일은 파일 워커 /mpu/ 로 50MB 조각을 나눠 올린다(워커 20261211tr1 부터).
    ============================================================ */
 (function () {
@@ -484,20 +486,28 @@
   }
 
   // ── 시작 ──
-  function lock() {
+  // 교사 = 교적의 주일학교 직분이 교사 · 부장 · 서기(계정이 교적에 연결된 정회원) + 관리자 — is_ss_teacher()
+  function lock(loggedIn) {
     AREAS.forEach((a) => {
-      a.el.innerHTML = `<div class="member-lock"><h3>${esc(a.label)} · 회원 전용</h3><p>로그인한 교인만 교사 자료를 보고 내려받을 수 있습니다.</p>
-        <button type="button" class="btn btn-line tr-login" style="margin-top:12px;">로그인</button></div>`;
+      a.el.innerHTML = `<div class="member-lock"><h3>${esc(a.label)} · 교사 전용</h3>` + (loggedIn
+        ? `<p>교적에 주일학교 교사(교사 · 부장 · 서기)로 올라 있는 분만 볼 수 있습니다. 교사인데 이 글이 보이면 교회 사무실에 교적 연결을 부탁해 주세요.</p></div>`
+        : `<p>주일학교 교사(교사 · 부장 · 서기)가 로그인하면 교사 자료를 보고 내려받을 수 있습니다.</p>
+        <button type="button" class="btn btn-line tr-login" style="margin-top:12px;">로그인</button></div>`);
     });
     document.querySelectorAll(".tr-login").forEach((b) => b.addEventListener("click", () => {
       const m = document.getElementById("authModal"); if (m) { m.hidden = false; document.body.style.overflow = "hidden"; }
     }));
   }
+  async function isTeacher() {   // true · false, 물어보지 못하면 null(목록은 데이터베이스가 어차피 교사에게만 준다)
+    try { const r = await jfetch(rest("rpc/is_ss_teacher"), { method: "POST", headers: hdr({ "Content-Type": "application/json" }), body: "{}" }, 8000); return r === true; }
+    catch (e) { return null; }
+  }
   async function load() {
     const u = me();
-    if (!u || !u.id) { lock(); return; }
+    if (!u || !u.id) { lock(false); return; }
     AREAS.forEach((a) => (a.el.innerHTML = '<p class="qt-loading">불러오는 중…</p>'));
     admin = await isAdminUser(u.id);
+    if (!admin && (await isTeacher()) === false) { lock(true); return; }
     try {
       const rows = await listRows();
       AREAS.forEach((a) => { rowsBy[a.cat] = rows.filter((r) => r.category === a.cat); render(a); });
