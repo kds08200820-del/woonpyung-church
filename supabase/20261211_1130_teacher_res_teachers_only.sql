@@ -66,6 +66,8 @@ end $$;
 revoke all on function public.file_access(text[]) from public, anon;
 grant execute on function public.file_access(text[]) to authenticated;
 
+insert into public.schema_log(file) values ('20261211_1130_teacher_res_teachers_only.sql') on conflict (file) do update set applied_at = now();
+
 -- ── 실행 뒤 확인(이름 · 건수만) ──────────────────────────────────
 --   select policyname, qual from pg_policies where tablename = 'resources' and policyname = 'resources_tbl_read';
 --     → qual 에 teacher-ss · is_ss_teacher 가 들어 있으면 됨

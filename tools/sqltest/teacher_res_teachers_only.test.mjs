@@ -24,6 +24,7 @@ grant select on public.admins to authenticated;
 insert into auth.users select ('00000000-0000-0000-0000-00000000000' || g)::uuid from generate_series(1, 9) g;
 insert into public.admins values ('${ADMIN}');
 create table public.gyojeok(id bigint generated always as identity primary key, member_key text, name text);
+create table public.schema_log(file text primary key, applied_at timestamptz not null default now(), note text);
 `);
 await db.exec(fs.readFileSync(repo + '/supabase/finance-membership.sql', 'utf8').split('-- ★ 운영 참고')[0]);
 await db.exec(`alter table public.member_links add column if not exists spouse_key text;`);
@@ -67,6 +68,7 @@ insert into public.resources(category, title, path, size) values
 const mig = fs.readFileSync(repo + '/supabase/20261211_1130_teacher_res_teachers_only.sql', 'utf8');
 await db.exec(mig); await db.exec(mig);
 ok(true, 'migration x2');
+ok((await q(`select count(*)::int n from public.schema_log where file = '20261211_1130_teacher_res_teachers_only.sql'`)).rows[0].n === 1, 'schema_log 에 실행 기록 한 줄');
 
 const as = async (uid, sql, params) => {
   await db.exec(`select set_config('t.uid','${uid}',false)`); await db.exec('set role authenticated');
