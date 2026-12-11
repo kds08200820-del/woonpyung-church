@@ -47,9 +47,12 @@
   const token = () => { const s = session(); return (s && s.access_token) || ""; };
   const me = () => { const s = session(); return (s && s.user) || null; };
   // 큰 폴더는 한 시간 넘게 걸린다 — 파일마다 로그인 열쇠가 곧 끝나는지 보고 새로 받는다(auth.js 의 Supabase 클라이언트)
+  // 페이지를 처음 열 때도 쓴다: 한 시간 넘게 지나 열면 브라우저에 남은 열쇠가 이미 끝나 「JWT expired」가 났다(2026-12-11).
+  // auth.js 는 이 파일보다 늦게 실릴 수 있어 잠깐 기다린다.
   async function freshToken() {
     const s = session(); const exp = Number(s && s.expires_at) || 0;
     if (!exp || exp * 1000 > Date.now() + 120000) return;
+    for (let i = 0; i < 60 && !(window.__sb && window.__sb.auth); i++) await sleep(100);
     try { if (window.__sb && window.__sb.auth) await window.__sb.auth.getSession(); } catch (e) {}
   }
   function hdr(extra) {
@@ -503,6 +506,7 @@
     catch (e) { return null; }
   }
   async function load() {
+    await freshToken();
     const u = me();
     if (!u || !u.id) { lock(false); return; }
     AREAS.forEach((a) => (a.el.innerHTML = '<p class="qt-loading">불러오는 중…</p>'));

@@ -252,7 +252,17 @@
     });
   }
 
+  // 브라우저에 남은 로그인 열쇠가 끝났으면 auth.js 의 Supabase 클라이언트가 새로 받을 때까지 기다린다
+  // (한 시간 넘게 지나 열면 「불러오기 오류: JWT expired」가 났다 — 2026-12-11). auth.js 는 늦게 실릴 수 있다.
+  async function freshToken() {
+    const s = localSession(); const exp = Number(s && s.expires_at) || 0;
+    if (!exp || exp * 1000 > Date.now() + 60000) return;
+    for (let i = 0; i < 60 && !(window.__sb && window.__sb.auth); i++) await new Promise((r) => setTimeout(r, 100));
+    try { if (window.__sb && window.__sb.auth) await window.__sb.auth.getSession(); } catch (e) {}
+  }
+
   async function load() {
+    await freshToken();
     const me = currentUser();
     if (!me || !me.id) { loginPrompt(); return; }
     GROUPS.forEach((g) => (g.el.innerHTML = '<p class="qt-loading">불러오는 중…</p>'));
