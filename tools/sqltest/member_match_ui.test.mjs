@@ -86,7 +86,7 @@ const REQS = [
   const w = win('<div id="gjRoot"></div>'); let asked = '';
   w.confirm = m => { asked = m; return true; };
   wpf(w, { listAccess: { ok: true, users: USERS }, listGyojeok: { ok: true, members: [] }, listMatchRequests: { ok: true, requests: REQS }, decideMatchRequest: { ok: true } });
-  w.eval(src('gyojeok.js')); await wait(5);
+  w.eval(src('gyojeok.js')); await wait(3); w.document.querySelector('.fin-tabs button[data-t="access"]').click(); await wait(5);   // 12/01 부터 첫 탭이 홈 · 성도관리라 권한 관리 탭을 누른다
   const d = w.document, rows = d.querySelectorAll('#gjReq tr[data-id]');
   ok(rows.length === 2 && /교적 인증 신청 2건/.test(d.getElementById('gjReq').textContent), '권한 관리: 신청 2건 상자');
   ok(!!rows[0].querySelector('[data-ok="1"]') && !rows[1].querySelector('[data-ok="1"]') && !!rows[1].querySelector('[data-ok="0"]'), '권한 관리: 교적에 없는 신청은 승인 단추 없음');
@@ -101,7 +101,7 @@ const REQS = [
 { // (나) 돌려보냄 실패 → 사유를 보이고 단추를 다시 살린다
   const w = win('<div id="gjRoot"></div>');
   wpf(w, { listAccess: { ok: true, users: USERS }, listGyojeok: { ok: true, members: [] }, listMatchRequests: { ok: true, requests: REQS }, decideMatchRequest: { ok: false, error: '이미 처리했거나 없는 신청입니다.' } });
-  w.eval(src('gyojeok.js')); await wait(5);
+  w.eval(src('gyojeok.js')); await wait(3); w.document.querySelector('.fin-tabs button[data-t="access"]').click(); await wait(5);   // 12/01 부터 첫 탭이 홈 · 성도관리라 권한 관리 탭을 누른다
   const d = w.document, b = d.querySelectorAll('#gjReq tr[data-id]')[1].querySelector('[data-ok="0"]');
   b.click(); await wait(4);
   const c = w.__calls.filter(x => x[0] === 'decideMatchRequest')[0];
@@ -111,7 +111,7 @@ const REQS = [
   for (const ans of [undefined, { ok: true, requests: [] }]) {
     const w = win('<div id="gjRoot"></div>');
     wpf(w, { listAccess: { ok: true, users: USERS }, listGyojeok: { ok: true, members: [] }, listMatchRequests: ans });
-    w.eval(src('gyojeok.js')); await wait(5);
+    w.eval(src('gyojeok.js')); await wait(3); w.document.querySelector('.fin-tabs button[data-t="access"]').click(); await wait(5);   // 12/01 부터 첫 탭이 홈 · 성도관리라 권한 관리 탭을 누른다
     ok(w.document.getElementById('gjReq').innerHTML === '' && w.document.querySelectorAll('tr[data-uid]').length === 1, '권한 관리: ' + (ans ? '신청 없음' : 'SQL 실행 전') + ' → 상자 없음, 회원 표는 뜸');
   }
 }
