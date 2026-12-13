@@ -8,7 +8,7 @@
  *  비어 있어 아무것도 안 열린다). 그래서 화면 안에서는 항상 rid(=교적ID,
  *  없으면 불러온 순번)로 사람을 찾는다.
  */
-console.log('[gyojeok.js] v20261212tc1 (권한 관리에 교사 · 오직 교적처럼: 홈 · 성도관리 · 출석 · 심방 · 가계도 · 권한 관리)');
+console.log('[gyojeok.js] v20261213tr1 (권한 관리에 재정부장 · 교사 · 오직 교적처럼: 홈 · 성도관리 · 출석 · 심방 · 가계도 · 권한 관리)');
 
 (function () {
   var root = document.getElementById('gjRoot');
@@ -20,7 +20,7 @@ console.log('[gyojeok.js] v20261212tc1 (권한 관리에 교사 · 오직 교적
   function fmtPhone(p) { p = String(p == null ? '' : p).replace(/[^0-9]/g, ''); if (!p) return ''; if (p.length === 10 && p.charAt(0) !== '0') p = '0' + p; if (p.length === 11) return p.slice(0, 3) + '-' + p.slice(3, 7) + '-' + p.slice(7); if (p.length === 10) return p.slice(0, 3) + '-' + p.slice(3, 6) + '-' + p.slice(6); return p; }
   function msgCard(t, x) { return '<div class="fin-card" style="text-align:center;padding:40px 18px;"><h3 style="margin:0 0 8px;color:var(--accent,#111111);">' + esc(t) + '</h3><p style="color:var(--ink-soft,#898885);">' + esc(x) + '</p></div>'; }
   function loading(el) { el.innerHTML = '<p class="qt-loading">불러오는 중…</p>'; }
-  var ROLES = [{ k: 'isAdmin', label: '관리자' }, { k: 'canFinance', label: '재정권한' }, { k: 'canBroadcast', label: '방송실 관리자' }, { k: 'canPastor', label: '목회자', role: 'pastor' }, { k: 'canAccompany', label: '반주자', role: 'accompany' }, { k: 'canTeach', label: '교사', role: 'teacher' }, { k: 'canSession', label: '당회원', role: 'session' }, { k: 'canPetition', label: '재정 청원', role: 'petition' }];   /* 교사(2026-12-12): 교사자료실 · 주일학교 관리 — 20261212_2125 */
+  var ROLES = [{ k: 'isAdmin', label: '관리자' }, { k: 'canFinance', label: '재정권한' }, { k: 'canBroadcast', label: '방송실 관리자' }, { k: 'canPastor', label: '목회자', role: 'pastor' }, { k: 'canAccompany', label: '반주자', role: 'accompany' }, { k: 'canTeach', label: '교사', role: 'teacher' }, { k: 'canSession', label: '당회원', role: 'session' }, { k: 'canPetition', label: '재정 청원', role: 'petition' }, { k: 'canTreasurer', label: '재정부장', role: 'treasurer' }];   /* 재정부장(2026-12-13): 지급 완료 뒤 송금 안내를 대시보드에서 받음 — 20261213_1300 */   /* 교사(2026-12-12): 교사자료실 · 주일학교 관리 — 20261212_2125 */
   var SS_TEACHER = ['교사', '부장', '서기'];   /* 교적의 주일학교 직분이 이것이면 권한 없이도 교사(is_ss_teacher) */   /* 재정 청원(2026-11-24): 예산 계정으로 온라인 청원 — 20261124_0800 */   /* 당회원(2026-11-21): 회의자료실 당회록 열람 — 20261121_1500 */
   function stPill(st) { return '<span class="fin-pill ' + (st === '정회원' ? 'in' : 'out') + '">' + (st === '정회원' ? '정회원' : '준회원') + '</span>'; }
   // 화면 안에서 사람을 가리키는 열쇠(파일 머리말 참고). 교적ID가 있으면 그것, 없으면 순번.
@@ -56,7 +56,7 @@ console.log('[gyojeok.js] v20261212tc1 (권한 관리에 교사 · 오직 교적
     Promise.all([WPF.call('listAccess'), WPF.call('listGyojeok')]).then(function (res) {
       var users = (res[0].users || []).sort(function (a, b) { return (b.isAdmin - a.isAdmin) || (b.canFinance - a.canFinance) || String(a.name).localeCompare(String(b.name), 'ko'); });
       var gj = tagRids((res[1].members || []).filter(function (m) { return m['이름']; }));
-      panel.innerHTML = '<div id="gjReq"></div><div class="fin-card"><p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">홈페이지에 가입한 회원입니다. <b>회원</b> 칸에서 정/준회원을 바꿀 수 있고, <b>정회원</b>으로 바꾸면 교적과 연결됩니다(헌금조회·가정합산 연동). <b>권한</b> 칸에서 ‘+ 권한 추가’로 하나씩 줄 수 있고 여러 개를 함께 가질 수 있습니다(뺄 때는 ×). <b>관리자</b>는 교적관리·전체 기능, <b>재정권한</b>은 재정관리, <b>방송실 관리자</b>는 첫 화면의 예배 전 카운트를 전체 화면으로 띄웁니다. <b>목회자</b>는 오늘의 예배에서 설교 매니저에 적은 기도문(목회 기도·설교 전 기도·헌금 기도·축도)을, <b>반주자</b>는 반주용 악보(기도송·헌금송·폐회송)를 함께 봅니다. 다른 성도에게는 보이지 않습니다. <b>교사</b>는 자료실의 교사자료실(주일학교 · 중고등부)과 주일학교 현황 · 달란트를 봅니다. 교적의 주일학교 직분이 교사 · 부장 · 서기인 분은 따로 주지 않아도 교사이며 <b>교사(교적)</b>으로 보입니다.</p>' +
+      panel.innerHTML = '<div id="gjReq"></div><div class="fin-card"><p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">홈페이지에 가입한 회원입니다. <b>회원</b> 칸에서 정/준회원을 바꿀 수 있고, <b>정회원</b>으로 바꾸면 교적과 연결됩니다(헌금조회·가정합산 연동). <b>권한</b> 칸에서 ‘+ 권한 추가’로 하나씩 줄 수 있고 여러 개를 함께 가질 수 있습니다(뺄 때는 ×). <b>관리자</b>는 교적관리·전체 기능, <b>재정권한</b>은 재정관리, <b>방송실 관리자</b>는 첫 화면의 예배 전 카운트를 전체 화면으로 띄웁니다. <b>목회자</b>는 오늘의 예배에서 설교 매니저에 적은 기도문(목회 기도·설교 전 기도·헌금 기도·축도)을, <b>반주자</b>는 반주용 악보(기도송·헌금송·폐회송)를 함께 봅니다. 다른 성도에게는 보이지 않습니다. <b>교사</b>는 자료실의 교사자료실(주일학교 · 중고등부)과 주일학교 현황 · 달란트를 봅니다. 교적의 주일학교 직분이 교사 · 부장 · 서기인 분은 따로 주지 않아도 교사이며 <b>교사(교적)</b>으로 보입니다. <b>재정부장</b>은 재정관리에서 「지급 완료로 적기」를 누른 결의서 줄의 받는 사람 · 금액 · 계좌를 대시보드에서 받아 토스로 보내고 「송금 완료」로 적습니다.</p>' +
         '<div style="overflow:auto"><table class="fin-table"><thead><tr><th>이름</th><th>이메일</th><th>회원</th><th>권한</th></tr></thead><tbody>' +
         users.map(function (u) {
           return '<tr data-uid="' + esc(u.uid) + '"><td><b>' + esc(u.name || '(이름없음)') + '</b></td><td style="color:var(--ink-soft)">' + esc(u.email) + '</td>' +

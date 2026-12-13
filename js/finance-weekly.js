@@ -8,7 +8,7 @@
  * 모양은 2027예결산/2027_주간_재정보고서_양식.docx(make_weekly.py)와 같게: 흑백 + 빨강 포인트, 로고 하나.
  * finance.js 가 window.FinWeekly.render(panel, ctx) 를 부른다.
  */
-console.log('[finance-weekly.js] v20261125sv1 (주간 재정보고 · 저장 충돌 막기 · 지급 완료 따로)');
+console.log('[finance-weekly.js] v20261213tr1 (주간 재정보고 · 지급 완료 → 재정부장 송금 안내)');
 
 window.FinWeekly = (function () {
   var state = { sunday: null, showZero: false, fill: false, pet: {}, view: 'report' };   // fill: 장부 숫자도 채워 인쇄(기본은 수기 양식)   // 고른 주(주일 날짜), 0원 계정 보이기, 주마다 고친 결의서 줄
@@ -328,7 +328,8 @@ window.FinWeekly = (function () {
         '<button class="btn btn-solid wk-print" id="wkPrint" title="주간 재정보고서를 가로 A4로 인쇄">🖨 재정보고서 인쇄</button>';
     } else {
       btns = '<button class="btn btn-solid wk-print" id="wkPrintPet" title="지출결의서와 영수증을 세로 A4로 인쇄">🖨 지출결의서 인쇄</button>' +
-        '<button class="btn btn-line" id="wkPayDone" title="이 주 결의서의 온라인 청원을 실제로 보낸 뒤 지급 완료로 적습니다(청원자 화면에 보임)">💳 지급 완료로 적기</button>';
+        '<button class="btn btn-line" id="wkPayDone" title="이 주 결의서를 지급 완료로 적고, 고른 줄의 받는 분 · 금액 · 계좌를 재정부장님 대시보드로 보냅니다">💳 지급 완료로 적기</button>' +
+        '<button class="btn btn-line" id="wkBook" title="결의서 비고의 이름으로 찾는 받는 사람 계좌(담임목사 · 원로목사 · 청원자)">받는 사람 계좌</button>';
     }
     btns += '<button class="btn btn-line" id="wkPrintAll" title="재정보고서와 지출결의서·영수증을 한 번에 인쇄">📚 일괄 출력</button>';
     var title = { report: '주간 재정보고서', petition: '지출결의서 작성 · 인쇄', claims: '금주 청구 내역' }[view];
@@ -399,19 +400,34 @@ window.FinWeekly = (function () {
       // 「지급 완료로 적기」(2026-11-25): 인쇄와 따로, 실제로 보낸 뒤 사람이 눌러 적는다 — 건수 · 합계를 보여 주고 확인을 받는다.
       //   (예전에는 당회장 도장이 찍힌 결의서를 인쇄하면 묻지 않고 적었다. 미리 보려고 인쇄해도 청원자 화면에 「지급 완료」가 떴다)
       //   누가 언제 적었는지는 DB(fin_petitions.paid_by · paid_at)에 남는다.
+      // 2026-12-13 담임목사: 「지급 완료로 적기」를 누르면 재정부장님께 송금할 금액 · 계좌가 안내로 간다(js/fin-transfers.js)
+      //   창에서 결의서 줄을 고른다(자동이체 · 카드 줄은 끔) → 온라인 청원은 예전처럼 지급 완료로 적고, 고른 줄은 fin_transfers 로.
       function payNow(btn) {
-        if (state.sunday > X.today()) { alert('아직 오지 않은 주입니다. 그 주에 실제로 보낸 뒤 적어 주세요.'); return; }
+        if (state.sunday > X.today()) { alert('아직 오지 않은 주입니다. 그 주에 지급할 때 적어 주세요.'); return; }
         var todo = (online.approved || []).filter(function (p) { return !p.paid_at; }), ids = todo.map(function (p) { return p.id; });
-        if (!ids.length) { alert('이 주 결의서에 지급 완료로 적을 온라인 청원이 없습니다.'); return; }
         var sum = todo.reduce(function (a, p) { return a + (Number(onlRow(X, state.sunday, p).amount) || 0); }, 0);
-        if (!confirm(weekName(state.sunday) + ' 결의서의 온라인 청원 ' + ids.length + '건, 합계 ' + X.won(sum) + '원을 「지급 완료」로 적습니다.\n청원자 화면에 지급 완료로 보입니다. 실제로 보내셨습니까?')) return;
+        var rows = petRows(X, online).filter(function (r) { return (Number(r.amount) || 0) > 0; }).map(function (r) {
+          var on = /^o:/.test(r.src || '');
+          return { src: linkKey(r), payee: r.note || '', name: on ? (r.payHolder || r.who || '') : (r.note || ''), memo: r.text || '', hang: r.hang || '',
+            amount: Number(r.amount) || 0, petition_id: on ? Number(String(r.src).slice(2)) : null,
+            bank: on ? (r.payBank || '') : '', account_no: on ? (r.payAcct || '') : '', holder: on ? (r.payHolder || '') : '' };
+        });
+        if (!ids.length && !rows.length) { alert('이 주 결의서에 지급할 줄이 없습니다.'); return; }
+        var markPaid = ids.length ? function () {
+          return Promise.all(todo.filter(function (p) { return p.status === 'submitted'; }).map(function (p) { return X.call('reviewPetition', { id: p.id, status: 'approved', note: '' }).then(function () { p.status = 'approved'; }); }))
+            .then(function () { return X.call('markPetitionsPaid', { ids: ids }); });
+        } : null;
         btn.disabled = true;
-        Promise.all(todo.filter(function (p) { return p.status === 'submitted'; }).map(function (p) { return X.call('reviewPetition', { id: p.id, status: 'approved', note: '' }).then(function () { p.status = 'approved'; }); }))
-          .then(function () { return X.call('markPetitionsPaid', { ids: ids }); })
-          .then(function (r) { alert('지급 완료로 적었습니다' + (r && r.count != null ? ' (' + r.count + '건)' : '') + '.'); again(); })
-          .catch(function (er) { btn.disabled = false; alert('지급 완료로 적지 못했습니다: ' + er.message); });
+        withFT(function (FT) {
+          btn.disabled = false;
+          FT.queueDialog({ week: state.sunday, rows: rows, onlineCount: ids.length, onlineSum: sum, markPaid: markPaid, done: again });
+        }, function () { btn.disabled = false; });
       }
       var pd = main.querySelector('#wkPayDone'); if (pd) pd.onclick = function () { payNow(pd); };
+      var bk = main.querySelector('#wkBook'); if (bk) bk.onclick = function () {
+        var names = petRows(X, online).map(function (r) { return r.note || ''; }).filter(Boolean);
+        withFT(function (FT) { FT.bookDialog({ extraNames: names }); });
+      };
       var pp = main.querySelector('#wkPrintPet'); if (pp) pp.onclick = function () { printPages(docEl, 'petition'); };
       main.querySelector('#wkPrintAll').onclick = function () { printPages(docEl, 'all'); };
     }).catch(function (e) {
@@ -1042,9 +1058,19 @@ window.FinWeekly = (function () {
       var e = onlRow(X, sun, p);
       rows.push({ gwan: e.gwan, hang: e.hang, text: e.text, amount: e.amount, k: 'o:' + p.id,
         note: e.note, noRcpt: e.noRcpt, src: 'o:' + p.id, receipts: p.receipts || [], dept: p.dept,
-        pay: p.pay_account ? (p.pay_bank + ' ' + p.pay_account + ' (예금주 ' + p.pay_holder + ')') : '' });
+        pay: p.pay_account ? (p.pay_bank + ' ' + p.pay_account + ' (예금주 ' + p.pay_holder + ')') : '',
+        who: p.requester_name || '', payBank: p.pay_bank || '', payAcct: p.pay_account || '', payHolder: p.pay_holder || '' });
     });
     return sortByOrder(rows, ordOf(X, sun), function (r) { return r.k; });   // 합계 · 집행률은 순서와 상관없다
+  }
+  // 재정부장 송금 안내 화면(js/fin-transfers.js)은 쓸 때 한 번 불러온다
+  function withFT(fn, onFail) {
+    if (window.FinTransfers) return fn(window.FinTransfers);
+    var sc = document.createElement('script');
+    sc.src = 'js/fin-transfers.js?v=20261213tr1';
+    sc.onload = function () { if (window.FinTransfers) fn(window.FinTransfers); else { alert('송금 안내 화면을 불러오지 못했습니다.'); if (onFail) onFail(); } };
+    sc.onerror = function () { alert('송금 안내 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); if (onFail) onFail(); };
+    document.body.appendChild(sc);
   }
   // 영수증은 청원자와 재정 담당자만 — 저장소 워커의 서명 주소로 바꿔서 보인다(js/upload.js)
   function signRows(rows) { return (window.ChurchUpload && window.ChurchUpload.signReceiptRows) ? window.ChurchUpload.signReceiptRows(rows).catch(function () { return rows; }) : Promise.resolve(rows); }

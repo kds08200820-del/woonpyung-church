@@ -2,7 +2,7 @@
  * 오늘의 큐티(아멘 체크)·이번주 설교·주보·진행중인 교육·헌금·가계도·QT 진행표
  * 콘솔: [dashboard.js] v20260701da
  */
-console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도·출결·모임 메모)');
+console.log('[dashboard.js] v20261213tr1 (재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
 
 (function () {
   var root = document.getElementById('dashRoot');
@@ -174,6 +174,8 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
       /* 대시보드는 '나' 를 돌보는 곳 — 탭: 나의 신앙생활 / 자녀의 신앙생활 / 교사 생활 (자녀·교사 탭은 해당될 때만, 2026-09-29) */
       '<div id="dashTabs"></div>' +
       '<div class="dash-pane" data-pane="me">' +
+      /* 재정부장 송금 안내 — 권한 관리의 「재정부장」(관리자는 보낼 것이 있을 때만) (2026-12-13) */
+      '<div id="myTransfers"></div>' +
       /* 나의 대표기도 — 봉사위원 '이주의 기도' 차례가 있는 분께만 (2026-11-14) */
       '<div id="myPrayer"></div>' +
       '<div id="dashQt" style="margin-bottom:22px;"></div>' +
@@ -209,6 +211,24 @@ console.log('[dashboard.js] v20261111dsh2 (진행중인 교육: 양육반 진도
     loadKids(me);
     loadMyPrayer();
     loadMyMission();
+    loadMyTransfers();
+  }
+
+  /* ================= 재정부장 송금 안내 (2026-12-13 담임목사 지시) =================
+     재정관리 ▸ 지출결의서 「지급 완료로 적기」에서 고른 줄이 rpc fin_transfer_list 로 온다(supabase/20261213_1300).
+     그리는 일은 js/fin-transfers.js(FinTransfers.card) — 처음 쓸 때 한 번 불러온다.
+     재정부장이 아니면(대부분의 성도) show=false 라 칸을 그리지 않는다. 관리자는 보낼 것이 있을 때만. 함수가 없으면(SQL 실행 전) 조용히 숨긴다. */
+  function loadMyTransfers() {
+    var el = document.getElementById('myTransfers'); if (!el) return;
+    brFetch('rpc/fin_transfer_list', { method: 'POST', body: JSON.stringify({ p_limit: 100 }) }).then(function (r) {
+      if (!r || !r.show || (!r.treasurer && !(r.admin && r.pending && r.pending.length))) { el.innerHTML = ''; return; }
+      function go() { window.FinTransfers.card(el, { data: r }); }
+      if (window.FinTransfers) { go(); return; }
+      var s = document.createElement('script');
+      s.src = 'js/fin-transfers.js?v=20261213tr1';
+      s.onload = function () { if (window.FinTransfers) go(); };
+      document.body.appendChild(s);
+    }).catch(function () { el.innerHTML = ''; });
   }
 
   /* ================= 나의 대표기도 (2026-11-14 담임목사 지시) =================
