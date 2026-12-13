@@ -190,8 +190,13 @@ window.FinWeekly = (function () {
       '.wk-side button.on{border-left-color:#C62828;background:#FBFAF7;font-weight:700}',
       '.wk-badge{background:#C62828;color:#fff;border-radius:999px;font-size:.7rem;font-weight:700;padding:1px 7px}',
       '.wk-hide{display:none}',
-      // 지출결의서 화면에서도 헌금 내역서 쪽은 보인다(2026-12-09 담임목사: "여기서 일괄출력을 할 수 있지만 헌금 내역서는 볼 수 없습니다") — 결의서 아래에
-      '.wk-doc.wk-petv{display:flex;flex-direction:column;align-items:flex-start}.wk-onlyof{order:2}.wk-onlyof .wk-page:not(.wk-ofpage),.wk-onlyof .wk-sec:not(.wk-ofsec){display:none}',
+      // 지출결의서 화면에서도 「일괄 출력」에 나오는 쪽은 모두 보인다 — 결의서 아래에
+      //   2026-12-09 담임목사: "여기서 일괄출력을 할 수 있지만 헌금 내역서는 볼 수 없습니다" → 헌금 내역서
+      //   2026-12-13 담임목사: "재정보고서가 보이지 않습니다" → 재정보고서(1~2쪽)도
+      '.wk-doc.wk-petv{display:flex;flex-direction:column;align-items:flex-start}.wk-onlyof{order:2}',
+      '.wk-unm{margin-top:2mm;font-size:8.5pt;color:#C62828;line-height:1.35}',
+      '.wk-chg{font-size:.76rem;color:#A33A2A;margin-top:3px;line-height:1.35}.wk-chg:empty{display:none}.wk-chg0{font-size:.76rem;color:#565552;margin-top:3px}',
+      '.wk-rm{font-size:.8rem;color:#565552;margin:6px 0 0}.wk-rm:empty{display:none}',
       '.wk-noside{grid-template-columns:minmax(0,1fr)}.wk-noside>.wk-side{display:none}',
       '.wk-carry{border-left:4px solid #C62828}',
       '.wk-carry-l{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;font-size:.9rem}',
@@ -379,7 +384,7 @@ window.FinWeekly = (function () {
         if (shouldSync(X, state.sunday)) ledgerSync(X, state.sunday, rows, ledEl);
         if (!state.fill) rep = buildForm(X, fyR, rows);   // 결의서를 고치면 재정보고서 지출 칸도 따라 바뀐다
         scaler.innerHTML = '<div class="wk-doc' + (view === 'petition' ? ' wk-petv' : '') + '">' +
-          '<div class="' + (view === 'report' ? '' : (view === 'petition' ? 'wk-onlyof' : 'wk-hide')) + '"><div class="wk-sec">주간 재정보고서 (가로 A4' + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + (view === 'petition' ? '<div class="wk-sec wk-ofsec">헌금 내역서 (가로 A4 · 「일괄 출력」에 함께 나옵니다)</div>' : '') + rep.html + '</div>' +
+          '<div class="' + (view === 'report' ? '' : (view === 'petition' ? 'wk-onlyof' : 'wk-hide')) + '"><div class="wk-sec">주간 재정보고서' + (view === 'petition' ? ' · 헌금 내역서 (가로 A4 · 「일괄 출력」에 함께 나옵니다' : ' (가로 A4') + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + rep.html + '</div>' +
           '<div class="' + (view === 'petition' ? '' : 'wk-hide') + '"><div class="wk-sec">지출결의서 (세로 A4)</div>' + petitionPages(X, fyR, rows) + receiptPages(X, rows) + '</div>' +
           '</div>';
         docEl = scaler.querySelector('.wk-doc');
@@ -614,7 +619,9 @@ window.FinWeekly = (function () {
       return '<table class="wk-t"><colgroup><col><col style="width:30mm"></colgroup><thead><tr><th>계정</th><th>금액</th></tr></thead><tbody>' + rows + '</tbody></table>';
     }
     var exBody = '<div class="wk-ex wk-exf" style="--rh:' + exH + 'mm">' + cols.map(exCol).join('') + '</div>' +
-      '<div class="wk-extot wk-extotf">지출 합계 &nbsp;<small>(분류 줄 오른쪽 칸 = 소계)</small><span class="box"></span></div>';
+      '<div class="wk-extot wk-extotf">지출 합계 &nbsp;<small>(분류 줄 오른쪽 칸 = 소계)</small><span class="box"></span></div>' +
+      // 계정 칸을 찾지 못한 결의서 줄도 종이에 남긴다(화면 안내에만 있으면 인쇄물에서 말없이 빠진다 — 2026-12-13)
+      (unmatched.length ? '<div class="wk-unm">재정보고서 계정에 없어 위 칸에 넣지 못한 결의서 줄(손으로 옮겨 적기): ' + esc(unmatched.join(', ')) + '</div>' : '');
     html += page('재정보고서', '지출', exBody);
 
     // ── 3~4쪽: 헌금 내역서 ──
@@ -1159,7 +1166,7 @@ window.FinWeekly = (function () {
       return '<tr data-i="' + i + '" data-key="' + esc(rowKey(r)) + '">' + mvCell() +
         '<td><input data-k="gwan" list="wkGwanList" value="' + esc(r.gwan) + '"></td>' +
         '<td><input data-k="hang" list="' + hangListId(dl.tree, r.gwan) + '" value="' + esc(r.hang) + '"></td>' +
-        '<td><input data-k="text" value="' + esc(r.text) + '">' + rcptCell(r, i) + '</td>' +
+        '<td><input data-k="text" value="' + esc(r.text) + '">' + rcptCell(r, i) + '<div class="wk-chg" data-chg="' + esc(rowKey(r)) + '"></div></td>' +
         '<td><input data-k="amount" class="n" inputmode="numeric" value="' + (r.amount ? won(r.amount) : '') + '"></td>' +
         '<td><input data-k="note" value="' + esc(r.note) + '"></td>' +
         '<td class="rate" data-h="' + esc(r.hang) + '"></td>' +
@@ -1173,7 +1180,9 @@ window.FinWeekly = (function () {
         '<td><input data-k="gwan" list="wkGwanList" value="' + esc(e.gwan) + '"></td>' +
         '<td><input data-k="hang" list="' + hangListId(dl.tree, e.gwan) + '" value="' + esc(e.hang) + '"></td>' +
         '<td><input data-k="text" value="' + esc(e.text) + '"><div style="margin-top:3px"><span class="tag">온라인 청원 · ' + esc(p.dept || '') + '</span>' + (e.edited ? ' <span class="tag" title="청원 원래 내용: ' + esc((p.hang || '') + ' · ' + (p.item || '') + ' · ' + won(p.amount) + '원') + '">고침</span>' : '') + (p.paid_at ? ' <span class="tag">지급 완료</span>' : '') + rcpLinks(p, esc) +
-        ((p.receipts || []).length ? ' <label class="wk-rp" title="끄면 이 청원의 영수증은 인쇄하지 않습니다"><input type="checkbox" data-rp="' + p.id + '"' + (e.noRcpt ? '' : ' checked') + '> 영수증 인쇄</label>' : '') + '</div>' + payLine(p, esc) + '</td>' +
+        ((p.receipts || []).length ? ' <label class="wk-rp" title="끄면 이 청원의 영수증은 인쇄하지 않습니다"><input type="checkbox" data-rp="' + p.id + '"' + (e.noRcpt ? '' : ' checked') + '> 영수증 인쇄</label>' : '') + '</div>' + payLine(p, esc) +
+        (e.edited ? '<div class="wk-chg0">청원 원래: ' + esc([p.gwan, p.hang, p.item].filter(function (v) { return v; }).join(' · ')) + ' · ' + won(p.amount) + '원</div>' : '') +
+        '<div class="wk-chg" data-chg="o:' + p.id + '"></div></td>' +
         '<td><input data-k="amount" class="n" inputmode="numeric" value="' + (e.amount ? won(e.amount) : '') + '"></td>' +
         '<td><input data-k="note" value="' + esc(e.note) + '"></td><td class="rate" data-h="' + esc(e.hang) + '"></td><td style="white-space:nowrap">' + (p.paid_at ? '' : '<button class="wk-x wk-nx" data-next="' + p.id + '" title="이 청원을 다음 주 결의서로 넘기기(영수증 · 고친 내용 함께)" aria-label="다음 주로"><svg viewBox="0 0 10 12" width="12" height="14" aria-hidden="true"><path d="M1 1.2 9 6 1 10.8Z" fill="currentColor"/></svg></button><button class="wk-x" data-drop="' + p.id + '" title="이 청원을 결의서에서 빼기">✕</button>') + '</td></tr>';
     });
@@ -1190,11 +1199,12 @@ window.FinWeekly = (function () {
     box.innerHTML = dl.html +
       (hasReg ? '' : '<div class="wk-pends">' + fyNow + '년도 정기 지출이 아직 없습니다. 지난 회기의 정기 지출을 이월하거나 새로 등록하세요. <button class="btn btn-line" data-goto="regular" style="padding:3px 10px;font-size:.8rem;margin-left:6px">정기 지출 등록 · 이월</button></div>') +
       '<div class="fin-card wk-pe"><div class="wk-pe-h"><b>지출결의서 작성 · ' + dt(sun).getFullYear() + '년 ' + weekName(sun) + '</b>' +
-      '<span class="wk-st">' + (savedAt ? '저장됨 ' + esc(savedAt) : '정기 청구로 채운 상태 — 고치면 저절로 저장됩니다') + '</span></div>' +
+      '<span><button class="btn btn-line" id="wkHistBtn" style="padding:2px 10px;font-size:.78rem;margin-right:8px" title="이 결의서를 누가 언제 어떻게 고쳤는지">고친 기록</button><span class="wk-st">' + (savedAt ? '저장됨 ' + esc(savedAt) : '정기 청구로 채운 상태 — 고치면 저절로 저장됩니다') + '</span></span></div>' +
       (pend ? '<div class="wk-pends"><b>확인 기다리는 청원 ' + online.pending.length + '건</b> — 확인하면 그 주 결의서에 들어갑니다. <button class="btn btn-line" data-goto="claims" style="padding:3px 10px;font-size:.8rem;margin-left:6px">금주 청구 내역에서 보기</button></div>' : '') +
       (online.missing ? '<p class="wk-note">온라인 청원 표가 아직 없습니다(데이터베이스 준비 전). 정기 청구와 직접 적은 줄만 나옵니다.</p>' : '') +
       '<div style="overflow:auto"><table class="fin-table wk-pet-ed"><thead><tr><th style="width:58px" title="끌거나 ▲▼ 로 순서 바꾸기">순서</th><th style="width:120px">관</th><th style="width:170px">항(예산 계정)</th><th>지출내역</th><th style="width:110px" class="num">금액</th><th style="width:120px">비고</th><th style="width:150px">예산 집행률</th><th style="width:34px"></th></tr></thead><tbody>' +
       bodyRows + '</tbody><tfoot><tr><td colspan="4" style="text-align:right"><b>합계</b></td><td class="num"><b id="wkPetSum"></b></td><td colspan="3"></td></tr></tfoot></table></div>' +
+      '<div class="wk-rm" id="wkPetRm"></div>' +
       '<div class="wk-pe-b"><button class="btn btn-line" id="wkAdd">+ 줄 더하기</button><button class="btn btn-line" id="wkRefill">정기 청구로 다시 채우기</button>' +
       (chairSeal(X) ? '' : '<span class="wk-note" style="margin:0;color:#C62828">당회장 도장 그림이 아직 없습니다 — 재정관리 ▸ 설정 ▸ 「당회장 도장」에서 올려 주세요.</span>') +
       '<span class="wk-note" style="margin:0">관·항은 2027 예산 계정에서 고릅니다. 집행률 = (회계연도 장부 지출 + 이 결의서) ÷ 연 예산. 고친 내용은 저절로 저장됩니다.</span></div></div>';
@@ -1214,6 +1224,8 @@ window.FinWeekly = (function () {
     // 고치면 잠시 뒤 저절로 저장한다(저장 단추 없음). 같은 box 를 다시 그려도 이벤트는 한 번만 붙인다.
     var ctx = box._wk = { rows: rows, sun: sun, X: X, dl: dl, refreshRates: refreshRates, preview: preview,
       rerender: function () { editor(box, X, fyR, online, preview, reload); }, reload: reload };
+    paintHist(box, X, sun, online);
+    var hb = box.querySelector('#wkHistBtn'); if (hb) hb.onclick = function () { histDialog(X, sun, online); };
     if (!box._wkBound) {
       box._wkBound = true;
       box.addEventListener('input', function (e) {
@@ -1363,6 +1375,97 @@ window.FinWeekly = (function () {
     autoSave(box, 600); c.preview();
   }
   // ── 결의서 자동 저장 ──
+  // =====================================================================
+  //  결의서 고친 기록 (2026-12-13 담임목사: "수정을 하면 수정 한 로그 기록이 옆에 남아야 합니다. 누가 언제 수정 했는지")
+  //   결의서는 저장할 때마다 DB 가 예전 값을 남긴다(app_settings_history, 20261125_1100 + 바로 고친 것도 20261213_1530 트리거).
+  //   fin_setting_history 로 받아 차례로 견주어, 줄마다 「고침 · 시각 · 누가 · 항 시설관리비 → 비품비」를 그 줄 아래에 보인다.
+  //   이력 한 줄 = 그분이 그 시각에 저장하기 「전」 값 → 다음 줄(또는 지금 값)이 저장한 「뒤」 값. 같은 분이 5분 안에 이어 고친 것은 한 번으로 묶인다.
+  // =====================================================================
+  var histCache = {};
+  function petHist(X, sun) {
+    var c = histCache[sun];
+    if (c && Date.now() - c.t < 120000) return c.p;
+    var p = X.call ? X.call('settingHistory', { key: 'petition_' + sun }).then(function (r) { return r || { ok: false }; }, function () { return { ok: false }; }) : Promise.resolve({ ok: false });
+    histCache[sun] = { t: Date.now(), p: p };
+    return p;
+  }
+  function forgetHist(sun) { delete histCache[sun]; }
+  function hm(d) { var t = new Date(d); if (isNaN(t)) return String(d || '').slice(5, 16); function z(n) { return (n < 10 ? '0' : '') + n; } return z(t.getMonth() + 1) + '.' + z(t.getDate()) + ' ' + z(t.getHours()) + ':' + z(t.getMinutes()); }
+  var HF = [['gwan', '관'], ['hang', '항'], ['text', '지출내역'], ['amount', '금액'], ['note', '비고']];
+  function histChanges(X, H, online) {
+    var won = X.won, base = {}, out = { byKey: {}, removed: [], all: [] };
+    ((online && (online.week || online.approved)) || []).forEach(function (p) { base[p.id] = p; });
+    function parse(t) { try { var o = JSON.parse(t || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+    function fv(f, v) { return f === 'amount' ? won(Number(String(v == null ? '' : v).replace(/[^\d-]/g, '')) || 0) + '원' : (v == null || String(v) === '' ? '(빈칸)' : String(v)); }
+    function eff(ver, id) {
+      var o = (ver.over || {})[id] || {}, p = base[id] || {};
+      var d = { gwan: p.gwan || '', hang: p.hang || '', text: p.item || '', amount: Number(p.amount) || 0, note: (p.dept ? p.dept + ' ' : '') + (p.requester_name || '') };
+      HF.forEach(function (f) { if (o[f[0]] != null) d[f[0]] = o[f[0]]; });
+      return d;
+    }
+    function diff(x, y) { return HF.filter(function (f) { return fv(f[0], x[f[0]]) !== fv(f[0], y[f[0]]); }).map(function (f) { return f[1] + ' ' + fv(f[0], x[f[0]]) + ' → ' + fv(f[0], y[f[0]]); }); }
+    var hist = H.hist || [], vers = hist.map(function (h) { return parse(h.old); });
+    vers.push(parse(H.current && H.current.value));
+    for (var i = 0; i < hist.length; i++) {
+      var a = vers[i], b = vers[i + 1], who = hist[i].by || '', at = hist[i].at;
+      var add = function (k, txt, lab) { var c = { at: at, by: who, txt: txt, lab: lab }; (out.byKey[k] = out.byKey[k] || []).push(c); out.all.push(c); };
+      if (Array.isArray(a.rows) && Array.isArray(b.rows)) {
+        var am = {}, bm = {};
+        a.rows.forEach(function (r) { if (r && r.k) am[r.k] = r; });
+        b.rows.forEach(function (r) { if (r && r.k) bm[r.k] = r; });
+        Object.keys(bm).forEach(function (k) {
+          var x = am[k], y = bm[k], lab = [y.hang, y.text].filter(function (v) { return v; }).join(' · ');
+          if (!x) { add(k, '줄 더함 (' + fv('amount', y.amount) + ')', lab); return; }
+          var d = diff(x, y); if (d.length) add(k, d.join(', '), lab);
+        });
+        Object.keys(am).forEach(function (k) {
+          if (bm[k]) return;
+          var x = am[k], c = { at: at, by: who, txt: '줄 지움 — ' + [x.hang, x.text, fv('amount', x.amount)].filter(function (v) { return v; }).join(' · '), lab: '' };
+          out.removed.push(c); out.all.push(c);
+        });
+      }
+      var ids = {}; Object.keys(a.over || {}).concat(Object.keys(b.over || {})).forEach(function (id) { ids[id] = 1; });
+      Object.keys(ids).forEach(function (id) {
+        var x = eff(a, id), y = eff(b, id), d = diff(x, y);
+        if (d.length) add('o:' + id, d.join(', '), '온라인 청원 · ' + [y.hang, y.text].filter(function (v) { return v; }).join(' · '));
+      });
+    }
+    return out;
+  }
+  function paintHist(box, X, sun, online) {
+    petHist(X, sun).then(function (H) {
+      if (!box.isConnected || !box._wk || box._wk.sun !== sun || !H || !H.ok) return;
+      var esc = X.esc, ch = histChanges(X, H, online);
+      Array.prototype.forEach.call(box.querySelectorAll('[data-chg]'), function (el) {
+        var list = ch.byKey[el.getAttribute('data-chg')] || [];
+        el.innerHTML = list.slice(-3).reverse().map(function (c) { return '<div>고침 ' + esc(hm(c.at)) + ' ' + esc(c.by) + ' · ' + esc(c.txt) + '</div>'; }).join('') +
+          (list.length > 3 ? '<div>앞서 고친 ' + (list.length - 3) + '번은 위 「고친 기록」에서</div>' : '');
+      });
+      var rm = box.querySelector('#wkPetRm');
+      if (rm) rm.innerHTML = ch.removed.map(function (c) { return '<div>' + esc(hm(c.at)) + ' ' + esc(c.by) + ' · ' + esc(c.txt) + '</div>'; }).join('');
+    });
+  }
+  function histDialog(X, sun, online) {
+    var esc = X.esc;
+    petHist(X, sun).then(function (H) {
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+      var body;
+      if (!H || !H.ok) body = '<p style="margin:0;color:#898885">' + (H && H.missing ? '고친 기록을 읽는 함수가 아직 데이터베이스에 없습니다(SQL 20261213_1530 실행 전).' : '고친 기록을 읽지 못했습니다(재정 권한이 필요합니다).') + '</p>';
+      else {
+        var all = histChanges(X, H, online).all.slice().reverse();
+        body = all.length ? '<table style="width:100%;border-collapse:collapse;font-size:.86rem"><thead><tr><th style="text-align:left;width:92px;border-bottom:1px solid #EEEDEA;padding:6px">언제</th><th style="text-align:left;width:90px;border-bottom:1px solid #EEEDEA;padding:6px">누가</th><th style="text-align:left;border-bottom:1px solid #EEEDEA;padding:6px">어느 줄 · 무엇을</th></tr></thead><tbody>' +
+          all.map(function (c) { return '<tr><td style="padding:6px;border-bottom:1px solid #F2F1EE;vertical-align:top">' + esc(hm(c.at)) + '</td><td style="padding:6px;border-bottom:1px solid #F2F1EE;vertical-align:top">' + esc(c.by) + '</td><td style="padding:6px;border-bottom:1px solid #F2F1EE">' + (c.lab ? '<small style="color:#898885">' + esc(c.lab) + '</small><br>' : '') + '<span style="color:#A33A2A">' + esc(c.txt) + '</span></td></tr>'; }).join('') +
+          '</tbody></table>' : '<p style="margin:0;color:#898885">아직 고친 기록이 없습니다.</p>';
+      }
+      ov.innerHTML = '<div class="fin-card" style="max-width:680px;width:100%;background:#fff;max-height:86vh;overflow:auto">' +
+        '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:1.05rem">' + esc(dt(sun).getFullYear() + '년 ' + weekName(sun)) + ' 지출결의서 — 고친 기록</b><button class="btn btn-line" data-x style="margin-left:auto;padding:3px 12px">닫기</button></div>' +
+        '<p style="margin:0 0 8px;font-size:.84rem;color:#898885">저장할 때마다 데이터베이스가 예전 내용을 남긴 것을 견주었습니다(최근 것이 위). 같은 분이 5분 안에 이어 고친 것은 한 번으로 묶입니다. 맨 처음 만든 분은 남지 않습니다.</p>' + body + '</div>';
+      document.body.appendChild(ov);
+      ov.addEventListener('click', function (e) { if (e.target === ov || (e.target.hasAttribute && e.target.hasAttribute('data-x'))) ov.remove(); });
+    });
+  }
+
   function autoSave(box, ms) {
     var c = box._wk; if (!c) return;
     box._wkDirty = { sun: c.sun, rows: c.rows, X: c.X, over: ovrOf(c.X, c.sun), order: ordOf(c.X, c.sun) };
@@ -1387,6 +1490,7 @@ window.FinWeekly = (function () {
       var st = box.querySelector('.wk-st'); if (st && box._wk && box._wk.sun === d.sun && !box._wkDirty && !lock.again) st.textContent = '저장됨 ' + at;
       var on = state.online && state.online.sun === d.sun ? state.online.data : null;
       if (on && d.sun === state.sunday && shouldSync(d.X, d.sun)) ledgerSync(d.X, d.sun, petRows(d.X, on));
+      forgetHist(d.sun); if (box._wk && box._wk.sun === d.sun) paintHist(box, d.X, d.sun, on || {});
       next();
     }).catch(function (er) {
       var st = box.querySelector('.wk-st');

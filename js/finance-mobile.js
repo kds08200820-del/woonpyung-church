@@ -106,7 +106,7 @@ window.FinMobile = (function () {
         if (!confirm(p.length + '건 · ' + won(p.reduce(function (a, it) { return a + it.amt; }, 0)) + '원을 헌금 전표(통장)로 넣을까요?')) return;
         var svcNow = body.querySelector('#mb_svc').value;
         var vs = p.map(function (it) {
-          return { date: it.vdate, type: '수입', kind: '헌금', account: it.acc, service: svcNow, payer: (it.mem ? it.mem.name : (it.name || it.raw)) + (it.spouse ? ' (' + it.spouse + ')' : ''), memberKey: it.mem ? (it.mem.key || '') : '', amount: it.amt, method: '통장', memo: '모바일 입금: ' + it.raw };
+          return { date: it.vdate, type: '수입', kind: '헌금', account: it.acc, service: svcNow, payer: (it.mem ? it.mem.name : (it.name || it.raw)) + (it.spouse ? ' (' + it.spouse + ')' : ''), memberKey: it.mem ? (it.mem.key || '') : '', amount: it.amt, method: '통장', memo: '모바일 입금: ' + it.raw, source: 'bank' };
         });
         var go = body.querySelector('#mb_go'); go.disabled = true; m2.style.color = '#898885'; m2.textContent = '넣는 중…';
         C.call('addVouchersBulk', { vouchers: vs }).then(function (r) {

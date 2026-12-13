@@ -99,10 +99,11 @@ window.WPF = (function () {
   function memOut(r) { return { id: r.id, belong: r.belong_groups, sex: r.sex, grade: r.grade, status: r.status, name: r.name, key: r.member_key, birth: r.birth, group: r.groups, role: r.role, ss: r.ss_role, type: r.member_type, spouse: r.spouse, spouseKey: r.spouse_key, head: r.head, rel: r.relation, address: r.address || '' }; }
   function recOut(r) { return { id: r.id, no: r.receipt_no, fy: r.fy, key: r.member_key, name: r.donor_name, birth: r.donor_birth, rrn: r.donor_rrn, addr: r.donor_addr, includedKeys: r.included_keys || [], detail: r.detail, spouse: r.spouse, period: r.period_label, amount: r.amount, cnt: r.cnt, method: r.method, status: r.status, issuedBy: r.issued_by, issuedAt: r.issued_at, cancelledAt: r.cancelled_at }; }
   function accOut(r) { return { '구분': r.atype, '분류': (r.atype === '수입' ? '헌금' : (r.category || '')), '계정명': r.name, '계정코드': r.code, '상위': r.category }; }
-  function offOut(r) { return { '전표ID': 'O' + r.id, '일자': r.offer_date, '구분': '수입', '종류': '헌금', '계정': r.category || '', '예배': r.service || '', '헌금자': r.giver || '', '매칭키': r.member_key || '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '' }; }
+  function offOut(r) { return { '전표ID': 'O' + r.id, '일자': r.offer_date, '구분': '수입', '종류': '헌금', '계정': r.category || '', '예배': r.service || '', '헌금자': r.giver || '', '매칭키': r.member_key || '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '', '출처': r.source || '' }; }
   function expOut(r) { return { '전표ID': 'E' + r.id, '일자': r.exp_date, '구분': '지출', '종류': '일반', '계정': r.account || '', '예배': '', '헌금자': r.payee || '', '매칭키': '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '', '연결': r.category || '' }; }
   function budOut(r) { return { '계정코드': r.code, '계정이름': r.name, '구분': r.atype, '예산': r.budget, '전년예산': r.prev_budget, '전년결산': r.prev_actual }; }
-  function toOffering(v) { return { offer_date: v.date || null, category: v.account || null, service: v.service || null, giver: v.payer || null, member_key: v.memberKey || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; }
+  // source = 어디서 넣었는지(excel 엑셀 · bank 은행 파일 · envelope 봉투 스캔, 2026-12-13). 넘기지 않으면 고칠 때 건드리지 않는다.
+  function toOffering(v) { var o = { offer_date: v.date || null, category: v.account || null, service: v.service || null, giver: v.payer || null, member_key: v.memberKey || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; if (v.source !== undefined) o.source = v.source || null; return o; }
   // category = 지출결의서 줄과 잇는 표(wk:주일|줄열쇠, 2026-11-29). v.link 를 넘기지 않으면 고칠 때 건드리지 않는다.
   function toExpense(v) { var o = { exp_date: v.date || null, account: v.account || null, payee: v.payer || null, amount: num(v.amount), method: v.method || null, memo: v.memo || null }; if (v.link !== undefined) o.category = v.link || null; return o; }
 
@@ -239,6 +240,7 @@ window.WPF = (function () {
       case 'addVouchersBulk': {
         var vs = params.vouchers || [];
         var offs = vs.filter(function (v) { return v.type !== '지출'; }).map(toOffering);
+        if (offs.some(function (o) { return 'source' in o; })) offs.forEach(function (o) { if (!('source' in o)) o.source = null; });   // 한 번에 넣는 줄은 칸이 같아야 한다
         var exps = vs.filter(function (v) { return v.type === '지출'; }).map(toExpense);
         var tasks = [];
         if (offs.length) tasks.push(rest('POST', 'offerings', offs, 'return=minimal'));
@@ -255,6 +257,23 @@ window.WPF = (function () {
         var tbl = did.charAt(0) === 'E' ? 'expenses' : 'offerings';
         return rest('DELETE', tbl + '?id=eq.' + did.slice(1), null, 'return=minimal').then(function () { return { ok: true }; });
       }
+      // 재정 수정 기록(2026-12-13, supabase/20261213_1530_fin_edit_log.sql) — tbl: offerings | expenses, day 또는 ids
+      //   SQL 실행 전에는 표가 없다 → { ok:true, rows:[], missing:true } 로 조용히
+      case 'editLog': {
+        var lq = 'fin_edit_log?select=*&tbl=eq.' + (params.tbl === 'expenses' ? 'expenses' : 'offerings');
+        if (params.day) lq += '&day=eq.' + encodeURIComponent(params.day);
+        if (params.ids) lq += '&row_id=in.(' + (params.ids || []).map(function (x) { return String(x).replace(/\D/g, ''); }).filter(Boolean).join(',') + ')';
+        return rest('GET', lq + '&order=at.asc&limit=3000').then(function (rows) { return { ok: true, rows: rows || [] }; }, function (e) {
+          if (/fin_edit_log|PGRST205|42P01|does not exist|schema cache/i.test(String(e && e.message))) return { ok: true, rows: [], missing: true };
+          throw e;
+        });
+      }
+      // 지출결의서 저장 이력(누가 · 언제 · 그때 값) — 결의서 줄마다 고친 내용을 보여 주려고
+      case 'settingHistory':
+        return rpc('fin_setting_history', { p_key: params.key, p_limit: params.limit || 200 }).then(function (r) { return r || { ok: false }; }, function (e) {
+          if (/fin_setting_history|PGRST202|42883|does not exist|schema cache/i.test(String(e && e.message))) return { ok: false, missing: true };
+          throw e;
+        });
       case 'clearVouchers':   // 전체 삭제 — 지우기 전에 DB 가 보관 표에 옮겨 둔다(2026-11-25, supabase/20261125_1200_fin_db_guards.sql)
         return rpc('fin_clear_vouchers', { p_type: params.type === '지출' ? '지출' : '수입' }).then(function (r) { r = r || {}; return { ok: true, deleted: r.deleted || 0, kept: r.kept }; });
       case 'budget': {   // 회기별: 지난 회기는 보관본(fin_budget_snap, 20261129_2300), 없으면 지금 예산(budget 표)

@@ -486,6 +486,7 @@ window.FinEnvelope = (function () {
             amount: it.amt, method: e.method === 'online' ? '통장' : '현금', memo: '봉투 스캔' + (it.rw ? '(특별 ' + (it.other ? '「' + it.other + '」 ' : '') + it.rw + '째 줄' + (it.pd ? ' ' + it.pd : '') + ')' : '') + (it.fm ? (it.wk ? '(월정 ' + it.fm + '월 ' + it.wk + '주분)' : '(월정 ' + it.fm + '월분)') : '') + (it.other && !it.rw ? ': ' + it.other : '') });
         });
       });
+      vs.forEach(function (v) { v.source = 'envelope'; });   // 어디서 넣었는지(2026-12-13) — 헌금전표입력 목록에 「봉투」
       var dups = p.filter(function (e) { return e.dup; }).length;
       if (!confirm(date + ' ' + (svc || '') + '\n' + p.length + '봉투 · ' + vs.length + '줄 · ' + won(vs.reduce(function (a, v) { return a + v.amount; }, 0)) + '원을 헌금 전표로 넣을까요?' + (dups ? '\n\n※ 이미 있는 것 같은 봉투가 ' + dups + '장 있습니다.' : ''))) return;
       var go = body.querySelector('#ev_go'); go.disabled = true; m2.style.color = '#898885'; m2.textContent = '넣는 중…';
