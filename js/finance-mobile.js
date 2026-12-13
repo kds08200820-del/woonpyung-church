@@ -6,6 +6,9 @@
      · 입금자 글에서 헌금 항목(십일조 · 감사 …)과 교적 이름을 찾는다. 못 찾으면 표에서 고친다
      · 이미 넣은 헌금(같은 날 · 같은 금액 · 같은 이름)은 「이미 있음」으로 빼 둔다
      · 넣을 때 수단은 「통장」, 적요에 「모바일 입금: 원래 글」
+     · 2026-12-13 담임목사: "엑셀로 농협의 입금 내역을 넣는 것은 무조건 온라인으로 잡아야 합니다."
+       → 이 화면으로 넣는 헌금은 늘 온라인(통장). DB 도 같은 규칙(20261213_1800_fin_bank_online).
+       헌금전표엑셀입력에 농협 거래내역 파일을 넣어도 이 화면으로 넘어온다(render 의 셋째 인자).
 */
 window.FinMobile = (function () {
   'use strict';
@@ -14,13 +17,14 @@ window.FinMobile = (function () {
     ['성탄', '성탄절'], ['송구', '송구영신'], ['부활', '부활절'], ['명절', '명절 가정 감사'], ['유년', '유년부'], ['세례', '총회세례금']];
   var st = { rows: null, head: null, map: null, file: '' };
 
-  function render(panel, C) {
+  function render(panel, C, file) {
     var esc = C.esc, won = C.won;
     var incAccs = (C.M.accounts || []).filter(function (a) { return String(a['구분']) === '수입'; }).map(function (a) { return a['계정명']; });
     var svcs = (C.M.services || []).map(function (s) { return s['예배명']; });
     panel.innerHTML =
       '<div class="fin-card"><h3 style="margin:0 0 6px">모바일헌금 집금내역 — 농협 거래내역 올리기</h3>' +
-      '<p style="margin:0 0 10px;font-size:.88rem;color:#565552;line-height:1.7">농협 인터넷뱅킹 · 기업뱅킹에서 헌금 계좌의 <b>거래내역 조회 → 엑셀 저장</b>으로 받은 파일을 올리세요. 입금만 골라 입금자 이름 · 헌금 항목을 찾아 드립니다. 확인한 뒤 「넣기」를 누르면 헌금 전표(수단: 통장)로 들어갑니다.<br>' +
+      '<p id="mb_onl" style="margin:0 0 8px;font-size:.9rem;color:#1F4E8C"><b>여기서 넣는 헌금은 모두 「온라인」으로 들어갑니다.</b> 농협 입금 내역은 현금으로 바꿀 수 없습니다.</p>' +
+      '<p style="margin:0 0 10px;font-size:.88rem;color:#565552;line-height:1.7">농협 인터넷뱅킹 · 기업뱅킹에서 헌금 계좌의 <b>거래내역 조회 → 엑셀 저장</b>으로 받은 파일을 올리세요. 입금만 골라 입금자 이름 · 헌금 항목을 찾아 드립니다. 확인한 뒤 「넣기」를 누르면 헌금 전표(수단: 온라인)로 들어갑니다.<br>' +
       '<span style="color:#898885">성도님께 입금할 때 받는 분 통장 표시에 「이름+항목」(예: 홍길동십일조)으로 적어 달라고 안내하면 거의 저절로 맞춰집니다.</span></p>' +
       // 끌어다 놓기 (2026-12-06 담임목사: "드래그 앤 드롭으로 올릴 수 있도록")
       '<div id="mb_drop" style="border:2px dashed #D9D8D5;border-radius:2px;padding:22px 16px;text-align:center;background:#FDFCF9;transition:background .1s">' +
@@ -47,7 +51,8 @@ window.FinMobile = (function () {
     dz.addEventListener('drop', function (e) { e.preventDefault(); on(false); take(e.dataTransfer.files && e.dataTransfer.files[0]); });
     // 칸 밖에 떨어뜨려 브라우저가 파일을 열어 버리지 않게
     if (!window.__mbNoNav) { window.__mbNoNav = true; ['dragover', 'drop'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (document.getElementById('mb_drop') && !(e.target.closest && e.target.closest('#mb_drop'))) e.preventDefault(); }); }); }
-    if (st.rows) draw();
+    if (file) { take(file); msg.textContent = '헌금전표엑셀입력에 넣은 농협 거래내역을 이 화면으로 옮겼습니다 — 읽는 중…'; }
+    else if (st.rows) draw();
 
     function draw() {
       var rows = st.rows, hi = st.head, head = rows[hi] || [], m = st.map;
@@ -103,7 +108,7 @@ window.FinMobile = (function () {
         var p = picked(), m2 = body.querySelector('#mb_m2');
         var noAcc = p.filter(function (it) { return !it.acc; });
         if (noAcc.length) { alert('항목을 고르지 않은 줄이 ' + noAcc.length + '건 있습니다: ' + noAcc.slice(0, 5).map(function (it) { return it.raw; }).join(', ')); return; }
-        if (!confirm(p.length + '건 · ' + won(p.reduce(function (a, it) { return a + it.amt; }, 0)) + '원을 헌금 전표(통장)로 넣을까요?')) return;
+        if (!confirm(p.length + '건 · ' + won(p.reduce(function (a, it) { return a + it.amt; }, 0)) + '원을 온라인 헌금 전표로 넣을까요?')) return;
         var svcNow = body.querySelector('#mb_svc').value;
         var vs = p.map(function (it) {
           return { date: it.vdate, type: '수입', kind: '헌금', account: it.acc, service: svcNow, payer: (it.mem ? it.mem.name : (it.name || it.raw)) + (it.spouse ? ' (' + it.spouse + ')' : ''), memberKey: it.mem ? (it.mem.key || '') : '', amount: it.amt, method: '통장', memo: '모바일 입금: ' + it.raw, source: 'bank' };

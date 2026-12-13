@@ -66,6 +66,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   //     목록 위 「고친 · 지운 기록」 = 그날 넣고 · 고치고 · 지운 것 전부(지운 전표는 목록에 없으므로 여기서 본다).
   //   "엑셀로 온라인 입력을 했다면 이에 대한 표기가 … 온라인으로 표기를 해든지 색으로 구분" → 수단 칸에 「온라인」(파란 글씨) · 줄 바탕색, 어디서 넣었는지(엑셀 · 은행 파일 · 봉투)
   function isOnline(x) { return /통장|온라인|계좌|이체/.test(String(x['수단'] || '')); }
+  // 농협 거래내역(모바일헌금 집금내역)으로 넣은 헌금 — 수단은 늘 온라인(2026-12-13 담임목사: "무조건 온라인으로 잡아야 합니다", DB 도 같은 규칙)
+  function isBankV(x) { return String(x['구분']) !== '지출' && (x['출처'] === 'bank' || /^모바일 입금/.test(String(x['적요'] || ''))); }
   function srcLabel(x) {
     var s = String(x['출처'] || ''), m = String(x['적요'] || '');
     if (s === 'excel') return '엑셀'; if (s === 'bank') return '은행 파일'; if (s === 'envelope') return '봉투';
@@ -368,14 +370,15 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       if (on.date && !nv.date) { alert('일자를 넣어 주세요.'); return; }
       if (on.amount && !nv.amount) { alert('금액을 넣어 주세요.'); return; }
       var what = Object.keys(on).map(function (k) { return { date: '일자 ' + nv.date, amount: '금액 ' + won(nv.amount) + '원', account: (isExp ? '계정 ' : '항목 ') + nv.account, service: '예배 ' + nv.service, method: '수단 ' + nv.method, memo: '적요 「' + nv.memo + '」' }[k]; }).join(', ');
-      if (!confirm(list.length + '건의 ' + what + '(으)로 바꿉니다. 할까요?')) return;
+      var nBank = on.method && nv.method !== '통장' ? list.filter(isBankV).length : 0;
+      if (!confirm(list.length + '건의 ' + what + '(으)로 바꿉니다.' + (nBank ? '\n(농협 거래내역으로 넣은 ' + nBank + '건은 수단을 온라인 그대로 둡니다.)' : '') + ' 할까요?')) return;
       var go = ov.querySelector('#be_go'), msg = ov.querySelector('#be_msg'); go.disabled = true; msg.textContent = '바꾸는 중…';
       var done = 0, fail = [];
       list.reduce(function (pr, x) {
         return pr.then(function () {
           var v = { date: on.date ? nv.date : fmtD(x['일자']), type: x['구분'], kind: x['종류'], account: on.account ? nv.account : (x['계정'] || ''),
             service: String(x['구분']) === '지출' ? '' : (on.service ? nv.service : (x['예배'] || '')), payer: x['헌금자'] || '', memberKey: x['매칭키'] || '',
-            amount: on.amount ? nv.amount : Number(x['금액']) || 0, method: on.method ? nv.method : (x['수단'] || ''), memo: on.memo ? nv.memo : (x['적요'] || '') };
+            amount: on.amount ? nv.amount : Number(x['금액']) || 0, method: isBankV(x) ? '통장' : (on.method ? nv.method : (x['수단'] || '')), memo: on.memo ? nv.memo : (x['적요'] || '') };
           return WPF.call('updateVoucher', { id: x['전표ID'], voucher: v }).then(function () { done++; msg.textContent = done + ' / ' + list.length; }, function (e) { fail.push((x['헌금자'] || x['계정'] || '') + ': ' + e.message); });
         });
       }, Promise.resolve()).then(function () {
@@ -769,12 +772,14 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     window.FinEnvelope.renderKey(panel, envCtx());
   }
   // 모바일헌금 집금내역(농협 거래내역 파일 → 헌금 전표) — js/finance-mobile.js
+  var pendingBankFile = null;   // 헌금전표엑셀입력에 넣은 농협 거래내역 → 이 화면으로 넘겨 온라인으로 넣는다
   function renderMobile(panel) {
     if (!window.FinMobile) { panel.innerHTML = msgCard('불러오기 실패', '모바일헌금 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
     loading(panel);
     ensureVouchers().then(function () {
+      var bf = pendingBankFile; pendingBankFile = null;
       window.FinMobile.render(panel, { M: M, esc: esc, won: won, fmtD: fmtD, parseXlsx: parseXlsx, call: function (a, q) { return WPF.call(a, q); },
-        afterBulk: function () { M.loaded = false; }, reload: function () { return ensureVouchers(); } });
+        afterBulk: function () { M.loaded = false; }, reload: function () { return ensureVouchers(); } }, bf);
     }).catch(function (e) { panel.innerHTML = msgCard('불러오기 실패', e.message); });
   }
   function wkCtx() {
@@ -1405,6 +1410,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     if (mCur && !Array.prototype.some.call(mSel.options, function (o) { return o.value === mCur; })) { var mo = document.createElement('option'); mo.value = mo.textContent = mCur; mSel.appendChild(mo); }
     if (!mCur && isExp) { var me = document.createElement('option'); me.value = ''; me.textContent = '(없음)'; mSel.insertBefore(me, mSel.firstChild); }
     mSel.value = mCur;
+    var bankV = isBankV(x);
+    if (bankV) { mSel.value = '통장'; mSel.disabled = true; mSel.insertAdjacentHTML('afterend', '<small id="ed_bank" style="display:block;color:#1F4E8C;margin-top:4px">농협 거래내역으로 넣은 헌금이라 늘 온라인입니다.</small>'); }
     var amtI = ov.querySelector('#ed_amt');
     amtI.addEventListener('input', function () { var n = parseNum(amtI.value); amtI.value = n ? won(n) : ''; });
     function close() { ov.remove(); }
@@ -1415,7 +1422,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         date: ov.querySelector('#ed_date').value, type: x['구분'], kind: x['종류'],
         account: ov.querySelector('#ed_acc').value, service: isExp ? '' : ov.querySelector('#ed_svc').value,
         payer: ov.querySelector('#ed_payer').value.trim(), memberKey: x['매칭키'] || '',
-        amount: parseNum(amtI.value), method: ov.querySelector('#ed_method').value, memo: ov.querySelector('#ed_memo').value.trim()
+        amount: parseNum(amtI.value), method: bankV ? '통장' : ov.querySelector('#ed_method').value, memo: ov.querySelector('#ed_memo').value.trim()
       };
       var msg = ov.querySelector('#ed_msg');
       if (!v.date || !v.amount) { msg.style.color = '#A33A2A'; msg.textContent = '일자·금액을 확인하세요.'; return; }
@@ -1479,7 +1486,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<div style="font-size:1.5rem;margin-bottom:6px">📂 엑셀 파일 자동 입력</div>' +
       '<div style="font-size:.92rem"><b>헌금자 리스트</b> 또는 <b>재정보고서(지출)</b> 엑셀(.xlsx)을 여기로 <b>끌어다 놓거나</b> 클릭해서 선택하세요.</div>' +
       '<div style="font-size:.78rem;color:#A7A6A3;margin-top:6px">파일 종류를 자동 판별해 항목별로 분류하고, 헌금은 교적까지 매칭해 미리보기로 보여줍니다. (저장 전 반드시 확인)</div>' +
-      '<input type="file" id="b_file" accept=".xlsx" style="display:none">' +
+      '<div style="font-size:.8rem;color:#1F4E8C;margin-top:4px">농협 입금 내역(거래내역) 파일을 넣으면 「모바일헌금 집금내역」으로 넘어가 모두 온라인으로 들어갑니다.</div>' +
+      '<input type="file" id="b_file" accept=".xlsx,.xls,.csv" style="display:none">' +
       '</div></div>' +
       '<div class="fin-card"><div class="fin-grid" style="align-items:end">' +
       '<div class="form-field"><label>일자(주일)</label><input type="date" id="b_date" value="' + today() + '"></div>' +
@@ -1649,13 +1657,23 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     }
 
     // ── 드롭된/선택된 엑셀 파일 처리: 종류 자동 판별 → 미리보기 ──
+    // 2026-12-13 담임목사: "엑셀로 농협의 입금 내역을 넣는 것은 무조건 온라인으로 잡아야 합니다."
+    //   → 농협 거래내역 파일(거래일 · 입금 머리 줄, 또는 .xls · .csv · 웹 표)은 여기서 현금으로 넣지 않고
+    //     모바일헌금 집금내역 화면으로 넘긴다(그 화면은 늘 온라인으로 넣는다).
+    function toBank(file) { pendingBankFile = file; openTab('mobile'); }
+    function isBankRows(rows, flat) {
+      if (/헌금자\s*리스트|재정\s*보고서/.test(flat)) return false;
+      return rows.slice(0, 25).some(function (r) { var j = (r || []).join('|'); return /입금|맡기신/.test(j) && /거래일|일자|일시|날짜/.test(j); });
+    }
     function handleFile(file) {
       var msg = panel.querySelector('#b_msg');
+      if (file && /\.(xls|csv|htm|html)$/i.test(file.name)) { toBank(file); return; }
       if (!file || !/\.xlsx$/i.test(file.name)) { msg.style.color = '#A33A2A'; msg.textContent = '엑셀(.xlsx) 파일만 지원합니다. (헌금자 리스트 / 재정보고서)'; return; }
       msg.style.color = '#898885'; msg.textContent = '📄 ' + file.name + ' 읽는 중…';
       file.arrayBuffer().then(parseXlsx).then(function (rows) {
         if (!rows || !rows.length) throw new Error('빈 파일이거나 데이터를 찾지 못했습니다.');
         var flat = rows.map(function (r) { return r.join(' '); }).join('\n');
+        if (isBankRows(rows, flat)) { toBank(file); return; }
         // 기간(예: 2026.06.29 ~ 2026.07.05)에서 종료일=주일을 일자로 자동 세팅
         var mper = flat.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\s*[~\-]\s*(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
         if (mper) { var de = panel.querySelector('#b_date'); if (de) de.value = mper[4] + '-' + ('0' + mper[5]).slice(-2) + '-' + ('0' + mper[6]).slice(-2); }

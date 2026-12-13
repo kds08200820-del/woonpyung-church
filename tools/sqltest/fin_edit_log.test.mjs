@@ -171,5 +171,31 @@ let anonErr = ''; try { await q(`select public.fin_setting_history('${K}', 10)`)
 await db.exec('reset role');
 ok(/permission denied/.test(anonErr), 'anon 은 결의서 이력 함수를 부를 수 없음');
 
+// 11) 농협 거래내역(은행 파일)으로 넣은 헌금은 늘 온라인 — 20261213_1800_fin_bank_online
+//     "엑셀로 농협의 입금 내역을 넣는 것은 무조건 온라인으로 잡아야 합니다."
+const bank = fs.readFileSync(repo + '/supabase/20261213_1800_fin_bank_online.sql', 'utf8');
+await db.exec(bank); await db.exec(bank);
+ok((await q(`select count(*)::int n from pg_trigger where tgname = 'fin_bank_online_trg' and not tgisinternal`)).rows[0].n === 1, '은행 트리거 1개(두 번 실행해도)');
+ok((await q(`select count(*)::int n from public.schema_log where file = '20261213_1800_fin_bank_online.sql'`)).rows[0].n === 1, '은행 schema_log 1줄');
+const b1 = (await one(FIN, `insert into public.offerings(offer_date, category, giver, amount, method, memo, source) values ('2026-12-13','십일조','가짜은행',30000,'현금','모바일 입금: 가짜은행십일조','bank') returning id, method`));
+ok(b1.method === '통장', '은행 파일 헌금을 「현금」으로 보내도 온라인(통장)으로 들어감');
+await as(FIN2, `update public.offerings set method = '현금', amount = 31000 where id = $1`, [b1.id]);
+const b1r = (await q('select method, amount from public.offerings where id = $1', [b1.id])).rows[0];
+ok(b1r.method === '통장' && Number(b1r.amount) === 31000, '고칠 때 수단을 현금으로 바꿔도 온라인 그대로(금액은 바뀜)');
+const b1l = (await logs(`where tbl='offerings' and row_id=${b1.id} and action='update'`));
+ok(b1l.length === 1 && !('method' in b1l[0].changes) && JSON.stringify(b1l[0].changes.amount) === '[30000,31000]', '수정 기록에는 금액만(수단은 안 바뀜)');
+// 예전 은행 파일 헌금(source 없이 적요 「모바일 입금:」) — 고치면 온라인으로
+const b2 = (await one(FIN, `insert into public.offerings(offer_date, category, giver, amount, method, memo) values ('2026-12-06','감사헌금','가짜예전',5000,'통장','모바일 입금: 가짜예전감사') returning id`)).id;
+await q(`alter table public.offerings disable trigger fin_bank_online_trg`);
+await q(`update public.offerings set method = '현금' where id = $1`, [b2]);   // 트리거 전에 현금으로 저장된 예전 자료 흉내
+await q(`alter table public.offerings enable trigger fin_bank_online_trg`);
+await as(FIN, `update public.offerings set service = '주일 낮' where id = $1`, [b2]);
+const b2l = (await logs(`where tbl='offerings' and row_id=${b2} and action='update'`)).pop();
+ok((await q('select method from public.offerings where id = $1', [b2])).rows[0].method === '통장' && JSON.stringify(b2l.changes.method) === '["현금","통장"]', '예전 「모바일 입금」 헌금은 고칠 때 온라인으로 바로잡히고 기록에 남음');
+// 엑셀 · 봉투 · 직접 넣은 헌금은 그대로 고를 수 있음
+const c1 = (await one(FIN, `insert into public.offerings(offer_date, category, giver, amount, method, source) values ('2026-12-13','십일조','가짜현금',7000,'현금','excel') returning method`));
+const c2 = (await one(FIN, `insert into public.offerings(offer_date, category, giver, amount, method, memo) values ('2026-12-13','십일조','가짜봉투',8000,'현금','봉투 스캔') returning method`));
+ok(c1.method === '현금' && c2.method === '현금', '엑셀 · 봉투 헌금은 고른 수단 그대로(현금)');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

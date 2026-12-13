@@ -3,9 +3,11 @@
 //   node fin_edit_log_ui.test.mjs <저장소 경로>
 //   보는 것: 헌금전표입력 · 일반전표입력 목록의 「고침 · 누가 · 언제」 · 「고친 · 지운 기록」 · 온라인 표시(js/finance.js)
 //            지출결의서 줄마다 고친 기록 · 결의서 화면에 재정보고서 쪽 · 계정 없는 줄도 종이에(js/finance-weekly.js)
-import { JSDOM } from 'jsdom'; import fs from 'fs';
+import { JSDOM } from 'jsdom'; import fs from 'fs'; import { createRequire } from 'module';
 const ROOT = process.argv[2];
 const src = f => fs.readFileSync(ROOT + '/js/' + f, 'utf8');
+// jsdom 안의 JSZip 은 비동기 차례(setImmediate 흉내)가 돌지 않아 멈춘다 → 저장소의 jszip.min.js 를 Node 쪽에서 불러 창에 넣는다
+const JSZip = createRequire(import.meta.url)(ROOT + '/js/jszip.min.js');
 const tick = (ms = 30) => new Promise(r => setTimeout(r, ms));
 const wait = async n => { for (let i = 0; i < n; i++) await tick(); };
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  ok', m); } else { fail++; console.log('  FAIL', m); } };
@@ -28,6 +30,7 @@ const now = new Date(), TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1
     V('O1', {}),
     V('O2', { '수단': '통장', '출처': 'excel', '금액': 20000, '수정자': '최재정', '수정일': TODAY + 'T15:02:00+09:00' }),
     V('O3', { '적요': '봉투 스캔', '금액': 30000 }),
+    V('O5', { '수단': '통장', '출처': 'bank', '적요': '모바일 입금: 가짜O5십일조', '금액': 40000 }),
     V('E7', { '구분': '지출', '종류': '일반', '계정': '비품비', '헌금자': '관리부', '수단': '계좌', '금액': 43000, '수정자': '김재정', '수정일': TODAY + 'T16:10:00+09:00' })
   ];
   const calls = [];
@@ -60,12 +63,12 @@ const now = new Date(), TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1
   ok(!!off, '헌금전표입력 메뉴');
   off && off.click(); await wait(12);
   const rows = [...w.document.querySelectorAll('#finPanel tbody tr')].filter(tr => tr.querySelector('.rowck'));
-  ok(rows.length === 3, '그날 헌금 3줄: ' + rows.length);
+  ok(rows.length === 4, '그날 헌금 4줄: ' + rows.length);
   const r2 = rows.find(tr => tr.textContent.includes('가짜O2')), r1 = rows.find(tr => tr.textContent.includes('가짜O1')), r3 = rows.find(tr => tr.textContent.includes('가짜O3'));
   ok(r2 && r2.classList.contains('fin-onl-row') && /온라인/.test(r2.textContent) && /엑셀/.test(r2.textContent), '엑셀로 넣은 온라인 헌금: 파란 바탕 줄 · 「온라인」 · 「엑셀」');
   ok(r1 && !r1.classList.contains('fin-onl-row') && /현금/.test(r1.textContent), '현금 줄은 그대로 · 「현금」');
   ok(r3 && /봉투/.test(r3.textContent), '봉투 스캔 줄은 「봉투」');
-  ok(/온라인<\/span> 1건 · 20,000원/.test(w.document.getElementById('finPanel').innerHTML), '위에 현금 · 온라인 건수 · 합계');
+  ok(/온라인<\/span> 2건 · 60,000원/.test(w.document.getElementById('finPanel').innerHTML), '위에 현금 · 온라인 건수 · 합계');
   const chg = r2 && r2.querySelector('.fin-chg');
   ok(chg && /고침 · 최재정/.test(chg.textContent) && /15:02/.test(chg.textContent), '고친 전표 옆에 「고침 · 최재정 · 시각」: ' + (chg && chg.textContent));
   ok(!r1.querySelector('.fin-chg'), '안 고친 전표에는 없음');
@@ -82,6 +85,72 @@ const now = new Date(), TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1
   ok(dlg && /지움/.test(dlg.textContent) && /가짜아홉/.test(dlg.textContent) && /O9/.test(dlg.textContent), '그날 지운 전표도 보임');
   ok(calls.some(c => c.a === 'editLog' && c.p.day === TODAY && c.p.tbl === 'offerings'), '그날 기록을 날짜로 불러옴');
   dlg && dlg.querySelector('[data-x]').click();
+
+  // 농협 거래내역 헌금은 수정 창에서 수단을 바꿀 수 없음(늘 온라인)
+  const r5 = [...w.document.querySelectorAll('#finPanel tbody tr')].find(tr => tr.textContent.includes('가짜O5'));
+  ok(r5 && /은행 파일/.test(r5.textContent) && r5.classList.contains('fin-onl-row'), '농협 거래내역 헌금: 「온라인 · 은행 파일」');
+  r5.querySelector('[data-edit]').click(); await wait(3);
+  let em = w.document.getElementById('ed_method');
+  ok(em && em.disabled && em.value === '통장' && /늘 온라인/.test(w.document.getElementById('ed_bank').textContent), '수정 창: 수단이 온라인으로 잠김');
+  em.disabled = false; em.value = '현금';   // 잠금을 풀어 현금으로 바꿔 보아도
+  w.document.getElementById('ed_save').click(); await wait(4);
+  let up5 = calls.filter(c => c.a === 'updateVoucher').pop();
+  ok(up5 && up5.p.id === 'O5' && up5.p.voucher.method === '통장', '저장하면 수단은 온라인(통장) 그대로');
+  // 선택 수정으로 현금을 골라도 농협 헌금은 온라인 그대로, 다른 줄만 현금
+  off.click(); await wait(12);
+  const ck = id => [...w.document.querySelectorAll('#finPanel .rowck')].find(c => c.value === id);
+  ck('O1').checked = true; ck('O5').checked = true;
+  w.document.querySelector('#finPanel [data-bulkedit]').click(); await wait(3);
+  let lastConfirm = '';
+  w.confirm = m => { lastConfirm = String(m); return true; };
+  const bm = w.document.getElementById('be_method'); bm.value = '현금'; bm.dispatchEvent(new w.Event('change'));
+  const nUp = calls.filter(c => c.a === 'updateVoucher').length;
+  w.document.getElementById('be_go').click(); await wait(8);
+  const ups = calls.filter(c => c.a === 'updateVoucher').slice(nUp);
+  ok(/농협 거래내역으로 넣은 1건은 수단을 온라인 그대로/.test(lastConfirm), '선택 수정 확인 창에 「농협 1건은 온라인 그대로」');
+  ok(ups.length === 2 && ups.find(u => u.p.id === 'O5').p.voucher.method === '통장' && ups.find(u => u.p.id === 'O1').p.voucher.method === '현금', '선택 수정: O1 은 현금, 농협 O5 는 온라인 그대로');
+  w.confirm = () => true;
+  const ov = [...w.document.body.children].find(x => x.querySelector && x.querySelector('#be_go')); ov && ov.remove();
+
+  // 헌금전표엑셀입력에 농협 거래내역 엑셀을 넣으면 → 모바일헌금 집금내역(늘 온라인)으로
+  w.JSZip = JSZip; w.eval(src('finance-mobile.js'));
+  async function xlsx(rows) {
+    const ss = [], idx = t => { let i = ss.indexOf(t); if (i < 0) { ss.push(t); i = ss.length - 1; } return i; };
+    const L = 'ABCDEFGH';
+    const sheet = '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+      rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((c, ci) => '<c r="' + L[ci] + (ri + 1) + '" t="s"><v>' + idx(String(c)) + '</v></c>').join('') + '</row>').join('') + '</sheetData></worksheet>';
+    const sst = '<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + ss.map(t => '<si><t>' + t + '</t></si>').join('') + '</sst>';
+    const z = new JSZip(); z.file('xl/sharedStrings.xml', sst); z.file('xl/worksheets/sheet1.xml', sheet);
+    return await z.generateAsync({ type: 'arraybuffer' });
+  }
+  async function putBulk(name, buf) {
+    w.document.querySelector('[data-t="bulk"]').click(); await wait(6);
+    const inp = w.document.getElementById('b_file');
+    const f = new w.File([buf], name);
+    const ab = buf instanceof ArrayBuffer ? buf : new TextEncoder().encode(buf).buffer;
+    f.arrayBuffer = () => Promise.resolve(ab);   // Node 쪽 ArrayBuffer 로(JSZip 이 알아보게)
+    Object.defineProperty(inp, 'files', { configurable: true, value: [f] });
+    inp.dispatchEvent(new w.Event('change')); await wait(25);
+  }
+  await putBulk('농협거래내역.xlsx', await xlsx([['입출금거래내역조회'], ['거래일시', '출금금액', '입금금액', '잔액', '거래내용', '거래기록사항'], ['2026/12/13 10:21:33', '0', '50,000', '150,000', '폰카카오', '가짜갑십일조']]));
+  let fp = w.document.getElementById('finPanel');
+  ok(!!fp.querySelector('#mb_onl') && /모두 「온라인」/.test(fp.querySelector('#mb_onl').textContent), '농협 엑셀 → 모바일헌금 집금내역 화면으로 넘어감(「모두 온라인」 안내)');
+  ok(/가짜갑십일조/.test(fp.querySelector('#mb_body').textContent), '넘어간 파일을 그 화면이 바로 읽음');
+  let lastC = ''; w.confirm = m => { lastC = String(m); return true; };
+  const nB = calls.filter(c => c.a === 'addVouchersBulk').length;
+  fp.querySelector('#mb_go').click(); await wait(6);
+  const addB = calls.filter(c => c.a === 'addVouchersBulk').slice(nB).pop();
+  ok(/온라인 헌금 전표/.test(lastC), '확인 창: 「온라인 헌금 전표로 넣을까요?」');
+  ok(addB && addB.p.vouchers.length === 1 && addB.p.vouchers[0].method === '통장' && addB.p.vouchers[0].source === 'bank' && addB.p.vouchers[0].account === '십일조', '넣을 때 수단 온라인(통장) · 출처 은행 파일');
+  w.confirm = () => true;
+  // .csv(웹 표 · 예전 .xls 와 같이 은행 파일 형식)도 그 화면으로
+  await putBulk('거래내역.csv', '거래일자,입금액,기재내용\n2026-12-13,30000,가짜을감사\n');
+  fp = w.document.getElementById('finPanel');
+  ok(!!fp.querySelector('#mb_onl') && /가짜을감사/.test(fp.querySelector('#mb_body').textContent), '.csv 거래내역도 모바일헌금 화면으로');
+  // 헌금자 리스트 엑셀은 그대로 헌금전표엑셀입력에서(수단을 고르게)
+  await putBulk('헌금자리스트.xlsx', await xlsx([['헌금자 리스트'], ['십일조'], ['가짜병', '10,000']]));
+  fp = w.document.getElementById('finPanel');
+  ok(!fp.querySelector('#mb_onl') && /가짜병/.test(fp.querySelector('#b_text').value) && /헌금자 리스트 인식/.test(fp.querySelector('#b_msg').textContent), '헌금자 리스트는 그대로 엑셀입력 화면에서');
 
   // 일반전표입력
   const ex = w.document.querySelector('[data-t="expense"]');
