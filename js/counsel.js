@@ -10,6 +10,9 @@
      ④ 페이지를 열면 지난 질문·답변 기록(내 것만)을 불러와 이어서 보여 주고,
         답을 못 받은 질문이 있으면 이어서 기다립니다 — 질문 당시 워커가
         꺼져 있었어도 답이 사라지지 않습니다.
+     ⑤ 지난 질문은 질문한 사람이 지울 수 있습니다 — 하나씩(「지우기」) 또는 모두(「모두 지우기」).
+        (2026-12-17 담임목사 지시, supabase/20261217_1210_ai_counsel_hide.sql — 줄은 남기고 화면에서만 뺀다.
+         이 SQL 이 없으면 예전처럼 모두 보여 주고 「지우기」만 감춘다.)
    (예전에는 Edge Function → 구글 Gemini 였는데, 구글 사용 한도가
     걸리면서 전부 멈춰 이 방식으로 바꿨습니다. 외부 API 키가 없습니다.)
    ============================================================ */
@@ -32,6 +35,8 @@
   let sb = null;
   let history = [];
   let busy = false;
+  let canHide = true;        // 지우기 SQL(20261217_1210)이 있는지 — 없으면 「지우기」를 감춘다
+  console.log("[counsel] v20261217del1");
 
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const fmt = (s) => esc(s).replace(/\n/g, "<br/>");
@@ -76,24 +81,28 @@
 
   // quiet=true 면 화면을 움직이지 않는다(지난 기록을 채워 넣을 때 —
   //  페이지가 갑자기 질문창으로 튀지 않도록).
-  function addMsg(role, text, quiet) {
+  //  turn 을 주면 그 묶음(질문 하나 + 답) 안, 「지우기」 줄 바로 위에 넣는다.
+  function put(el, turn) {
     thread.hidden = false;
+    if (turn) turn.insertBefore(el, turn._foot);
+    else thread.appendChild(el);
+  }
+  function addMsg(role, text, quiet, turn) {
     const el = document.createElement("div");
     el.className = "askai-msg " + (role === "user" ? "me" : "ai");
     const body = role === "user" ? fmt(text) : mdToHtml(text);
     el.innerHTML = `<div class="askai-bubble">${body}</div>`;
-    thread.appendChild(el);
+    put(el, turn);
     if (!quiet) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
     return el;
   }
-  function addTyping(quiet) {
-    thread.hidden = false;
+  function addTyping(quiet, turn) {
     const el = document.createElement("div");
     el.className = "askai-msg ai askai-waiting";
     el.innerHTML =
       `<div class="askai-bubble askai-typing"><span></span><span></span><span></span></div>` +
       `<div class="askai-wait" hidden></div>`;
-    thread.appendChild(el);
+    put(el, turn);
     if (!quiet) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
     // 답이 오기까지 20~30초쯤 걸리므로, 멈춘 게 아니라는 것을 알려 준다.
     el.note = (t) => {
@@ -215,11 +224,13 @@
   // 교회 컴퓨터가 늦게 켜져도 답이 만들어지면 이 화면(또는 다음 방문 때 기록)에 나타난다.
   //   onState('claimed')  교회 PC가 작업을 잡은 순간
   //   onState('offline')  워커가 오래 안 잡을 때(안내만 하고 계속 기다린다)
-  async function waitForAnswer(token, id, onState) {
+  //   alive()            false 가 되면(질문을 지움) 그만 기다린다 → { gone:true }
+  async function waitForAnswer(token, id, onState, alive) {
     const t0 = Date.now();
     let claimed = false, toldOffline = false;
     while (Date.now() - t0 < GIVEUP_MS) {
       await sleep(Date.now() - t0 < 30000 ? POLL_MS : POLL_SLOW_MS);
+      if (alive && !alive()) return { gone: true };
       const res = await fetch(
         REST + "/ai_jobs?id=eq." + encodeURIComponent(id) + "&select=status,result,error",
         { headers: headers(token) }
@@ -250,15 +261,19 @@
     if (!msg || busy) return;
     busy = true; sendBtn.disabled = true;
     input.value = "";
-    addMsg("user", msg);
-    history.push({ role: "user", content: msg });
-    const typing = addTyping();
+    const turn = addTurn(null);
+    turn._sending = true; sync();   // 질문이 서버에 들어가기 전에는 「지우기」를 감춘다
+    addMsg("user", msg, false, turn);
+    const uq = { role: "user", content: msg };
+    history.push(uq); turn._hist.push(uq);
+    const typing = addTyping(false, turn);
 
     const token = await getToken();
     if (!token) {
       typing.remove();
-      addMsg("ai", "이 기능은 로그인한 교인만 이용할 수 있어요. 우측 상단에서 로그인하신 뒤 다시 물어봐 주세요.");
+      addMsg("ai", "이 기능은 로그인한 교인만 이용할 수 있어요. 우측 상단에서 로그인하신 뒤 다시 물어봐 주세요.", false, turn);
       try { document.getElementById("loginBtnInit")?.click(); } catch (e) {}
+      turn._sending = false; sync();
       busy = false; sendBtn.disabled = false; return;
     }
 
@@ -269,33 +284,45 @@
         context: sermonContext(),
       });
 
+      // 보내는 사이에 「모두 지우기」를 눌렀으면, 방금 들어간 이 질문도 함께 지운다.
+      if (turn._gone) {
+        if (q && q.ok && q.id != null) rpc(token, "ai_counsel_hide", { p_id: Number(q.id) }).catch(() => {});
+        return;
+      }
+
       // 한도 초과·권한 등은 서버가 안내 문구를 그대로 담아 보낸다.
       if (!q || !q.ok) {
         typing.remove();
-        addMsg("ai", (q && q.error) || "잠시 후 다시 시도해 주세요.");
+        addMsg("ai", (q && q.error) || "잠시 후 다시 시도해 주세요.", false, turn);
         return;
       }
+      turn.dataset.id = String(q.id);
+      turn._sending = false; sync();   // 이제 이 질문을 지울 수 있다
 
       typing.note("답을 기다리는 중이에요… (20~30초쯤 걸려요)");
       const r = await waitForAnswer(token, q.id, (state) => {
         if (state === "claimed") typing.note("말씀지기가 답을 쓰고 있어요…");
         else if (state === "offline")
           typing.note("교회 컴퓨터의 응답이 늦어지고 있어요. 질문은 저장되었으니 이대로 두시면 답이 도착하는 대로 여기에 보여드려요.");
-      });
+      }, () => !turn._gone);
+      if (r.gone || turn._gone) return;   // 기다리는 사이에 지운 질문
       typing.remove();
 
       const text = (r.text || "").trim();
       if (text) {
-        addMsg("ai", text);
-        history.push({ role: "assistant", content: text });
+        addMsg("ai", text, false, turn);
+        const ans = { role: "assistant", content: text };
+        history.push(ans); turn._hist.push(ans);
       } else {
         if (r.offline) console.error("[말씀지기] 교회 PC 워커 응답 없음 — ai_worker.py 실행 여부 확인");
-        addMsg("ai", r.error || "죄송해요, 답변을 만들지 못했어요. 다시 한 번 물어봐 주세요.");
+        addMsg("ai", r.error || "죄송해요, 답변을 만들지 못했어요. 다시 한 번 물어봐 주세요.", false, turn);
       }
     } catch (err) {
+      if (turn._gone) return;
       typing.remove();
-      addMsg("ai", (err && err.message) || "연결에 문제가 있어요. 잠시 후 다시 시도해 주세요.");
+      addMsg("ai", (err && err.message) || "연결에 문제가 있어요. 잠시 후 다시 시도해 주세요.", false, turn);
     } finally {
+      turn._sending = false; sync();
       busy = false; sendBtn.disabled = false; input.focus();
     }
   }
@@ -312,6 +339,7 @@
     const el = document.createElement("div");
     el.className = "askai-day";
     el.textContent = label;
+    thread.hidden = false;
     thread.appendChild(el);
   }
   function lastQuestion(msgs) {
@@ -324,19 +352,143 @@
   }
 
   // 아직 답이 오지 않은 지난 질문을 이어서 기다린다.
-  async function resumeWait(token, id, typing, q) {
+  async function resumeWait(token, id, typing, q, turn) {
     const r = await waitForAnswer(token, id, (state) => {
       if (state === "claimed") typing.note("말씀지기가 답을 쓰고 있어요…");
       else if (state === "offline")
         typing.note("교회 컴퓨터가 켜지면 답변이 도착해요. 이대로 두셔도 괜찮아요.");
-    });
+    }, () => !turn._gone);
+    if (r.gone || turn._gone) return;   // 기다리는 사이에 지운 질문
     typing.remove();
     const text = (r.text || "").trim();
     if (text) {
-      addMsg("ai", text, true);
-      history.push({ role: "user", content: q }, { role: "assistant", content: text });
+      addMsg("ai", text, true, turn);
+      const uq = { role: "user", content: q }, ans = { role: "assistant", content: text };
+      history.push(uq, ans); turn._hist.push(uq, ans);
     } else {
-      addMsg("ai", r.error || "답변을 만들지 못했어요. 다시 한 번 물어봐 주세요.", true);
+      addMsg("ai", r.error || "답변을 만들지 못했어요. 다시 한 번 물어봐 주세요.", true, turn);
+    }
+  }
+
+  // ── 지난 질문 지우기 (2026-12-17) ──
+  //  질문 하나와 그 답을 한 묶음(.askai-turn)으로 두고, 묶음마다 「지우기」를 단다.
+  //  서버에서는 줄을 없애지 않고 지운 시각만 남긴다(ai_counsel_hide) — 다음부터 불러오지 않는다.
+  function addTurn(id) {
+    thread.hidden = false;
+    const el = document.createElement("div");
+    el.className = "askai-turn";
+    if (id != null) el.dataset.id = String(id);
+    el._hist = [];   // 이 묶음이 대화 맥락(history)에 넣은 글 — 지우면 맥락에서도 뺀다
+    const foot = document.createElement("div");
+    foot.className = "askai-turn-foot";
+    foot.innerHTML =
+      '<span class="askai-del-note" hidden></span>' +
+      '<button type="button" class="askai-del" aria-label="이 질문과 답 지우기">지우기</button>';
+    foot.querySelector(".askai-del").addEventListener("click", (e) => hideTurn(el, e.currentTarget));
+    el.appendChild(foot);
+    el._foot = foot;
+    thread.appendChild(el);
+    sync();
+    return el;
+  }
+  function footNote(turn, t) {
+    const n = turn._foot.querySelector(".askai-del-note");
+    n.textContent = t || "";
+    n.hidden = !t;
+  }
+
+  // 「모두 지우기」 줄 — 기록이 있을 때만 질문 기록 위에 보인다.
+  const bar = document.createElement("div");
+  bar.className = "askai-histbar";
+  bar.hidden = true;
+  bar.innerHTML =
+    '<span class="askai-histbar-t">지난 질문과 답</span>' +
+    '<span class="askai-histbar-r"><span class="askai-del-note" hidden></span>' +
+    '<button type="button" class="askai-del" id="askClearAll">모두 지우기</button></span>';
+  thread.parentNode.insertBefore(bar, thread);
+  bar.querySelector("#askClearAll").addEventListener("click", (e) => hideAll(e.currentTarget));
+  function barNote(t) {
+    const n = bar.querySelector(".askai-del-note");
+    n.textContent = t || "";
+    n.hidden = !t;
+  }
+
+  // 「지우기」 · 「모두 지우기」를 보일지 다시 맞춘다.
+  //  · 서버에 들어간 질문(번호 있음)은 지우기 SQL 이 있을 때만 지울 수 있다.
+  //  · 서버에 남지 않은 줄(로그인 안내 등)은 화면에서만 지운다.
+  function sync() {
+    const turns = thread.querySelectorAll(".askai-turn");
+    turns.forEach((t) => { t._foot.hidden = !!t._sending || !(canHide || !t.dataset.id); });
+    bar.hidden = !(canHide && turns.length);
+  }
+  // 묶음을 화면과 대화 맥락에서 뺀다. 질문이 다 지워진 날짜 줄도 함께 지운다.
+  function dropTurn(turn) {
+    turn._gone = true;
+    if (turn._hist.length) history = history.filter((m) => turn._hist.indexOf(m) < 0);
+    turn.remove();
+    tidy();
+  }
+  function tidy() {
+    thread.querySelectorAll(".askai-day").forEach((d) => {
+      const n = d.nextElementSibling;
+      if (!n || !n.classList.contains("askai-turn")) d.remove();
+    });
+    if (!thread.children.length) thread.hidden = true;
+    sync();
+  }
+
+  async function rpc(token, fn, body) {
+    const res = await fetch(REST + "/rpc/" + fn, {
+      method: "POST",
+      headers: headers(token),
+      body: JSON.stringify(body || {}),
+    });
+    if (!res.ok) {
+      console.error("[말씀지기] " + fn, res.status);
+      throw new Error(String(res.status));
+    }
+    return await res.json();
+  }
+
+  const DEL_FAIL = "지우지 못했습니다. 잠시 후 다시 눌러 주세요.";
+
+  async function hideTurn(turn, btn) {
+    if (!window.confirm("이 질문과 답을 기록에서 지울까요?\n지우면 이 화면에서 다시 볼 수 없습니다.")) return;
+    const id = turn.dataset.id;
+    if (!id) { dropTurn(turn); return; }   // 서버에 남지 않은 줄
+    const token = getToken();
+    if (!token) { footNote(turn, "로그인한 뒤 다시 눌러 주세요."); return; }
+    btn.disabled = true; footNote(turn, "");
+    try {
+      const r = await rpc(token, "ai_counsel_hide", { p_id: Number(id) });
+      if (r && r.ok) dropTurn(turn);
+      else footNote(turn, (r && r.error) || DEL_FAIL);
+    } catch (e) {
+      footNote(turn, DEL_FAIL);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function hideAll(btn) {
+    if (!window.confirm("지난 질문과 답을 모두 지울까요?\n지우면 이 화면에서 다시 볼 수 없습니다.")) return;
+    const clear = () => {
+      thread.querySelectorAll(".askai-turn").forEach((t) => { t._gone = true; });
+      thread.innerHTML = "";
+      history = [];
+      tidy();
+    };
+    const token = getToken();
+    if (!token) { clear(); return; }   // 로그인 전 — 서버에 남은 것이 없다
+    btn.disabled = true; barNote("");
+    try {
+      const r = await rpc(token, "ai_counsel_hide_all", {});
+      if (!r || !r.ok) { barNote((r && r.error) || DEL_FAIL); return; }
+      clear();
+    } catch (e) {
+      barNote(DEL_FAIL);
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -345,12 +497,16 @@
     if (!token) return;
     let rows = [];
     try {
-      const res = await fetch(
-        REST + "/ai_jobs?kind=eq.counsel" +
-          "&select=id,status,result,error,created_at,messages:payload->messages" +
-          "&order=created_at.desc&limit=" + HISTORY_N,
-        { headers: headers(token) }
-      );
+      const url = REST + "/ai_jobs?kind=eq.counsel" +
+        "&select=id,status,result,error,created_at,messages:payload->messages" +
+        "&order=created_at.desc&limit=" + HISTORY_N;
+      // 지운 질문(hidden_at)은 빼고 불러온다.
+      let res = await fetch(url + "&hidden_at=is.null", { headers: headers(token) });
+      if (res.status === 400) {
+        // 지우기 SQL(20261217_1210)을 실행하기 전 — 예전처럼 모두 보여 주고 「지우기」만 감춘다.
+        canHide = false;
+        res = await fetch(url, { headers: headers(token) });
+      }
       if (!res.ok) {
         console.error("[말씀지기] 기록 조회 실패", res.status);
         // 오랜만에 연 화면은 저장된 토큰이 만료돼 401이 난다 — 로그인 클라이언트가
@@ -363,7 +519,7 @@
       if (!retry) setTimeout(() => loadHistory(true), 3000);
       return;
     }
-    if (!rows.length) return;
+    if (!rows.length) { sync(); return; }
 
     rows.reverse(); // 오래된 것부터 위에서 아래로
     let day = "";
@@ -372,20 +528,23 @@
       if (!q) continue;
       const d = dayLabel(row.created_at);
       if (d && d !== day) { addDay(d); day = d; }
-      addMsg("user", q, true);
+      const turn = addTurn(row.id);
+      addMsg("user", q, true, turn);
       if (row.status === "done" && (row.result || "").trim()) {
-        addMsg("ai", row.result, true);
-        history.push({ role: "user", content: q }, { role: "assistant", content: row.result });
+        addMsg("ai", row.result, true, turn);
+        const uq = { role: "user", content: q }, ans = { role: "assistant", content: row.result };
+        history.push(uq, ans); turn._hist.push(uq, ans);
       } else if (row.status === "error") {
-        addMsg("ai", row.error || "그때는 답변을 만들지 못했어요. 다시 한 번 물어봐 주세요.", true);
+        addMsg("ai", row.error || "그때는 답변을 만들지 못했어요. 다시 한 번 물어봐 주세요.", true, turn);
       } else {
         // pending / processing — 화면을 닫는 바람에 아직 답을 못 본 질문
-        const typing = addTyping(true);
+        const typing = addTyping(true, turn);
         typing.note("아직 답을 기다리고 있는 질문이에요…");
-        resumeWait(token, row.id, typing, q);
+        resumeWait(token, row.id, typing, q, turn);
       }
     }
     history = history.slice(-12);
+    sync();
     // 스레드 안에서만 맨 아래(최근 문답)로 — 페이지 전체는 움직이지 않는다
     thread.scrollTop = thread.scrollHeight;
   }
