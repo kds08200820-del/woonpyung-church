@@ -565,7 +565,7 @@ function compose(el,b){
  if(b.first){
   let h=make('running');h.style.height=g.head+'mm'
   make('',role==='issue'?'WOONPYUNG  ·  SINCE 1964':'운평장로교회    /    '+(tags[role]||'SUNDAY'),h)
-  make('folio',role==='issue'?'06':String(({book:4,news:5,order:1,wed:2,offering:3,cover:6})[role]||'').padStart(2,'0'),h)
+  if(role!=='issue')make('folio',String(({book:4,news:5,order:1,wed:2,offering:3,cover:6})[role]||'').padStart(2,'0'),h)
  }
  if(role==='issue'){
   let row=make('issueRow'),parts=(lines[0]||'').split('　');make('',$('date').value.replaceAll('-',' . '),row);make('',lines.at(-1)||'Sunday',row);return
