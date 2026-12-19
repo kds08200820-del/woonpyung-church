@@ -8,13 +8,13 @@
 <nav><button id="outer">겉면</button><button id="inner">안쪽면</button>　<select id="theme"><option>남색 · 클래식</option><option>포도주 · 명조</option><option>바다 · 모던</option></select><input id="ink" type="color" title="테마 색상"><button id="add">＋ 글상자</button><button id="undo">↶ 되돌리기</button><select id="zoom"><option value="0">화면 맞춤</option><option>75%</option><option>100%</option><option>125%</option></select></nav>
 <main><section id="space"><span id="legend"></span><span id="status"></span><div id="stage"></div><small>380 × 210 mm　 /　점선은 접는 위치입니다. 글상자를 끌어 이동하고 오른쪽 아래 모서리로 크기를 조절하세요.</small></section>
 <aside><button class="on" id="weekly" style="width:100%">표지 말씀 그림 교체</button><input hidden type="file" id="weeklyFile" accept="image/png,image/jpeg,image/webp"><small style="display:block;margin:7px 0 15px">PNG · JPG · WebP　권장 비율 5.5:1<br>전체 맞춤 · 녹색 자동 보정</small><details open><summary>주보 날짜 및 자료</summary><input type=date id="date"><div id="sync" hidden><button id="pull">설교관리에서 다시 불러오기</button><p id="result" aria-live="polite"></p></div><input id="url" placeholder="API 주소 (선택) · {date}" type=url><button id="fetchBtn">게시 주보 전체 불러오기</button></details><hr>
-<select id="list"></select><div id="fields"><button id="replace">원본 글 편집으로 전환</button><div id="editing"><label>제목<input id="title"></label>본문<textarea id="text"></textarea></div><div class="grid" id="numbers"></div><select id="align"><option value="left">왼쪽 정렬</option><option value="center">가운데 정렬</option><option value="right">오른쪽 정렬</option></select><button id="remove">상자 삭제</button> <button id="flip">반대 면으로</button>
-<details id="ai" hidden><summary>AI 문장 편집</summary><small>선택한 본문과 요청이 외부 AI에 전송됩니다. 개인정보는 제외하세요.</small><select id="model"><option>Claude</option><option>Codex</option></select><input id="instruction" value="맞춤법을 고쳐 주세요"><button id="ask">전송하고 제안 받기</button><textarea id="answer"></textarea><button id="apply">제안 적용</button></details></div></aside></main><div id="prints"></div>
+<select id="list"></select><div id="fields"><button id="replace">원본 글 편집으로 전환</button><details id="ai" hidden><summary>✦ 아스트라 · AI 비서</summary><small>선택한 본문과 요청이 외부 AI에 전송됩니다. 개인정보는 제외하세요.</small><select id="model"><option value="Codex">GPT · Codex CLI</option><option>Claude</option></select><div id="pairBox"><small>PC에서 Astra.cmd 실행 후 <a href="http://127.0.0.1:38725/pair" target="_blank" rel="noopener noreferrer">연결 코드 확인</a></small><input type="password" autocomplete="off" id="pair" placeholder="PC 연결 코드"></div><select id="promptType"><option>맞춤법과 띄어쓰기를 고쳐 주세요</option><option>교회 소식에 맞게 짧고 정중하게 다듬어 주세요</option><option>순서와 담당자를 유지하고 표기만 통일해 주세요</option><option>분량을 20% 줄여 주세요</option></select><input id="instruction" value="맞춤법을 고쳐 주세요"><button id="ask">전송하고 제안 받기</button><textarea id="answer"></textarea><button id="apply">제안 적용</button></details><div id="editing"><label>제목<input id="title"></label>본문<textarea id="text"></textarea></div><div class="grid" id="numbers"></div><select id="align"><option value="left">왼쪽 정렬</option><option value="center">가운데 정렬</option><option value="right">오른쪽 정렬</option></select><button id="remove">상자 삭제</button> <button id="flip">반대 면으로</button>
+</div></aside></main><div id="prints"></div>
 <script src="pdf-lib.min.js"></script><script src="html2canvas.min.js"></script><script>
 const $=id=>document.getElementById(id), local=document.documentElement.dataset.local==='1'
 if(local)window.APP_ENV='production';
 {let script=document.createElement('script');script.src='js/config.js';document.head.append(script)}
-$('ai').hidden=!local
+$('ai').hidden=false;$('pairBox').hidden=local;$('promptType').onchange=e=>$('instruction').value=e.target.value
 $('url').placeholder='기본 주보 API 사용 중'
 $('date').value=new Date(Date.now()+32400000).toISOString().slice(0,10)
 const nums={x:'가로 위치 mm',y:'세로 위치 mm',w:'너비 mm',h:'높이 mm',size:'글자 pt',line:'줄 간격'}
@@ -44,7 +44,7 @@ function render(){
 $('outer').classList.toggle('on',!side);$('inner').classList.toggle('on',!!side);$('legend').textContent=side?'안쪽면　 /　예배 순서 · 기도회 · 봉사':'겉면　 /　날개 · 뒷면 · 표지'
 $('theme').selectedIndex=doc.theme;$('ink').value=doc.ink
 $('list').replaceChildren(...page().map((b,i)=>new Option((i+1)+'　'+(b.title||'본문'),i)));$('list').selectedIndex=index
-$('fields').hidden=!current();$('replace').hidden=!current()?.pic;$('editing').hidden=!!current()?.pic;$('ai').hidden=!local||!!current()?.pic;if(current())for(let k of ['title','text','align',...Object.keys(nums)])$(k).value=current()[k];paint()}
+$('fields').hidden=!current();$('replace').hidden=!current()?.pic;$('editing').hidden=!!current()?.pic;$('ai').hidden=!!current()?.pic;if(current())for(let k of ['title','text','align',...Object.keys(nums)])$(k).value=current()[k];paint()}
 for(let id of ['title','text','align',...Object.keys(nums)]){
 $(id).onfocus=remember;$(id).oninput=()=>{let b=current();b[id]=id in nums?Number($(id).value):$(id).value;limit(b);paint()};$(id).onchange=render}
 $('list').onchange=e=>{index=+e.target.value;render()}
@@ -104,9 +104,9 @@ if(!confirm(date+' 주보의 기본 상자 본문을 교체합니다. 자료가 
 remember();for(let b of doc.pages.flat())if(Object.hasOwn(values,b.key))b.text=String(values[b.key]);doc.date=date;$('date').value=date;render()}
 window.addEventListener('beforeunload',e=>{if(historyStack.length){e.preventDefault();e.returnValue=true}})
 let target
-$('ask').onclick=async()=>{let b=current();$('ask').disabled=true;target=null;$('answer').value='처리 중…'
-try{let r=await fetch('/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:$('model').value,text:b.text,instruction:$('instruction').value})})
-$('answer').value=await r.text();if(r.ok)target=b}catch(e){$('answer').value=e.message}finally{$('ask').disabled=false}}
+$('ask').onclick=async()=>{let b=current();if(!local&&!$('pair').value.trim())return alert('PC에서 Astra.cmd를 실행하고 연결 코드를 입력하세요.');if(!b.text.trim())return alert('편집할 본문을 입력하세요.');$('ask').disabled=true;target=null;$('answer').value='처리 중…'
+try{let r=await fetch('http://127.0.0.1:38725/ai',{method:'POST',headers:{'X-Astra':$('pair').value.trim(),'Content-Type':'application/json'},body:JSON.stringify({model:$('model').value,text:b.text,instruction:$('instruction').value})})
+$('answer').value=await r.text();if(r.ok)target=b}catch(e){$('answer').value='아스트라 연결 실패 · Astra.cmd 실행 및 브라우저 로컬 네트워크 권한을 확인하세요.'}finally{$('ask').disabled=false}}
 $('apply').onclick=()=>{if(target!==current())return alert('제안을 요청한 상자를 선택하세요.');remember();current().text=$('answer').value;render()}
 const art=(title,pic,y,h)=>({...box('art',title,'',2,y,h),pic,x:254,w:126,fixed:true})
 Object.assign(doc.pages[0][2],{y:57,h:95,size:13})
