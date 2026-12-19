@@ -299,6 +299,7 @@ console.log('[affairs.js] v20261125wk1');
     library: '<path d="M4 3h4v18H4zM11 3h4v18h-4zM18 3l4 1-3 17-4-1z"/>',
     bible: '<path d="M12 5c-3-2-6-2-10-1v16c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1zM12 5v16M16 8h3M16 12h3"/>',
     settings: '<path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/>',
+    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L20 3M16 7l3 3M13.5 9.5l2.5 2.5"/>',
     external: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 5V3h8v2M3 11h18M10 11v3h4v-3"/>'
   };
   function navIcon(key) {
@@ -13303,8 +13304,291 @@ console.log('[affairs.js] v20261125wk1');
     }
   }
 
+  // ═══════════════ 설정 ▸ API 관리 (2026-12-20 담임목사) ═══════════════
+  //  다른 AI(ChatGPT · Claude 등)가 목회행정 매니저의 자료를 읽어 가는 열쇠를 만들고 관리한다.
+  //  SQL 20261220_0700_admin_data_api — api_key_create · api_key_update · api_key_revoke · api_key_list · api_call_log · church_api(읽기)
+  //  열쇠 원문은 만들 때 한 번만 보인다(장부에는 해시만). 열쇠로는 읽기만 된다.
+  var API_AREAS = [
+    ['sermons', '설교', '예배별 설교 · 요약 · 원고, 그날의 예배 순서 · 찬송', false, true],
+    ['worship', '예배 순서 양식', '예배 종류별 기본 순서', false, true],
+    ['bulletins', '주보', '헌금자 명단 · 금액은 빠집니다', false, true],
+    ['songs', '찬양곡', '찬양관리 목록', false, true],
+    ['illustrations', '예화', '예화 클립', false, true],
+    ['edu', '교육', '참가자 명단은 빠집니다', false, false],
+    ['documents', '자료실', '문서 제목 · 분류 · 내용 · 파일 주소', false, false],
+    ['forms', '신청서', '안내만. 신청한 사람 명단은 빠집니다', false, false],
+    ['visits', '심방 기록', '성도 이름 · 심방 내용이 들어 있습니다', true, false],
+    ['counsels', '상담 기록', '성도 이름 · 상담 내용. 「비공개(민감)」으로 표시한 상담은 빠집니다', true, false]
+  ];
+  var API_AREA_NAME = {}; API_AREAS.forEach(function (a) { API_AREA_NAME[a[0]] = a[1]; }); API_AREA_NAME.help = '도움말';
+  function apiEndpoint() { return SB + '/rest/v1/rpc/church_api?apikey=' + AK; }
+  function apiGuideText(key, areas) {
+    var list = API_AREAS.filter(function (a) { return !areas || areas.indexOf(a[0]) >= 0; });
+    return [
+      '운평장로교회 목회행정 자료 API (읽기 전용)',
+      '',
+      '부르는 법',
+      '  POST ' + apiEndpoint(),
+      '  머리글: Content-Type: application/json',
+      '          x-api-key: ' + (key || '<열쇠>'),
+      '  본문(JSON): {"p_resource": "자료 이름", "p_from": "YYYY-MM-DD", "p_to": "YYYY-MM-DD", "p_q": "찾을 말", "p_limit": 50}',
+      '  p_resource 말고는 모두 생략할 수 있습니다. p_from · p_to 는 자료의 날짜(설교일 · 주보 날짜 등) 범위, p_q 는 제목 · 본문 등에서 찾을 말, p_limit 은 최대 200 입니다.',
+      '',
+      '읽을 수 있는 자료',
+      list.map(function (a) { return '  ' + a[0] + ' — ' + a[1] + ' (' + a[2] + ')'; }).join('\n'),
+      '',
+      '처음에는 {"p_resource": "help"} 로 불러 자료마다 어떤 칸이 있는지 확인하세요.',
+      '한 주간 자료는 p_from 에 그 주 월요일, p_to 에 그 주 주일을 넣으면 됩니다. 응답의 rows 에 자료가 최근 것부터 들어 있습니다.',
+      '오류: 401 열쇠 없음 · 403 틀린 열쇠/폐기/기한 지남/열지 않은 자료 · 429 1분에 60번 넘게 부름'
+    ].join('\n');
+  }
+  function apiCurl(key) {
+    return "curl -X POST '" + apiEndpoint() + "' \\\n  -H 'Content-Type: application/json' \\\n  -H 'x-api-key: " + (key || '<열쇠>') + "' \\\n  -d '{\"p_resource\":\"sermons\",\"p_from\":\"" + addDays(nextSunday(), -6) + "\",\"p_to\":\"" + nextSunday() + "\"}'";
+  }
+  function apiOpenApi(areas) {
+    var codes = (areas && areas.length ? areas : API_AREAS.map(function (a) { return a[0]; })).concat(['help']);
+    var doc = {
+      openapi: '3.1.0',
+      info: { title: '운평장로교회 목회행정 자료', version: '1.0', description: '목회행정 매니저의 설교 · 예배 · 주보 등 자료를 읽는다(읽기 전용). 처음에는 p_resource 를 help 로 불러 칸 설명을 본다.' },
+      servers: [{ url: SB + '/rest/v1' }],
+      paths: {
+        '/rpc/church_api': {
+          post: {
+            operationId: 'getChurchData',
+            summary: '목회행정 자료 읽기',
+            parameters: [{ name: 'apikey', in: 'query', required: true, description: '홈페이지 공개 열쇠. 항상 이 값.', schema: { type: 'string', enum: [AK] } }],
+            requestBody: {
+              required: true,
+              content: { 'application/json': { schema: {
+                type: 'object', required: ['p_resource'],
+                properties: {
+                  p_resource: { type: 'string', enum: codes, description: API_AREAS.filter(function (a) { return codes.indexOf(a[0]) >= 0; }).map(function (a) { return a[0] + '=' + a[1]; }).join(', ') + ', help=자료 · 칸 설명' },
+                  p_from: { type: 'string', format: 'date', description: '이 날짜부터(포함)' },
+                  p_to: { type: 'string', format: 'date', description: '이 날짜까지(포함)' },
+                  p_q: { type: 'string', description: '제목 · 본문 등에서 찾을 말' },
+                  p_limit: { type: 'integer', minimum: 1, maximum: 200, description: '최대 건수(기본 50)' }
+                }
+              } } }
+            },
+            responses: { '200': { description: '{resource, count, rows:[…]}' } },
+            security: [{ ApiKey: [] }]
+          }
+        }
+      },
+      components: { securitySchemes: { ApiKey: { type: 'apiKey', in: 'header', name: 'x-api-key' } } }
+    };
+    return JSON.stringify(doc, null, 2);
+  }
+  function renderApiKeys(card) {
+    if (!card) return;
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    function dt(s, withTime) {
+      if (!s) return '—';
+      var d = new Date(s); if (isNaN(d)) return esc(s);
+      return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + (withTime ? ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) : '');
+    }
+    var sub = 'margin:0 0 12px;color:var(--ink-soft,#898885);font-size:.9rem;line-height:1.65';
+    var small = 'padding:6px 13px;font-size:.84rem';
+    card.innerHTML =
+      '<h3 style="margin:0 0 4px;color:var(--accent,#111111);display:flex;align-items:center;gap:8px">' + navIcon('key') + 'API 관리</h3>' +
+      '<p style="' + sub + '">다른 AI(ChatGPT · Claude · Gemini 등)가 목회행정 매니저의 자료를 읽어 갈 수 있게 <b>열쇠</b>를 만듭니다. 열쇠로는 <b>읽기만</b> 할 수 있고 고치거나 지울 수 없습니다. ' +
+      '열쇠마다 읽을 자료를 고르고, 쓰지 않게 되면 폐기하세요. 교적 · 재정 · 헌금 · 기도제목은 이 API 로 나가지 않습니다.</p>' +
+      '<div id="api_list"><p class="qt-loading">불러오는 중…</p></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn btn-solid" id="api_new" style="' + small + '">새 열쇠 만들기</button>' +
+      '<label style="font-size:.82rem;color:#898885;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="api_showold">폐기한 열쇠도 보기</label>' +
+      '<span id="api_msg" class="fin-msg"></span></div>' +
+      '<div id="api_form" style="display:none;margin-top:14px;border:1px solid #E8E7E4;border-radius:2px;padding:14px"></div>' +
+      '<div id="api_made" style="display:none;margin-top:14px;border:1px solid #111111;border-radius:2px;padding:14px"></div>' +
+      '<details id="api_how" style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">다른 AI 에 연결하는 방법</summary><div id="api_how_body" style="margin-top:10px"></div></details>' +
+      '<details id="api_logd" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">최근 호출 기록</summary><div id="api_log" style="margin-top:10px"></div></details>';
+    var $ = function (s) { return card.querySelector(s); };
+    var keys = [];
+    function msg(t, c) { var e = $('#api_msg'); if (e) { e.style.color = c || '#898885'; e.textContent = t || ''; } }
+    function sqlMissing(e) { return /PGRST202|Could not find the function|does not exist|schema cache|HTTP 404/i.test((e && e.message) || ''); }
+    function failText(e) { return sqlMissing(e) ? '자료 API SQL(20261220_0700)이 아직 실행되지 않았습니다.' : '실패: ' + ((e && e.message) || e); }
+    function status(k) {
+      if (k.revoked_at) return ['폐기됨 ' + dt(k.revoked_at), '#A7A6A3'];
+      if (k.expires_at && new Date(k.expires_at) <= new Date()) return ['기한 지남', '#A33A2A'];
+      return ['사용 중', '#111111'];
+    }
+    function areasText(k) {
+      if (k.scope !== 'data') return k.scope === 'ss_bulletin' ? '주일학교 주보 달란트 <span style="color:#A7A6A3">(주보 제작 프로그램 전용)</span>' : esc(k.scope);
+      var ord = API_AREAS.map(function (x) { return x[0]; });
+      return (k.areas || []).slice().sort(function (a, b) { return ord.indexOf(a) - ord.indexOf(b); }).map(function (a) { var p = API_AREAS.filter(function (x) { return x[0] === a; })[0]; return p && p[3] ? '<b style="color:#A33A2A">' + esc(p[1]) + '</b>' : esc(API_AREA_NAME[a] || a); }).join(' · ') || '—';
+    }
+    function drawList() {
+      var box = $('#api_list'), showOld = $('#api_showold').checked;
+      var rows = keys.filter(function (k) { return showOld || !k.revoked_at; });
+      if (!rows.length) { box.innerHTML = '<p style="margin:0;color:#A7A6A3;font-size:.88rem">' + (keys.length ? '쓰고 있는 열쇠가 없습니다.' : '아직 만든 열쇠가 없습니다.') + '</p>'; return; }
+      // 열쇠마다 한 덩어리 — 좁은 화면에서도 칸이 접히지 않게(표 대신)
+      box.innerHTML = '<div style="border-top:1px solid #E8E7E4">' +
+        rows.map(function (k) {
+          var st = status(k), live = !k.revoked_at;
+          var meta = [
+            k.key_hint ? '<span style="font-family:ui-monospace,Consolas,monospace">' + esc(k.key_hint) + '…</span>' : '',
+            '만든 날 ' + dt(k.created_at),
+            '기한 ' + (k.expires_at ? dt(k.expires_at) : '없음'),
+            '마지막 사용 ' + dt(k.last_used_at, true),
+            '7일 동안 ' + (Number(k.calls_7d) || 0) + '번'
+          ].filter(Boolean).join(' · ');
+          return '<div class="api-key-row" style="padding:12px 0;border-bottom:1px solid #E8E7E4' + (live ? '' : ';color:#A7A6A3') + '">' +
+            '<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap">' +
+              '<b style="font-size:.95rem">' + esc(k.label) + '</b>' +
+              '<span style="font-size:.8rem;color:' + st[1] + ';white-space:nowrap">' + esc(st[0]) + '</span>' +
+              '<span style="margin-left:auto;display:flex;gap:6px">' +
+                (live && k.scope === 'data' ? '<button type="button" class="btn btn-line api-edit" data-id="' + k.id + '" style="padding:4px 10px;font-size:.8rem">자료 바꾸기</button>' : '') +
+                (live ? '<button type="button" class="btn btn-line api-revoke" data-id="' + k.id + '" style="padding:4px 10px;font-size:.8rem;color:#A33A2A">폐기</button>' : '') +
+              '</span>' +
+            '</div>' +
+            '<div style="font-size:.86rem;margin-top:4px">읽는 자료: ' + areasText(k) + '</div>' +
+            (k.note ? '<div style="font-size:.8rem;color:#898885;margin-top:2px">' + esc(k.note) + '</div>' : '') +
+            '<div style="font-size:.78rem;color:#A7A6A3;margin-top:4px">' + meta + '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+      Array.prototype.forEach.call(box.querySelectorAll('.api-edit'), function (b) { b.onclick = function () { openForm(keys.filter(function (k) { return String(k.id) === b.dataset.id; })[0]); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('.api-revoke'), function (b) {
+        b.onclick = function () {
+          var k = keys.filter(function (x) { return String(x.id) === b.dataset.id; })[0]; if (!k) return;
+          var warn = k.scope === 'ss_bulletin'
+            ? '「' + k.label + '」 열쇠를 폐기할까요?\n\n주일학교 주보 제작 프로그램이 이 열쇠로 달란트를 읽어 갑니다. 폐기하면 그 프로그램의 달란트 채우기가 멈춥니다. 되살릴 수 없습니다.'
+            : '「' + k.label + '」 열쇠를 폐기할까요?\n\n이 열쇠를 쓰는 AI 는 바로 자료를 읽지 못합니다. 되살릴 수 없으니, 다시 쓰려면 새 열쇠를 만드세요.';
+          if (!confirm(warn)) return;
+          b.disabled = true;
+          api('POST', 'rpc/api_key_revoke', { p_id: k.id }).then(function () { msg('폐기했습니다.', '#111111'); load(); }, function (e) { b.disabled = false; msg(failText(e), '#A33A2A'); });
+        };
+      });
+    }
+    function load() {
+      return api('POST', 'rpc/api_key_list', {}).then(function (d) {
+        keys = Array.isArray(d) ? d : [];
+        $('#api_new').disabled = false;
+        drawList();
+      }, function (e) {
+        $('#api_list').innerHTML = '<p style="color:#A33A2A;margin:0;font-size:.88rem">' + esc(failText(e)) + '</p>';
+        $('#api_new').disabled = true;
+      });
+    }
+    function loadLog() {
+      var box = $('#api_log');
+      box.innerHTML = '<p class="qt-loading">불러오는 중…</p>';
+      api('POST', 'rpc/api_call_log', { p_limit: 50 }).then(function (d) {
+        d = Array.isArray(d) ? d : [];
+        if (!d.length) { box.innerHTML = '<p style="margin:0;color:#A7A6A3;font-size:.88rem">아직 호출이 없습니다.</p>'; return; }
+        box.innerHTML = '<div style="overflow:auto"><table class="fin-table" style="width:100%;min-width:560px"><thead><tr><th>시각</th><th>열쇠</th><th>자료</th><th>기간</th><th style="text-align:right">건수</th></tr></thead><tbody>' +
+          d.map(function (c) {
+            return '<tr><td style="white-space:nowrap">' + dt(c.called_at, true) + '</td><td>' + esc(c.label) + '</td><td>' + esc(API_AREA_NAME[c.resource] || c.resource) + '</td>' +
+              '<td>' + (c.from_date || c.to_date ? esc((c.from_date || '…') + ' ~ ' + (c.to_date || '…')) : '—') + '</td><td style="text-align:right">' + (Number(c.row_count) || 0) + '</td></tr>';
+          }).join('') + '</tbody></table></div><p style="margin:6px 0 0;color:#A7A6A3;font-size:.78rem">최근 50건. 거절된 호출(틀린 열쇠 · 열지 않은 자료)은 남지 않습니다.</p>';
+      }, function (e) { box.innerHTML = '<p style="color:#A33A2A;margin:0;font-size:.88rem">' + esc(failText(e)) + '</p>'; });
+    }
+    function expiryOptions(cur) {
+      return (cur ? '<option value="keep">지금 기한 그대로 (' + dt(cur) + ')</option>' : '') +
+        '<option value="365"' + (cur ? '' : ' selected') + '>1년 뒤</option><option value="90">90일 뒤</option><option value="30">30일 뒤</option><option value="none">기한 없음</option>';
+    }
+    function openForm(k) {
+      var f = $('#api_form'), editing = !!k;
+      $('#api_made').style.display = 'none';
+      var on = editing ? (k.areas || []) : API_AREAS.filter(function (a) { return a[4]; }).map(function (a) { return a[0]; });
+      f.innerHTML =
+        '<div style="font-weight:600;margin-bottom:10px">' + (editing ? '「' + esc(k.label) + '」 열쇠 고치기' : '새 열쇠') + '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end">' +
+          '<div class="af-field"><label>이름 (어디에 쓰는 열쇠인지)</label><input type="text" id="api_label" maxlength="60" placeholder="예: ChatGPT 설교 도우미" value="' + esc(editing ? k.label : '') + '"></div>' +
+          '<div class="af-field"><label>기한</label><select id="api_exp">' + expiryOptions(editing ? k.expires_at : null) + '</select></div>' +
+          '<div class="af-field"><label>메모 (선택)</label><input type="text" id="api_note" maxlength="200" value="' + esc(editing ? (k.note || '') : '') + '"></div>' +
+        '</div>' +
+        '<div style="margin:14px 0 6px;font-size:.88rem;font-weight:600">읽을 자료</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 16px">' +
+          API_AREAS.map(function (a) {
+            return '<label style="display:flex;gap:8px;align-items:flex-start;font-size:.88rem;line-height:1.5;padding:4px 0"><input type="checkbox" class="api-area" value="' + a[0] + '"' + (on.indexOf(a[0]) >= 0 ? ' checked' : '') + ' style="margin-top:4px">' +
+              '<span><b' + (a[3] ? ' style="color:#A33A2A"' : '') + '>' + esc(a[1]) + '</b> <span style="color:#898885">— ' + esc(a[2]) + '</span></span></label>';
+          }).join('') +
+        '</div>' +
+        '<p id="api_pwarn" style="display:none;margin:10px 0 0;padding:10px 12px;border:1px solid #A33A2A;color:#A33A2A;font-size:.85rem;line-height:1.6">' +
+          '심방 · 상담 기록에는 성도 이름과 개인 사정이 들어 있습니다. 이 열쇠를 넣은 AI 회사의 서버로 그 내용이 넘어갑니다. 꼭 필요할 때만 여시고, 성도에게 알리지 않은 내용이 바깥으로 나가지 않도록 주의해 주세요.</p>' +
+        '<div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn btn-solid" id="api_save" style="' + small + '">' + (editing ? '저장' : '열쇠 만들기') + '</button>' +
+          '<button type="button" class="btn btn-line" id="api_cancel" style="' + small + '">닫기</button><span id="api_fmsg" class="fin-msg"></span></div>';
+      f.style.display = '';
+      var fmsg = function (t, c) { var e = f.querySelector('#api_fmsg'); e.style.color = c || '#898885'; e.textContent = t || ''; };
+      function picked() { return Array.prototype.filter.call(f.querySelectorAll('.api-area'), function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+      function syncWarn() { var p = picked(); f.querySelector('#api_pwarn').style.display = (p.indexOf('visits') >= 0 || p.indexOf('counsels') >= 0) ? '' : 'none'; }
+      Array.prototype.forEach.call(f.querySelectorAll('.api-area'), function (c) { c.onchange = syncWarn; });
+      syncWarn();
+      f.querySelector('#api_cancel').onclick = function () { f.style.display = 'none'; f.innerHTML = ''; };
+      f.querySelector('#api_label').focus();
+      f.querySelector('#api_save').onclick = function () {
+        var label = f.querySelector('#api_label').value.trim(), areas = picked(), ev = f.querySelector('#api_exp').value, note = f.querySelector('#api_note').value.trim();
+        if (!label) { fmsg('이름을 적어 주세요.', '#A33A2A'); f.querySelector('#api_label').focus(); return; }
+        if (!areas.length) { fmsg('읽을 자료를 하나 이상 고르세요.', '#A33A2A'); return; }
+        if ((areas.indexOf('visits') >= 0 || areas.indexOf('counsels') >= 0) && !confirm('심방 · 상담 기록은 성도 개인 정보입니다. 이 열쇠로 바깥 AI 가 읽어 가게 할까요?')) return;
+        var exp = ev === 'keep' ? k.expires_at : ev === 'none' ? null : new Date(Date.now() + Number(ev) * 86400000).toISOString();
+        var btn = f.querySelector('#api_save'); btn.disabled = true; fmsg('저장 중…');
+        var req = editing
+          ? api('POST', 'rpc/api_key_update', { p_id: k.id, p_label: label, p_areas: areas, p_expires_at: exp, p_note: note || null })
+          : api('POST', 'rpc/api_key_create', { p_label: label, p_areas: areas, p_expires_at: exp, p_note: note || null });
+        req.then(function (d) {
+          f.style.display = 'none'; f.innerHTML = '';
+          if (editing) { msg(d && d.ok === false ? '고치지 못했습니다(폐기된 열쇠일 수 있습니다).' : '저장했습니다.', d && d.ok === false ? '#A33A2A' : '#111111'); }
+          else showMade(d);
+          load();
+        }, function (e) { btn.disabled = false; fmsg(failText(e), '#A33A2A'); });
+      };
+    }
+    function showMade(d) {
+      var m = $('#api_made');
+      if (!d || !d.key) { msg('열쇠를 받지 못했습니다. 목록을 확인해 주세요.', '#A33A2A'); return; }
+      var guide = apiGuideText(d.key, d.areas);
+      var mono = 'font-family:ui-monospace,Consolas,monospace;font-size:.82rem';
+      m.innerHTML =
+        '<div style="font-weight:600;margin-bottom:6px">「' + esc(d.label) + '」 열쇠를 만들었습니다</div>' +
+        '<p style="margin:0 0 10px;color:#A33A2A;font-size:.86rem;line-height:1.6">이 열쇠는 지금 한 번만 보입니다. 이 화면을 닫으면 다시 볼 수 없으니 바로 복사해서 쓸 곳에 넣어 두세요. 잃어버리면 폐기하고 새로 만들면 됩니다.</p>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="text" id="api_key_out" readonly value="' + esc(d.key) + '" style="flex:1;min-width:260px;padding:8px 10px;border:1px solid #D9D8D5;' + mono + '">' +
+        '<button type="button" class="btn btn-solid" id="api_copy_key" style="' + small + '">열쇠 복사</button></div>' +
+        '<div class="af-field" style="margin-top:12px"><label>AI 에게 붙여 넣을 안내문 (열쇠가 들어 있습니다)</label><textarea id="api_guide_out" readonly style="min-height:200px;' + mono + '">' + esc(guide) + '</textarea></div>' +
+        '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn btn-line" id="api_copy_guide" style="' + small + '">안내문 복사</button>' +
+        '<button type="button" class="btn btn-line" id="api_made_close" style="' + small + '">다 복사했습니다 (닫기)</button></div>';
+      m.style.display = '';
+      m.querySelector('#api_copy_key').onclick = function () { copyToClipboard(d.key, this, '복사됨'); };
+      m.querySelector('#api_copy_guide').onclick = function () { copyToClipboard(guide, this, '복사됨'); };
+      m.querySelector('#api_made_close').onclick = function () { m.style.display = 'none'; m.innerHTML = ''; };
+      m.querySelector('#api_key_out').onclick = function () { this.select(); };
+    }
+    function drawHow() {
+      var mono = 'font-family:ui-monospace,Consolas,monospace;font-size:.8rem';
+      var box = $('#api_how_body');
+      box.innerHTML =
+        '<ol style="margin:0 0 12px;padding-left:20px;font-size:.88rem;line-height:1.8;color:#3E3D3A">' +
+          '<li><b>새 열쇠 만들기</b>로 열쇠를 만들고, 나온 <b>안내문</b>을 복사합니다.</li>' +
+          '<li><b>Claude · ChatGPT 등 대화창</b>: 명령을 실행할 수 있는 AI(Claude 데스크톱 · Claude Code · ChatGPT 의 코드 실행 등)는 안내문을 붙여 넣고 "이번 주 설교와 예배 순서를 불러와 줘"처럼 부탁하면 됩니다.</li>' +
+          '<li><b>ChatGPT 맞춤 GPT(GPTs)</b>: GPT 만들기 ▸ 구성 ▸ 작업(Actions) 만들기 ▸ 아래 <b>스키마</b>를 붙여 넣습니다. 인증은 <b>API 키 ▸ 사용자 지정(Custom)</b>, 머리글 이름 <code>x-api-key</code>, 값에 열쇠를 넣습니다.</li>' +
+          '<li>열쇠가 새어 나간 것 같으면 바로 <b>폐기</b>하고 새로 만드세요. 열쇠마다 언제 몇 번 불렸는지는 아래 <b>최근 호출 기록</b>에 남습니다.</li>' +
+        '</ol>' +
+        '<div class="af-field"><label>주소</label><input type="text" readonly value="' + esc(apiEndpoint()) + '" style="' + mono + '"></div>' +
+        '<div class="af-field" style="margin-top:10px"><label>시험해 보기 (명령창 curl — &lt;열쇠&gt; 자리에 열쇠를 넣으세요)</label><textarea readonly style="min-height:96px;' + mono + '">' + esc(apiCurl()) + '</textarea></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+          '<button type="button" class="btn btn-line" id="api_copy_curl" style="' + small + '">curl 복사</button>' +
+          '<button type="button" class="btn btn-line" id="api_copy_schema" style="' + small + '">GPTs 작업 스키마 복사</button>' +
+          '<button type="button" class="btn btn-line" id="api_copy_guide0" style="' + small + '">안내문 복사 (열쇠 자리 비움)</button>' +
+        '</div>' +
+        '<div style="margin-top:12px;font-size:.86rem;font-weight:600">자료 이름 (p_resource)</div>' +
+        '<table class="fin-table" style="width:100%;margin-top:6px"><tbody>' +
+          API_AREAS.map(function (a) { return '<tr><td style="' + mono + ';white-space:nowrap">' + a[0] + '</td><td><b' + (a[3] ? ' style="color:#A33A2A"' : '') + '>' + esc(a[1]) + '</b></td><td style="color:#898885;font-size:.84rem">' + esc(a[2]) + '</td></tr>'; }).join('') +
+          '<tr><td style="' + mono + '">help</td><td><b>도움말</b></td><td style="color:#898885;font-size:.84rem">이 열쇠로 읽을 수 있는 자료와 칸 설명</td></tr>' +
+        '</tbody></table>';
+      box.querySelector('#api_copy_curl').onclick = function () { copyToClipboard(apiCurl(), this, '복사됨'); };
+      box.querySelector('#api_copy_schema').onclick = function () { copyToClipboard(apiOpenApi(), this, '복사됨'); };
+      box.querySelector('#api_copy_guide0').onclick = function () { copyToClipboard(apiGuideText(null, null), this, '복사됨'); };
+    }
+    $('#api_new').onclick = function () { openForm(null); };
+    $('#api_showold').onchange = drawList;
+    $('#api_logd').addEventListener('toggle', function () { if (this.open) loadLog(); });
+    drawHow();
+    load();
+  }
+
   function renderSettings(panel) {
     panel.innerHTML =
+      // API 관리 (2026-12-20) — renderApiKeys 가 채운다
+      '<div class="fin-card" id="set_api"></div>' +
       '<div class="fin-card"><h3 style="margin:0 0 4px;color:var(--accent,#111111)">교회 기본 정보</h3>' +
       '<p style="margin:0 0 12px;color:var(--ink-soft,#898885);font-size:.9rem">설립일을 기준으로 주보 <b>호수(No.)</b>의 주년이 정해집니다. 예) 1964년 설립 → 2026년은 62주년 → 62-○○주.</p>' +
       '<div class="fin-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end">' +
@@ -13344,6 +13628,7 @@ console.log('[affairs.js] v20261125wk1');
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn btn-line" id="set_add" style="padding:6px 13px;font-size:.85rem">＋ 월 추가</button><button class="btn btn-solid" id="set_save" style="padding:6px 16px;font-size:.85rem">💾 저장</button><span id="set_msg" class="fin-msg"></span></div>' +
       '<div id="set_drop" style="margin-top:14px;border:2px dashed #D9D8D5;border-radius:4px;padding:16px;text-align:center;color:#A7A6A3;font-size:.84rem">📄 한글(.hwpx) 봉사자 파일을 여기로 드래그하면 자동으로 채웁니다 <span style="font-size:.76rem">(텍스트 추출 · 베타)</span></div>' +
       '</div>';
+    renderApiKeys(panel.querySelector('#set_api'));
     function msg(t, c) { var e = panel.querySelector('#set_msg'); if (e) { e.style.color = c || '#898885'; e.textContent = t; if (t) setTimeout(function () { if (e.textContent === t) e.textContent = ''; }, 3000); } }
     var coms = [];
     function rowsBox() { return panel.querySelector('#set_rows'); }
