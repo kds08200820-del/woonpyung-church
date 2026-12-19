@@ -10737,25 +10737,34 @@ console.log('[affairs.js] v20261125wk1');
   }
 
   function renderBulletinAdmin(panel) {
-    panel.innerHTML = '<style>body:has(#bt_studio.running){overflow:hidden!important}#bt_studio.running{position:fixed;inset:0;width:100%;height:100dvh;background:white;border:0;z-index:900;display:block}</style><button id="bt_full">편집으로 돌아가기</button> <button id="bt_publish">홈페이지 게시 관리</button> <a href="ss-bulletin.html">주일학교 주보</a><details id="bt_history"><summary>기존 주보 및 게시 내역</summary><div id="bt_list"></div></details><iframe hidden title="주보 편집실" id="bt_studio" class="running"></iframe>';
+    // 편집실(studio.html)이 화면 전체를 덮는다. 예전 밑 화면(편집으로 돌아가기·게시 관리·내역)은 2026-12-20 편집실 위쪽 메뉴로 옮겼다
+    panel.innerHTML = '<style>body:has(#bt_studio.running){overflow:hidden!important}#bt_studio.running{position:fixed;inset:0;width:100%;height:100dvh;background:white;border:0;z-index:900;display:block}</style><iframe hidden title="주보 편집실" id="bt_studio" class="running"></iframe>';
     var frame=panel.querySelector('#bt_studio');
-    panel.querySelector('#bt_full').onclick=function(){frame.classList.add('running');};
-    panel.querySelector('#bt_publish').onclick=function(){bulletinEditor({});};
-    panel.querySelector('#bt_history').ontoggle=function(){if(this.open)loadBulletinList(panel);};
     // 2026-12-20 나가기: 저장하고 나갈지 물은 뒤 주보제작에 들어오기 전 화면으로(브라우저 뒤로가기도 같다)
     tabLeaveGuard=function(){
       var w=frame.contentWindow;
       if(w&&typeof w.askLeave==='function')return w.askLeave();
       return confirm('주보 편집실에서 나갈까요?\n\n저장하지 않은 내용은 사라집니다.');
     };
+    // 주일학교 주보처럼 다른 화면으로 갈 때도 먼저 묻는다
+    function leaveTo(url){
+      Promise.resolve(tabLeaveGuard()).then(function(ok){
+        if(!ok)return;
+        tabLeaveGuard=null;frame.remove();   // 편집실의 '나가시겠습니까' 창이 한 번 더 뜨지 않게
+        location.href=url;
+      });
+    }
     frame.onload=function(){
-      var nav=frame.contentDocument.querySelector('nav');
+      var fd=frame.contentDocument,nav=fd.querySelector('nav');
       if(nav){
-        var back=frame.contentDocument.createElement('button');
-        back.textContent='나가기';
-        back.title='저장할지 물은 뒤 주보제작에 들어오기 전 화면으로 돌아갑니다';
-        back.onclick=function(){leaveTab();};
-        nav.prepend(back);
+        var navBtn=function(label,title,fn){var b=fd.createElement('button');b.type='button';b.textContent=label;b.title=title;b.onclick=fn;return b;};
+        nav.prepend(
+          navBtn('나가기','저장할지 물은 뒤 주보제작에 들어오기 전 화면으로 돌아갑니다',function(){leaveTab();}),
+          navBtn('홈페이지 게시 관리','홈페이지 주보 게시(글로 된 주보)를 만들고 고칩니다',function(){bulletinEditor({});}),
+          navBtn('기존 주보 내역','지금까지 만든 주보와 게시 상태를 보고, 편집실로 불러옵니다',function(){bulletinHistoryModal(frame);}),
+          navBtn('주일학교 주보','저장할지 물은 뒤 주일학교 주보 화면으로 갑니다',function(){leaveTo('ss-bulletin.html');}),
+          fd.createTextNode('　')
+        );
       }
       if(frame.contentWindow.connectClips)frame.contentWindow.connectClips(function(apply){
         if(document.fullscreenElement===frame)document.exitFullscreen();
@@ -10806,31 +10815,39 @@ console.log('[affairs.js] v20261125wk1');
     });
     return {rows,names,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
-  function loadBulletinList(panel) {
+  // 기존 주보 및 게시 내역 — 편집실 위쪽 메뉴 「기존 주보 내역」 (2026-12-20, 예전에는 편집실 밑 화면의 접이식 목록)
+  function bulletinHistoryModal(frame) {
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(23,17,12,.5);z-index:8990;display:flex;align-items:flex-start;justify-content:center;padding:30px 14px;overflow:auto';
+    ov.innerHTML = '<div class="bh-box" style="background:#fff;border-radius:4px;max-width:900px;width:100%;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.3)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h3 style="margin:0;font-size:1.05rem">기존 주보 및 게시 내역</h3><button type="button" class="btn btn-line bh-x" style="padding:3px 11px">닫기</button></div>' +
+      '<div id="bt_list"><p style="margin:0;color:#898885">불러오는 중…</p></div></div>';
+    document.body.appendChild(ov);
+    var close = pushBackClose(function () { ov.remove(); });   // 뒤로가기로도 닫힌다
+    ov.querySelector('.bh-x').onclick = close;
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    loadBulletinList(ov.querySelector('#bt_list'), frame, close);
+  }
+  function loadBulletinList(box, frame, closeList) {
     api('GET', 'bulletins?select=id,bdate,title,scripture,preacher,published,updated_at&order=bdate.desc').then(function (rows) {
-      var box = panel.querySelector('#bt_list');
-      if (!rows || !rows.length) { box.innerHTML = '<div class="fin-card"><p style="margin:0;color:var(--ink-soft)">아직 제작한 주보가 없습니다. <b>주보 제작</b>으로 시작하세요.</p></div>'; return; }
+      if (!rows || !rows.length) { box.innerHTML = '<div class="fin-card"><p style="margin:0;color:var(--ink-soft)">아직 제작한 주보가 없습니다.</p></div>'; return; }
       box.innerHTML = '<div class="fin-card"><div style="overflow:auto"><table class="fin-table"><thead><tr><th>주일</th><th>제목</th><th>본문</th><th>게시</th><th>관리</th></tr></thead><tbody>' +
         rows.map(function (r) {
           return '<tr><td style="white-space:nowrap">' + esc(fmtD(r.bdate)) + '</td><td><b>' + esc(r.title || '(제목없음)') + '</b></td><td style="white-space:nowrap">' + esc(r.scripture || '') + '</td>' +
             '<td>' + (r.published ? '<span class="fin-pill" style="background:#e6f4ea;color:#111111">게시중</span>' : '<span class="fin-pill">비공개</span>') + '</td>' +
-            '<td style="white-space:nowrap"><button class="btn btn-line bt-edit" data-id="' + esc(r.id) + '" style="padding:4px 10px;font-size:.78rem">수정</button> <button class="btn btn-line bt-print" data-id="' + esc(r.id) + '" style="padding:4px 10px;font-size:.78rem">🖨 인쇄</button> <button class="btn btn-line bt-del" data-id="' + esc(r.id) + '" style="padding:4px 9px;font-size:.78rem;color:#A33A2A">삭제</button></td></tr>';
+            '<td style="white-space:nowrap"><button class="btn btn-line bt-edit" data-id="' + esc(r.id) + '" style="padding:4px 10px;font-size:.78rem">수정</button> <button class="btn btn-line bt-load" data-id="' + esc(r.id) + '" style="padding:4px 10px;font-size:.78rem">편집실로 불러오기</button> <button class="btn btn-line bt-del" data-id="' + esc(r.id) + '" style="padding:4px 9px;font-size:.78rem;color:#A33A2A">삭제</button></td></tr>';
         }).join('') + '</tbody></table></div></div>';
-      var byId = {}; rows.forEach(function (r) { byId[r.id] = r; });
       Array.prototype.forEach.call(box.querySelectorAll('.bt-edit'), function (b) { b.onclick = function () { api('GET', 'bulletins?id=eq.' + b.dataset.id + '&select=*').then(function (rs) { bulletinEditor((rs && rs[0]) || {}); }); }; });
-      Array.prototype.forEach.call(box.querySelectorAll('.bt-print'),function(b){
-        b.textContent='편집실로 불러오기';
-        b.onclick=async function(){
-          try{
-            var rows=await api('GET','bulletins?id=eq.'+encodeURIComponent(b.dataset.id)+'&select=bdate,title,scripture,preacher,data');
-            var frame=panel.querySelector('#bt_studio');
-            if(rows[0]){frame.contentWindow.applyRecord(rows[0],rows[0].bdate);frame.scrollIntoView();}
-          }catch(e){alert(e.message);}
+      Array.prototype.forEach.call(box.querySelectorAll('.bt-load'), function (b) {
+        b.onclick = async function () {
+          try {
+            var rs = await api('GET', 'bulletins?id=eq.' + encodeURIComponent(b.dataset.id) + '&select=bdate,title,scripture,preacher,data');
+            if (rs[0] && frame.contentWindow && frame.contentWindow.applyRecord) { closeList(); frame.contentWindow.applyRecord(rs[0], rs[0].bdate); }
+          } catch (e) { alert(e.message); }
         };
       });
-      Array.prototype.forEach.call(box.querySelectorAll('.bt-del'), function (b) { b.onclick = function () { if (!confirm('이 주보를 삭제할까요?')) return; api('DELETE', 'bulletins?id=eq.' + b.dataset.id, null, 'return=minimal').then(function () { loadBulletinList(panel); }).catch(function (e) { alert('삭제 실패: ' + e.message); }); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('.bt-del'), function (b) { b.onclick = function () { if (!confirm('이 주보를 삭제할까요?')) return; api('DELETE', 'bulletins?id=eq.' + b.dataset.id, null, 'return=minimal').then(function () { loadBulletinList(box, frame, closeList); }).catch(function (e) { alert('삭제 실패: ' + e.message); }); }; });
     }).catch(function (e) {
-      var box = panel.querySelector('#bt_list');
       if (/42P01|PGRST205|does not exist|schema cache|Could not find the table/i.test(e.message)) box.innerHTML = msgCard('테이블 준비 필요', 'Supabase → SQL Editor 에서 supabase/bulletins.sql 을 1회 실행해 주세요.');
       else box.innerHTML = msgCard('조회 실패', e.message);
     });
@@ -11039,7 +11056,8 @@ console.log('[affairs.js] v20261125wk1');
     // css('print3')의 3단 규칙은 'body.l3 .page{...}' 식으로 <body> 기준이다 —
     // 인쇄 결과와 픽셀 단위로 똑같은 모양을 보여주려고 그 규칙을 그대로 재사용한다.
     document.body.classList.add('l3');
-    function close() { ov.remove(); document.body.style.overflow = ''; document.body.classList.remove('l3'); }
+    // 뒤로가기도 이 창부터 닫는다(2026-12-20 — 주보 편집실 위에 떠 있을 때 '나갈까요' 창이 이 창 밑에 가려지지 않게)
+    var close = pushBackClose(function () { ov.remove(); document.body.style.overflow = ''; document.body.classList.remove('l3'); });
     ov.querySelector('#bt_close').onclick = close;
     function bmsg(t, c) { var e = ov.querySelector('#bt_msg'); e.style.color = c || '#898885'; e.textContent = t; }
     // 축소 배율 슬라이더
