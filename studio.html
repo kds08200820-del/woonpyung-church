@@ -3,11 +3,11 @@
 *{box-sizing:border-box}body{margin:0;background:#eeeef4;color:#242442;font:14px 'Malgun Gothic',sans-serif}header,nav{display:flex;align-items:center;gap:9px;padding:12px 20px}header{background:#1d1e42;color:white;height:66px}header b{font-size:19px;margin-right:auto}nav,aside{background:white}button,input,select,textarea{font:inherit;border:1px solid #d2d3df;border-radius:6px;padding:8px;background:white;color:#212448;max-width:100%}button,select{cursor:pointer}button:hover,.on{background:#42458a;color:white}header button{border:none}nav{height:58px;border-bottom:1px solid #d2d3df}main{display:grid;grid-template-columns:minmax(0,1fr) 292px;height:calc(100vh - 124px)}aside{padding:18px;overflow:auto}section{overflow:auto;padding:25px}small,#status{color:#565979}#stage{margin:22px auto}article{position:relative;background:white;width:380mm;height:210mm;transform-origin:0 0;overflow:hidden;box-shadow:0 5px 22px #12163421}article:after{content:'';position:absolute;left:33.333%;width:33.333%;height:100%;border-inline:1px dashed #87879b88;pointer-events:none}
 .box{position:absolute;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.62;cursor:move;touch-action:none;user-select:none;padding:2mm;color:#222342}.box h2{font-size:1.5em;margin:0 0 4mm;color:var(--ink);border-top:2px solid;padding-top:3mm;line-height:1.35}.cover{text-align:center;background:var(--ink);color:white;padding:12mm 5mm}.cover h2{color:white;font-size:2em;border:0;margin:28mm 0 12mm}.cover:before{content:none}.book{font-family:Batang,serif;background:#fffaf0}.book h2{border-block:1px solid;padding-block:3mm}.modern h2{background:var(--ink);color:white;border:none;padding:3mm}.modern .cover{border-radius:20mm 0}.selected{outline:2px solid #5f60bc}.overflow{outline:3px solid #d45635}.handle{position:absolute;bottom:0;right:0;width:15px;height:15px;background:#5f60bc;cursor:nwse-resize}aside input,textarea,aside select{width:100%;margin:5px 0 10px}textarea{height:190px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}hr{border:0;border-top:1px solid #ddd;margin:16px 0}h3{margin:0 0 14px}summary{cursor:pointer;font-weight:bold;margin:10px 0}#status{float:right}#prints{display:none}
 @page{size:380mm 210mm;margin:0}@media print{header,nav,main,.handle,article:after{display:none!important}#prints{display:block}article{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}article+article{break-before:page}.box{outline:none}}
-.art{padding:0!important;background:white}.art img{display:block;width:100%;height:100%}.cover{background:white;color:var(--ink);padding:4mm}.cover:before{display:none}.cover h2{color:var(--ink);font-size:1.5em;margin:0 0 6mm}.box:not(.art){background:white}.modern .cover h2{color:white}#replace{margin-bottom:12px}header,nav{min-width:870px}.selected{outline-offset:-2px}article:after{display:none}.safeGuide,.foldGuide{position:absolute;pointer-events:none;z-index:10}.foldGuide{top:0;height:100%;border-left:1px dashed #7381a4}.safeGuide{border:1px dashed #4873c9aa}.safeGuide span{position:absolute;width:100%;border-top:1px dashed #4873c9aa}#showGuides{width:auto}#gridInputs{margin-top:8px}.typeset{display:flex;flex-direction:column;white-space:pre-wrap;word-break:keep-all;padding:0;background:white;color:#202128;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;letter-spacing:-.025em}.typeset>*{flex:none}.running,.issueRow,.entry{display:flex;align-items:center;justify-content:space-between}.running{font-size:7.5pt;font-weight:600;letter-spacing:.08em;color:var(--ink);border-bottom:.3mm solid var(--ink);padding-bottom:1mm}.folio{font:bold 10pt Georgia;color:#365a92}.sectionName{align-self:flex-start;font-size:17pt;font-weight:800;line-height:1.25;padding:4mm 0 1mm;border-bottom:1mm solid #e6c477;margin-bottom:3.8mm;letter-spacing:-.055em}.subName{font-size:13pt;padding:0 0 .7mm;margin-bottom:2.4mm}.bodyText{flex:1 0 auto;display:flex;flex-direction:column}.bodyText>*{flex-shrink:0}.entry{border-bottom:.2mm solid #dedfe3;gap:1.5mm;flex-grow:1;padding:.65mm 0}.orderLine .c0,.newsLine .c0{font:bold .92em Georgia;color:#375fa3;min-width:6mm}.orderLine .c1{width:24mm;font-weight:600}.orderLine .c2{flex:1;text-align:right}.leadBox{padding:1mm 0 1.5mm 3mm;border-left:.65mm solid #345994;margin:0 0 3mm}.leadTitle,.bookTitle,.heroTitle{font-family:'Noto Serif KR',Batang,serif;font-weight:bold;color:var(--ink)}.leadTitle{font-size:1.36em}.leadRef{font-size:.93em;margin-top:1mm}.giftLabel{font-weight:700;color:#2a5088;margin-top:2mm;border-top:.2mm solid #dadce3;padding-top:1.25mm}.giftLabel:first-child{border:0;padding-top:0;margin-top:0}.givers{flex-grow:1;line-height:1.68}.prose{margin-bottom:2mm;text-align:justify;word-break:normal}.bookTitle{font-size:1.3em;line-height:1.6;margin-bottom:5mm}.smallLine .c0,.dayLine .c0{color:#30558a;font-weight:bold;min-width:21mm}.smallLine .c1,.newsLine .c1{flex:1}.dayLine .c1{flex:1}.smallLine{padding:.35mm 0}.opening{font-weight:700;font-size:1.15em;margin-bottom:1mm}.plain{margin-top:.6mm}.hero{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;color:var(--ink)}.cross{font:23pt Georgia;color:#ac7c31}.heroOver{font-size:10pt;font-weight:700;color:#31598c;letter-spacing:.25em;margin:4mm 0 5mm}.heroTitle{font-size:1.42em;letter-spacing:-.045em}.heroRef{font-size:10pt;line-height:1.7;margin-top:4mm}.footerText{border-top:.25mm solid #b89758;text-align:center;padding-top:2mm;line-height:1.8}.issueRow{font-size:8pt;margin-top:1mm}.book .typeset{font-family:'Noto Serif KR',Batang,serif}.modern .sectionName{border-color:#5471ae}.typeset .handle{z-index:5}.typeset.selected{outline:1px dashed #637bc4}.art img{display:block}.typeset.overflow{outline:2px solid #c64625}article.book{background:white}@media print{.safeGuide,.foldGuide{display:none}.typeset.selected{outline:none}}.teamPanel .entry,.infoPanel .entry{padding:.15mm 0;line-height:1.3}.doubleRow>div{width:50%}.giftPanel .giftLabel{margin-top:1mm;padding-top:.7mm}.giftPanel .givers{line-height:1.5}.infoPanel .giftLabel{margin-top:1mm;padding-top:.6mm}.typeset .newsLine{padding:.4mm 0;line-height:1.45}.teamPanel .smallLine .c0{min-width:16mm}.seasonFoot{font:9pt/1.65 'Noto Sans KR',sans-serif;white-space:pre-line;border-top:.35mm solid var(--accent);padding-top:3mm;margin-top:7mm}.typeset .heroOver{font-size:13pt;letter-spacing:.09em;margin-top:0}.typeset .heroTitle{font-size:1.25em}.typeset .heroOver,.typeset .giftLabel,.typeset .folio,.typeset .orderLine .c0,.typeset .smallLine .c0,.typeset .dayLine .c0,.typeset .newsLine .c0{color:var(--ink)}.typeset .sectionName,.typeset .footerText,.typeset .leadBox{border-color:var(--accent)}.serif .sectionName,.serif .heroOver{font-family:'Noto Serif KR',Batang,serif}.summer .sectionName{border-bottom:0;border-left:1.5mm solid var(--accent);padding:0 0 0 3mm;margin-top:2mm}.summer .folio{border:.3mm solid var(--ink);border-radius:5mm;padding:.8mm 2mm}.fall .sectionName{border-bottom:double 1.1mm var(--accent)}.fall .hero{align-items:start;text-align:left}.spring .running{border-bottom:.6mm solid var(--accent)}.spring .sectionName{border:0;color:var(--ink)}.serif .running{letter-spacing:.14em}.serif .heroTitle{font-weight:600}#seasonHint{white-space:pre-line;font-size:12px;margin:8px 0}#clip{margin-bottom:10px;width:100%}.seasonalTop{border-left:.75mm solid var(--accent);padding-left:4mm;justify-content:center;gap:1.3mm}.seasonalTop strong{color:var(--ink);font-size:1.35em}.seasonalTop>div{font-size:.9em;line-height:1.45}.serif .seasonalTop strong{font-family:'Noto Serif KR',Batang,serif}.summer .seasonalTop{border:0;border-block:.4mm solid var(--ink);padding:0}.fall .seasonalTop{border:0;border-top:.7mm double var(--accent);padding:0}</style>
+.art{padding:0!important;background:white}.art img{display:block;width:100%;height:100%}.cover{background:white;color:var(--ink);padding:4mm}.cover:before{display:none}.cover h2{color:var(--ink);font-size:1.5em;margin:0 0 6mm}.box:not(.art){background:white}.modern .cover h2{color:white}#replace{margin-bottom:12px}header,nav{min-width:870px}.selected{outline-offset:-2px}article:after{display:none}.safeGuide,.foldGuide{position:absolute;pointer-events:none;z-index:10}.foldGuide{top:0;height:100%;border-left:1px dashed #7381a4}.safeGuide{border:1px dashed #4873c9aa}.safeGuide span{position:absolute;width:100%;border-top:1px dashed #4873c9aa}#showGuides{width:auto}#gridInputs{margin-top:8px}.typeset{display:flex;flex-direction:column;white-space:pre-wrap;word-break:keep-all;padding:0;background:white;color:#202128;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;letter-spacing:-.025em}.typeset>*{flex:none}.running,.issueRow,.entry{display:flex;align-items:center;justify-content:space-between}.running{font-size:7.5pt;font-weight:600;letter-spacing:.08em;color:var(--ink);border-bottom:.3mm solid var(--ink);padding-bottom:1mm}.folio{font:bold 10pt Georgia;color:#365a92}.sectionName{align-self:flex-start;font-size:17pt;font-weight:800;line-height:1.25;padding:4mm 0 1mm;border-bottom:1mm solid #e6c477;margin-bottom:3.8mm;letter-spacing:-.055em}.subName{font-size:13pt;padding:0 0 .7mm;margin-bottom:2.4mm}.bodyText{flex:1 0 auto;display:flex;flex-direction:column}.bodyText>*{flex-shrink:0}.entry{border-bottom:.2mm solid #dedfe3;gap:1.5mm;flex-grow:1;padding:.65mm 0}.orderLine .c0,.newsLine .c0{font:bold .92em Georgia;color:#375fa3;min-width:6mm}.orderLine .c1{width:24mm;font-weight:600}.orderLine .c2{flex:1;text-align:right}.leadBox{padding:1mm 0 1.5mm 3mm;border-left:.65mm solid #345994;margin:0 0 3mm}.leadTitle,.bookTitle,.heroTitle{font-family:'Noto Serif KR',Batang,serif;font-weight:bold;color:var(--ink)}.leadTitle{font-size:1.36em}.leadRef{font-size:.93em;margin-top:1mm}.giftLabel{font-weight:700;color:#2a5088;margin-top:2mm;border-top:.2mm solid #dadce3;padding-top:1.25mm}.giftLabel:first-child{border:0;padding-top:0;margin-top:0}.givers{flex-grow:1;line-height:1.68}.prose{margin-bottom:2mm;text-align:justify;word-break:normal}.bookTitle{font-size:1.3em;line-height:1.6;margin-bottom:5mm}.smallLine .c0,.dayLine .c0{color:#30558a;font-weight:bold;min-width:21mm}.smallLine .c1,.newsLine .c1{flex:1}.dayLine .c1{flex:1}.smallLine{padding:.35mm 0}.opening{font-weight:700;font-size:1.15em;margin-bottom:1mm}.plain{margin-top:.6mm}.hero{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;color:var(--ink)}.cross{font:23pt Georgia;color:#ac7c31}.heroOver{font-size:10pt;font-weight:700;color:#31598c;letter-spacing:.25em;margin:4mm 0 5mm}.heroTitle{font-size:1.42em;letter-spacing:-.045em}.heroRef{font-size:10pt;line-height:1.7;margin-top:4mm}.footerText{border-top:.25mm solid #b89758;text-align:center;padding-top:2mm;line-height:1.8}.issueRow{font-size:8pt;margin-top:1mm}.book .typeset{font-family:'Noto Serif KR',Batang,serif}.modern .sectionName{border-color:#5471ae}.typeset .handle{z-index:5}.typeset.selected{outline:1px dashed #637bc4}.art img{display:block}.typeset.overflow{outline:2px solid #c64625}article.book{background:white}@media print{.safeGuide,.foldGuide{display:none}.typeset.selected{outline:none}}.teamPanel .entry,.infoPanel .entry{padding:.15mm 0;line-height:1.3}.doubleRow>div{width:50%}.giftPanel .giftLabel{margin-top:1mm;padding-top:.7mm}.giftPanel .givers{line-height:1.5}.infoPanel .giftLabel{margin-top:1mm;padding-top:.6mm}.typeset .newsLine{padding:.4mm 0;line-height:1.45}.teamPanel .smallLine .c0{min-width:16mm}.seasonFoot{font:9pt/1.65 'Noto Sans KR',sans-serif;white-space:pre-line;border-top:.35mm solid var(--accent);padding-top:3mm;margin-top:7mm}.typeset .heroOver{font-size:13pt;letter-spacing:.09em;margin-top:0}.typeset .heroTitle{font-size:1.25em}.typeset .heroOver,.typeset .giftLabel,.typeset .folio,.typeset .orderLine .c0,.typeset .smallLine .c0,.typeset .dayLine .c0,.typeset .newsLine .c0{color:var(--ink)}.typeset .sectionName,.typeset .footerText,.typeset .leadBox{border-color:var(--accent)}.serif .sectionName,.serif .heroOver{font-family:'Noto Serif KR',Batang,serif}.summer .sectionName{border-bottom:0;border-left:1.5mm solid var(--accent);padding:0 0 0 3mm;margin-top:2mm}.summer .folio{border:.3mm solid var(--ink);border-radius:5mm;padding:.8mm 2mm}.fall .sectionName{border-bottom:double 1.1mm var(--accent)}.fall .hero{align-items:start;text-align:left}.spring .running{border-bottom:.6mm solid var(--accent)}.spring .sectionName{border:0;color:var(--ink)}.serif .running{letter-spacing:.14em}.serif .heroTitle{font-weight:600}#seasonHint{white-space:pre-line;font-size:12px;margin:8px 0}#clip{margin-bottom:10px;width:100%}.seasonalTop{border-left:.75mm solid var(--accent);padding-left:4mm;justify-content:center;gap:1.3mm}.seasonalTop strong{color:var(--ink);font-size:1.35em}.seasonalTop>div{font-size:.9em;line-height:1.45}.serif .seasonalTop strong{font-family:'Noto Serif KR',Batang,serif}.summer .seasonalTop{border:0;border-block:.4mm solid var(--ink);padding:0}.fall .seasonalTop{border:0;border-top:.7mm double var(--accent);padding:0}.paperEdge{position:absolute;right:0;z-index:16;border-top:1.5px dashed #be4529;color:#9f311d;background:#fff8;cursor:ns-resize;touch-action:none;font:bold 13px/18px sans-serif;text-align:right;padding-right:6px;transform:translateY(-1px);user-select:none}#paperPanel input{font:15px Consolas,monospace}#measure{white-space:pre-line;font-size:12px;line-height:1.8;color:#31385e}#paperPanel button{font-size:12px;padding:5px}#paperPanel{margin-bottom:12px}#paperPanel label{font-size:12px}#paperPanel summary{color:#383874}.fitArt{display:flex;justify-content:center;align-items:center}.seasonalTop{gap:.3mm;line-height:1.2}.seasonalTop strong{font-size:1.05em}.seasonalTop>div{line-height:1.25}.issueRow{font-size:.8em}.issueBox .running{max-height:59%;font-size:.75em}.footerText{font-size:.97em;line-height:1.5;padding-top:1mm}.reach .entry{padding:.4mm 0;flex-grow:0}.restNote{border-top:.3mm solid var(--accent);padding-top:2mm;margin-top:3mm;line-height:1.6;white-space:pre-line}.restNote strong{display:block;color:var(--ink);font-size:1.22em;margin-bottom:1mm}#reach{width:auto}@media print{.paperEdge{display:none}}</style><style id="pageRule"></style>
 <header><b>운평장로교회　<span style="font-weight:400">주보 편집실</span></b><button id="openBtn">주보 JSON 열기</button><input type=file hidden id="file" accept=".json"><button id="save">작업 저장</button><button id="printBtn" class="on">PDF 저장</button></header>
-<nav><button id="outer">겉면</button><button id="inner">안쪽면</button>　<select id="theme"><option>정갈한 고딕</option><option>전통 명조</option><option>모던</option></select><input id="ink" type="color" title="테마 색상"><button id="layoutBtn">3단 설정</button><button id="add">＋ 글상자</button><button id="undo">↶ 되돌리기</button><select id="zoom"><option value="0">화면 맞춤</option><option>75%</option><option>100%</option><option>125%</option></select></nav>
-<main><section id="space"><span id="legend"></span><span id="status"></span><div id="stage"></div><small>380 × 210 mm　 /　점선은 접는 위치입니다. 글상자를 끌어 이동하고 오른쪽 아래 모서리로 크기를 조절하세요.</small></section>
-<aside><button id="clip" hidden>믿음과 책 · 예화 클립 선택</button><details><summary>월별 테마 · <span id="seasonName"></span></summary><select id="seasonPick"><option value="auto">교회력 자동 적용</option></select><div id="seasonHint"></div><label>추수감사주일<input type=date id="thanks"></label><label>여름성경학교<input type=date id="camp"></label><label>표지 한 줄 직접 쓰기<input id="message" placeholder="비워 두면 절기 문구 자동 적용"></label></details><details id="layoutPanel"><summary>3단 편집 · 여백과 머리말</summary><label><input id="showGuides" type="checkbox" checked> 안내선 표시</label><div class="grid" id="gridInputs"></div><small id="third"></small><p><button id="resetGrid">기본 여백</button> <button id="alignGrid">단 정렬</button></p><small>단위 mm · 변경 시 양면의 기본 구역을 재배치합니다. 넘치는 글은 7pt까지 줄입니다.</small></details><hr><label>표지 상단<select id="topMode"><option value="note">절기 문구</option><option value="pic">말씀 그림</option><option value="empty">비움</option></select></label><button class="on" id="weekly" style="width:100%">표지 말씀 그림 교체</button><input hidden type="file" id="weeklyFile" accept="image/png,image/jpeg,image/webp"><small style="display:block;margin:7px 0 15px">PNG · JPG · WebP　권장 비율 5.5:1<br>전체 맞춤 · 녹색 자동 보정</small><details open><summary>주보 날짜 및 자료</summary><input type=date id="date"><div id="sync" hidden><button id="pull">설교 · 헌금 명단 · 봉사자 갱신</button><p id="result" aria-live="polite"></p></div><input id="url" placeholder="API 주소 (선택) · {date}" type=url><button id="fetchBtn">게시 주보 전체 불러오기</button></details><hr>
+<nav><button id="outer">겉면</button><button id="inner">안쪽면</button>　<select id="theme"><option>정갈한 고딕</option><option>전통 명조</option><option>모던</option></select><input id="ink" type="color" title="테마 색상"><button id="paperToggle">표지 인쇄선</button><button id="layoutBtn">3단 설정</button><button id="add">＋ 글상자</button><button id="undo">↶ 되돌리기</button><select id="zoom"><option value="0">화면 맞춤</option><option>75%</option><option>100%</option><option>125%</option></select></nav>
+<main><section id="space"><span id="legend"></span><span id="status"></span><div id="stage"></div><small><span id="paperSize">380 × 210 mm</span>　 /　점선은 접는 위치입니다. 글상자를 끌어 이동하고 오른쪽 아래 모서리로 크기를 조절하세요.</small></section>
+<aside><details id="paperPanel" open><summary>용지와 표지 인쇄선 · mm</summary><div class="grid"><label>용지 가로<input type="number" step="0.1" id="ppwidth"></label><label>용지 세로<input type="number" step="0.1" id="ppheight"></label><label>위 선 · 위에서<input type="number" step="0.1" id="ppupper"></label><label>아래 선 · 위에서<input type="number" step="0.1" id="pplower"></label><label>아래 선 · 밑에서<input type="number" step="0.1" id="ppfromBase"></label><label>선 밖 안전 여유<input type="number" step="0.1" id="pppad"></label></div><div id="measure"></div><small>빨간 선을 끌어 조절하세요. 선은 인쇄되지 않습니다.</small><p><button id="rememberPaper">용지 저장</button> <button id="recallPaper">불러오기</button> <button id="paperReset">초기화</button></p><small id="paperMsg"></small></details><details><summary>처음 오신 분을 위한 주보</summary><label><input type="checkbox" id="reach"> 안쪽 가운데 단에 위로 글 넣기</label><textarea id="reachText"></textarea><small>예배 시간표는 오른쪽으로 옮기고 헌금 명단은 인쇄하지 않습니다. 작업 파일에는 명단이 남습니다.</small></details><button id="clip" hidden>믿음과 책 · 예화 클립 선택</button><details><summary>월별 테마 · <span id="seasonName"></span></summary><select id="seasonPick"><option value="auto">교회력 자동 적용</option></select><div id="seasonHint"></div><label>추수감사주일<input type=date id="thanks"></label><label>여름성경학교<input type=date id="camp"></label><label>표지 한 줄 직접 쓰기<input id="message" placeholder="비워 두면 절기 문구 자동 적용"></label></details><details id="layoutPanel"><summary>3단 편집 · 여백과 머리말</summary><label><input id="showGuides" type="checkbox" checked> 안내선 표시</label><div class="grid" id="gridInputs"></div><small id="third"></small><p><button id="resetGrid">기본 여백</button> <button id="alignGrid">단 정렬</button></p><small>단위 mm · 변경 시 양면의 기본 구역을 재배치합니다. 넘치는 글은 7pt까지 줄입니다.</small></details><hr><label>표지 상단<select id="topMode"><option value="note">절기 문구</option><option value="pic">말씀 그림</option><option value="empty">비움</option></select></label><button class="on" id="weekly" style="width:100%">표지 말씀 그림 교체</button><input hidden type="file" id="weeklyFile" accept="image/png,image/jpeg,image/webp"><small style="display:block;margin:7px 0 15px">PNG · JPG · WebP　권장 비율 5.5:1<br>전체 맞춤 · 녹색 자동 보정</small><details open><summary>주보 날짜 및 자료</summary><input type=date id="date"><div id="sync" hidden><button id="pull">설교 · 헌금 명단 · 봉사자 갱신</button><p id="result" aria-live="polite"></p></div><input id="url" placeholder="API 주소 (선택) · {date}" type=url><button id="fetchBtn">게시 주보 전체 불러오기</button></details><hr>
 <select id="list"></select><div id="fields"><button id="replace">원본 글 편집으로 전환</button><details id="ai" hidden><summary>아스트라 · AI 비서</summary><small>선택한 본문과 요청이 외부 AI에 전송됩니다. 개인정보는 제외하세요.</small><select id="model"><option value="Codex">GPT · Codex CLI</option><option>Claude</option></select><div id="pairBox"><small>PC에서 Astra.cmd 실행 후 <a href="http://127.0.0.1:38725/pair" target="_blank" rel="noopener noreferrer">연결 코드 확인</a></small><input type="password" autocomplete="off" id="pair" placeholder="PC 연결 코드"></div><select id="promptType"><option>맞춤법과 띄어쓰기를 고쳐 주세요</option><option>교회 소식에 맞게 짧고 정중하게 다듬어 주세요</option><option>순서와 담당자를 유지하고 표기만 통일해 주세요</option><option>분량을 20% 줄여 주세요</option></select><input id="instruction" value="맞춤법을 고쳐 주세요"><button id="ask">전송하고 제안 받기</button><textarea id="answer"></textarea><button id="apply">제안 적용</button></details><div id="editing"><label>제목<input id="title"></label>본문<textarea id="text"></textarea></div><div class="grid" id="numbers"></div><select id="align"><option value="left">왼쪽 정렬</option><option value="center">가운데 정렬</option><option value="right">오른쪽 정렬</option></select><button id="remove">상자 삭제</button> <button id="flip">반대 면으로</button>
 </div></aside></main><div id="prints"></div>
 <script src="pdf-lib.min.js"></script><script src="html2canvas.min.js"></script><script>
@@ -113,7 +113,86 @@ function connectClips(open){
  })
 }
 
-const rules={top:['위 여백',4,26,10],bottom:['아래 여백',4,26,10],left:['왼쪽 여백',4,24,10],right:['오른쪽 여백',4,24,10],gap:['단 사이',4,26,16],head:['머리말 높이',6,20,10],space:['구역 사이',2,12,6],first:['첫째 단 너비',112,140,126.7],second:['둘째 단 너비',112,140,126.6]}
+
+const comfort='주일 오전 11시  ·  주일 낮 예배\n처음이라 순서가 낯설어도 괜찮습니다. 찬송과 기도 시간에는 자리에 앉아 편하게 들어도 좋습니다.\n\n오늘, 잠시 쉬어 가세요\n잘 지내느냐는 말에 선뜻 대답하기 어려운 날이 있습니다. 오늘은 괜찮은 척하지 않아도 됩니다. 잠시 어깨에 힘을 풀고, 마음에 걸리는 일 하나를 조용히 떠올려 보세요.\n\n마음에 담을 말씀  ·  마태복음 11장 28절\n예수님은 지치고 무거운 짐을 진 사람들을 부르시고, 그들에게 쉼을 주겠다고 말씀하셨습니다.\n\n한 문장으로 드리는 기도\n하나님, 오늘 제가 짊어진 걱정을 잠시 내려놓고 쉴 수 있게 해 주세요.'
+$('reach').onchange=()=>{remember();doc.reach=$('reach').checked;show(1)}
+$('reachText').onfocus=remember;$('reachText').oninput=()=>{doc.reachText=$('reachText').value;paint()}
+const basePaper={width:380,height:210,upper:40,lower:156,pad:2}
+const tenth=v=>Math.round(v*10)/10
+function paper(){return doc.paper||basePaper}
+function paperOK(p){
+ return Object.keys(basePaper).every(k=>Number.isFinite(p[k]))&&p.width>=270&&p.width<=600&&p.height>=170&&p.height<=420&&p.pad>=0&&p.pad<=10&&p.lower-p.upper>=10&&p.upper>=24+p.pad&&p.height-p.lower>=32+p.pad
+}
+function setPaper(p){
+ if(!paperOK(p)){alert('가로 270~600 mm, 세로 170~420 mm 범위에서 위 24 mm, 아래 32 mm 및 안전 여유를 확보하세요.');paperUI();return}
+ remember()
+ if(p.width!==paper().width){doc.guides={...settings(),first:tenth(p.width/3),second:tenth(p.width/3)}}
+ doc.paper=p;arrange();render()
+}
+function paperUI(){
+ const p=paper()
+ for(const id of ['width','height','upper','lower','pad','fromBase'])$('pp'+id).value=(id==='fromBase'?p.height-p.lower:p[id]).toFixed(1)
+ $('paperSize').textContent=p.width+' × '+p.height+' mm'
+ $('measure').textContent='비움 높이 '+(p.lower-p.upper).toFixed(1)+' mm\n인쇄 한계  상단 '+(p.upper-p.pad).toFixed(1)+' / 하단 '+(p.lower+p.pad).toFixed(1)+' mm'
+ $('pageRule').textContent='@page{size:'+p.width+'mm '+p.height+'mm;margin:0}'
+}
+for(const id of ['width','height','upper','lower','pad','fromBase']){
+ const el=$('pp'+id)
+ el.onchange=()=>{
+  const v=tenth(el.valueAsNumber),p={...paper()}
+  if(id==='fromBase')p.lower=tenth(p.height-v)
+  else{if(id==='height'){p.upper=tenth(p.upper*v/p.height);p.lower=tenth(p.lower*v/p.height)}p[id]=v}
+  setPaper(p)
+ }
+}
+$('paperReset').onclick=()=>setPaper({...basePaper})
+$('paperToggle').onclick=()=>{$('paperPanel').open=true;show(0);document.querySelector('aside').scrollTop=0}
+$('rememberPaper').onclick=()=>{
+ try{localStorage.setItem('woon.paper.v1',JSON.stringify({paper:paper(),guides:settings()}));$('paperMsg').textContent='이 브라우저에 저장했습니다.'}catch{$('paperMsg').textContent='작업 저장으로 보관하세요.'}
+}
+$('recallPaper').onclick=()=>{
+ try{let o=JSON.parse(localStorage.getItem('woon.paper.v1'));if(!o||!paperOK(o.paper))throw Error();remember();doc.paper=o.paper;doc.guides=o.guides;arrange();render()}catch{alert('저장된 용지가 없습니다.')}
+}
+function coverLayout(group,area){
+ const p=paper(),g=settings(),top=p.upper-p.pad,base=p.lower+p.pad
+ const t=Math.min(area.y,top-20),end=Math.max(p.height-g.bottom,base+30)
+ const ih=Math.min(g.head+6,(top-t)*.53),lh=Math.min(area.w/6,(end-base)*.47)
+ const places={issue:[t,ih],banner:[t+ih+1,top-t-ih-1],cover:[top,base-top],logo:[base,lh],foot:[base+lh+1,end-base-lh-1]}
+ group.forEach((b,i)=>{let [y,h]=places[b.role];Object.assign(b,{x:area.x,w:area.w,y,h,col:2,first:i===0,last:i===group.length-1})})
+}
+function borders(a){
+ if(side||!$('showGuides').checked)return
+ const p=paper(),g=settings(),x=g.first+g.second
+ for(const [id,caption] of [['upper','위'],['lower','아래']]){
+  const line=document.createElement('div');line.className='paperEdge'
+  line.style.left=x+'mm';line.style.top=p[id]+'mm';line.textContent=caption+' '+p[id].toFixed(1)+' mm'
+  line.onpointerdown=e=>{
+   e.preventDefault();let y=e.clientY,old=p[id],factor=p.height/a.getBoundingClientRect().height
+   remember();$('paperPanel').open=true
+   window.onpointermove=m=>{
+    let next={...p,[id]:tenth(old+(m.clientY-y)*factor)}
+    if(!paperOK(next))return
+    doc.paper=next;arrange();render()
+   }
+   window.onpointerup=window.onpointercancel=()=>{window.onpointermove=null;window.onpointerup=window.onpointercancel=null}
+  }
+  a.append(line)
+ }
+}
+function fitImages(a){
+ for(let el of a.querySelectorAll('.fitArt')){let img=el.firstChild;if(!img||img.tagName!=='IMG')continue;img.style.cssText='max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain'}
+}
+function printCheck(){
+ let p=paper(),g=settings()
+ for(const [i,items] of doc.pages.entries())for(const b of items){
+  if(b.role==='cover'||b.role==='banner'&&doc.topMode==='empty')continue
+  if(b.x<-.01||b.y<-.01||b.x+b.w>p.width+.01||b.y+b.h>p.height+.01)return (b.title||'상자')+' 영역이 용지를 벗어납니다.'
+  if(!i&&b.x+b.w>g.first+g.second+.01&&b.y<p.lower+p.pad-.01&&b.y+b.h>p.upper-p.pad+.01)return (b.title||'상자')+' 영역이 표지 비움 구간과 겹칩니다.'
+ }
+ return ''
+}
+
+const rules={top:['위 여백',4,26,10],bottom:['아래 여백',4,26,10],left:['왼쪽 여백',4,24,10],right:['오른쪽 여백',4,24,10],gap:['단 사이',4,26,16],head:['머리말 높이',6,20,10],space:['구역 사이',2,12,6],first:['첫째 단 너비',65,240,126.7],second:['둘째 단 너비',65,240,126.6]}
 function settings(){
  const g={}
  for(let [k,[label,min,max,v]] of Object.entries(rules)){
@@ -122,8 +201,8 @@ function settings(){
  return g
 }
 function col(n){
- const g=settings(),fold=[0,g.first,g.first+g.second,380],x=fold[n]+(n?g.gap/2:g.left)
- return {x,w:fold[n+1]-x-(n===2?g.right:g.gap/2),y:g.top,h:210-g.top-g.bottom}
+ const g=settings(),fold=[0,g.first,g.first+g.second,paper().width],x=fold[n]+(n?g.gap/2:g.left)
+ return {x,w:fold[n+1]-x-(n===2?g.right:g.gap/2),y:g.top,h:paper().height-g.top-g.bottom}
 }
 const roles={'신앙과 독서':'book','한 주의 소식':'news','섬기는 사람':'team','예배 시간표':'partners','발행일과 호수':'issue','표지 말씀 그림':'banner','표지 말씀':'banner','표지 본문':'cover','교회 로고와 교회명':'logo','교회 로고':'logo','하단 교회 안내':'foot','주일 낮 예배':'order','수요기도회':'wed','새벽기도회 및 QT':'dawn','예배 및 교육 안내':'info','향기로운 예물':'offering','봉사위원':'service'}
 const tags={order:'ORDER OF WORSHIP',wed:'WEDNESDAY',dawn:'DAWN PRAYER',info:'WEEKLY SCHEDULE',offering:'OFFERING',service:'SERVICE',book:'FAITH & BOOKS',news:'CHURCH NEWS',team:'MINISTRY',partners:'PARTNERS',cover:'SUNDAY WORSHIP',issue:'WOONPYUNG CHURCH'}
@@ -143,6 +222,7 @@ function arrange(){
    let area=col(n),y=area.y
    let group=names.map(r=>items.find(x=>x.role===r)).filter(Boolean)
    let weights={news:38,team:39,partners:23,wed:25,dawn:16,info:59,offering:71,service:29}
+   if(!s&&n===2){coverLayout(group,area);return}
    let heights=group.map(b=>({issue:Math.max(17,g.head+7),banner:area.w/5.48,logo:area.w/6,foot:24})[b.role]||0)
    let rest=area.h-g.space*(group.length-1)-heights.reduce((a,b)=>a+b,0)
    let sum=group.reduce((v,b,i)=>v+(heights[i]?0:(weights[b.role]||1)),0)
@@ -162,11 +242,11 @@ function layoutPanel(){
    const l=document.createElement('label');l.textContent=label
    el=document.createElement('input');Object.assign(el,{type:'number',id:'g_'+k,min,max,step:0.1})
    l.append(el);$('gridInputs').append(l)
-   el.onchange=()=>{remember();doc.guides={...settings(),[k]:Number(el.value)};doc.editorial=true;arrange();render()}
+   el.onchange=()=>{const next={...settings(),[k]:Number(el.value)};if(next.first+next.second>paper().width-60){alert('셋째 단에 60mm 이상이 필요합니다.');layoutPanel();return}remember();doc.guides=next;doc.editorial=true;arrange();render()}
   }
   el.value=g[k]
  }
- $('third').textContent='셋째 단 '+(380-g.first-g.second).toFixed(1)+' mm'
+ $('third').textContent='셋째 단 '+(paper().width-g.first-g.second).toFixed(1)+' mm'
 }
 function guideLines(a){
  let g=settings()
@@ -182,7 +262,12 @@ function guideLines(a){
 }
 function compose(el,b){
  el.classList.add('typeset');el.classList.remove('cover')
- const g=settings(),role=b.role
+ const g=settings()
+ let role=b.role,moved=false
+ if(doc.reach&&role==='offering'){
+  moved=true;let info=doc.pages.flat().find(x=>x.role==='info')
+  b={...b,title:'예배 및 교육 안내',role:'info',text:info?.text||'주일 낮 예배　오전 11시'};role='info'
+ }
  const make=(cls,t,parent=el)=>{let v=document.createElement('div');v.className=cls;v.textContent=t||'';parent.append(v);return v}
  const lines=b.text.split('\n').filter(x=>x.trim())
  if(/^(섬기는사람|후원선교지)$/.test((lines[0]||'').replace(/\s/g,'')))lines.shift()
@@ -199,6 +284,15 @@ function compose(el,b){
  }
  if(role==='cover')return
  if(role==='foot'){make('footerText',b.text);return}
+ if(role==='info'&&doc.reach&&!moved){
+  el.classList.add('reach')
+  make('sectionName subName','처음 오신 분께')
+  let note=make('bodyText')
+  const parts=(doc.reachText??comfort).split('\n\n')
+  make('plain',parts.shift(),note)
+  for(let part of parts){let [head,...lines]=part.split('\n');let r=make('restNote','',note);let h=document.createElement('strong');h.textContent=head;r.append(h,document.createTextNode(lines.join('\n')))}
+  return
+ }
  const heading=make('sectionName',role==='service'?'예배 봉사자':b.title)
  if(!b.first)heading.classList.add('subName')
  const body=make('bodyText');body.style.lineHeight=b.line
@@ -256,11 +350,11 @@ function tighten(a){
 
 $('layoutBtn').onclick=()=>{$('layoutPanel').open=!$('layoutPanel').open;document.querySelector('aside').scrollTop=0}
 $('showGuides').onchange=paint
-$('resetGrid').onclick=()=>{remember();doc.guides={};doc.editorial=true;arrange();render()}
+$('resetGrid').onclick=()=>{remember();doc.guides={first:tenth(paper().width/3),second:tenth(paper().width/3)};doc.editorial=true;arrange();render()}
 $('alignGrid').onclick=()=>{remember();doc.editorial=true;arrange();render()}
 $('topMode').onchange=()=>{remember();doc.topMode=$('topMode').value;render()}
 function sheet(items,edit){
-let a=document.createElement('article');a.className=['','book','modern'][doc.theme];const z=seasonNow();a.classList.add(z.variant);a.style.setProperty('--ink',doc.customInk||z.ink);a.style.setProperty('--accent',z.accent)
+let a=document.createElement('article');a.style.width=paper().width+'mm';a.style.height=paper().height+'mm';a.className=['','book','modern'][doc.theme];const z=seasonNow();a.classList.add(z.variant);a.style.setProperty('--ink',doc.customInk||z.ink);a.style.setProperty('--accent',z.accent)
 items.forEach((b,i)=>{let el=document.createElement('div');el.className='box '+(b.key==='cover'?'cover ':'')+(edit&&i===index?'selected':'')
 Object.assign(el.style,{left:b.x+'mm',top:b.y+'mm',width:b.w+'mm',height:b.h+'mm',fontSize:b.size+'pt',lineHeight:b.line,textAlign:b.align})
 if(b.role==='cover'||(b.role==='banner'&&doc.topMode==='empty')){
@@ -269,21 +363,21 @@ if(b.role==='cover'||(b.role==='banner'&&doc.topMode==='empty')){
  el.className='box typeset seasonalTop'+(edit&&i===index?' selected':'')
  let z=seasonNow(),h=document.createElement('strong'),body=document.createElement('div')
  h.textContent=z.head;body.textContent=doc.season?.note||z.hint;el.append(h,body)
- }else if(doc.editorial&&b.role&&!b.pic)compose(el,b);else {if(b.pic){el.classList.add('art');let img=new Image;img.src=b.pic;el.append(img)}else if(b.title){let t=document.createElement('h2');t.textContent=b.title;el.append(t)}if(!b.pic)el.append(document.createTextNode(b.text))}
+ }else if(doc.editorial&&b.role&&(!b.pic||doc.reach&&b.role==='offering'))compose(el,b);else {if(b.pic){el.classList.add('art');let img=new Image;img.src=b.pic;el.append(img)}else if(b.title){let t=document.createElement('h2');t.textContent=b.title;el.append(t)}if(!b.pic)el.append(document.createTextNode(b.text))}
 if(edit&&!el.classList.contains('whitespace')){if(i===index)el.insertAdjacentHTML('beforeend','<i class="handle"></i>')
 el.onpointerdown=e=>{if(e.button)return;e.preventDefault();index=i;remember();let orig={...b},resize=e.target.tagName==='I';render()
 window.onpointermove=m=>{if(!m.buttons)return;let dx=(m.clientX-e.clientX)*25.4/96/scale,dy=(m.clientY-e.clientY)*25.4/96/scale
 if(resize){b.w=orig.w+dx;b.h=orig.h+dy}else{b.x=orig.x+dx;b.y=orig.y+dy}limit(b);render()}
 window.onpointerup=window.onpointercancel=()=>{window.onpointermove=null;window.onpointerup=window.onpointercancel=null}}}
-a.append(el)});return a}
-function limit(b){if(doc.editorial&&Number.isInteger(b.col)&&b.col>=0&&b.col<3){let q=col(b.col);b.w=Math.min(q.w,Math.max(10,b.w));b.h=Math.min(q.h,Math.max(10,b.h));b.x=Math.max(q.x,Math.min(b.x,q.x+q.w-b.w));b.y=Math.max(q.y,Math.min(b.y,q.y+q.h-b.h));return}for(let [k,min,max] of [['x',0,370],['y',0,200],['w',10,380-b.x],['h',10,210-b.y],['size',5,90],['line',1,3]])b[k]=Math.round(Math.max(min,Math.min(max,b[k]))*10)/10}
+if(b.role==='issue')el.classList.add('issueBox');if(b.pic&&el.classList.contains('art'))el.classList.add('fitArt');a.append(el)});fitImages(a);return a}
+function limit(b){if(!side&&b.col===2){arrange();return}if(doc.editorial&&Number.isInteger(b.col)&&b.col>=0&&b.col<3){let q=col(b.col);b.w=Math.min(q.w,Math.max(10,b.w));b.h=Math.min(q.h,Math.max(10,b.h));b.x=Math.max(q.x,Math.min(b.x,q.x+q.w-b.w));b.y=Math.max(q.y,Math.min(b.y,q.y+q.h-b.h));return}for(let [k,min,max] of [['x',0,paper().width-10],['y',0,paper().height-10],['w',10,paper().width-b.x],['h',10,paper().height-b.y],['size',5,90],['line',1,3]])b[k]=Math.round(Math.max(min,Math.min(max,b[k]))*10)/10}
 function paint(){
-let a=sheet(page(),true),s=$('stage');s.replaceChildren(a);tighten(a);guideLines(a);scale=parseInt($('zoom').value)/100||Math.max(.15,($('space').clientWidth-52)/a.offsetWidth)
+let a=sheet(page(),true),s=$('stage');s.replaceChildren(a);tighten(a);guideLines(a);borders(a);scale=parseInt($('zoom').value)/100||Math.max(.15,($('space').clientWidth-52)/a.offsetWidth)
 a.style.transform='scale('+scale+')';s.style.width=a.offsetWidth*scale+'px';s.style.height=a.offsetHeight*scale+'px'
 let count=0;for(let el of a.querySelectorAll(".box"))if(!el.classList.contains("art")&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)){el.classList.add('overflow');count++}
 $('status').textContent=count?'넘치는 상자 '+count+'개':''
 return count}
-function render(){layoutPanel();$('topMode').value=doc.topMode||'note';
+function render(){paperUI();layoutPanel();$('reach').checked=!!doc.reach;$('reachText').value=doc.reachText??comfort;$('topMode').value=doc.topMode||'note';
 $('outer').classList.toggle('on',!side);$('inner').classList.toggle('on',!!side);$('legend').textContent=side?'안쪽면　 /　예배 순서 · 기도회 · 봉사':'겉면　 /　날개 · 뒷면 · 표지'
 $('theme').selectedIndex=doc.theme;seasonUI()
 $('list').replaceChildren(...page().map((b,i)=>new Option((i+1)+'　'+(b.title||'본문'),i)));$('list').selectedIndex=index
@@ -304,26 +398,27 @@ $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObject
 $('openBtn').onclick=()=>$('file').click()
 $('file').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text())
 if(![0,1,2].includes(d.theme)||!/^#[0-9a-f]{6}$/i.test(d.ink)||d.pages.length!==2||!d.pages.every(p=>Array.isArray(p)&&p.every(b=>Object.keys(nums).every(k=>Number.isFinite(b[k]))&&(!b.pic||typeof b.pic==='string'&&b.pic.startsWith('data:image/png;base64,'))&&typeof b.text==='string'&&typeof b.title==='string'&&['left','right','center'].includes(b.align))))throw Error()
-await repairCuts(d);remember();doc=d;if(!d.editorial){doc.editorial=true;arrange()}if(d.date)$('date').value=d.date;show(0)}catch{alert('작업 파일을 확인하세요.')}e.target.value=''}
+await repairCuts(d);if(d.paper&&!paperOK(d.paper))throw Error();remember();doc=d;if(!d.editorial||!d.paper){doc.editorial=true;arrange()}if(d.date)$('date').value=d.date;show(0)}catch{alert('작업 파일을 확인하세요.')}e.target.value=''}
 function prepare(){$('prints').replaceChildren(...doc.pages.map(p=>sheet(p,false)))}
 window.onbeforeprint=()=>{prepare();$('prints').querySelectorAll('article').forEach(tighten)}
 $('replace').onclick=()=>{if(!confirm('원본 모양을 해제하고 추출된 글을 편집합니다. 계속할까요?'))return;remember();delete current().pic;render()}
-async function outputPDF(){
+async function outputPDF(){if(printCheck())throw Error(printCheck());
  const btn=$('printBtn');btn.disabled=true;btn.textContent='PDF 제작 중…'
  const host=$('prints');prepare();Object.assign(host.style,{display:'block',position:'absolute',left:'0',top:'110vh'})
  try{
  await document.fonts.ready;host.querySelectorAll('article').forEach(tighten)
  const pdf=await PDFLib.PDFDocument.create(),mm=72/25.4
  for(const [i,items] of doc.pages.entries()){
- let p=pdf.addPage([380*mm,210*mm])
+ let p=pdf.addPage([paper().width*mm,paper().height*mm])
  for(const [j,b] of items.entries()){
- let el=host.children[i].children[j],src=b.pic;if(el.classList.contains('whitespace'))continue;if(el.classList.contains('seasonalTop'))src=null
+ let el=host.children[i].children[j],src=b.pic;if(el.classList.contains('whitespace'))continue;if(el.classList.contains('seasonalTop')||doc.reach&&b.role==='offering')src=null
  if(!src){
  if(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)throw Error(b.title+' 영역이 넘칩니다. 상자를 키우거나 글자를 줄여 주세요.')
  src=(await html2canvas(el,{scale:3.75,logging:false,backgroundColor:'#fff'})).toDataURL()
  }
  let img=await pdf.embedPng(src)
- p.drawImage(img,{x:b.x*mm,y:(210-b.y-b.h)*mm,width:b.w*mm,height:b.h*mm})
+ let w=b.w,h=b.h;if(b.pic&&src===b.pic){let k=Math.min(w/img.width,h/img.height);w=img.width*k;h=img.height*k}
+ p.drawImage(img,{x:(b.x+(b.w-w)/2)*mm,y:(paper().height-b.y-(b.h+h)/2)*mm,width:w*mm,height:h*mm})
  }}
  return await pdf.save()
  }finally{host.removeAttribute('style');host.replaceChildren();btn.disabled=false;btn.textContent='PDF 저장'}
@@ -358,7 +453,7 @@ doc.pages[0].push(art('교회 로고','data:image/png;base64,iVBORw0KGgoAAAANSUh
 doc.pages[0].push(box('team','섬기는 사람','',1),box('partners','후원 선교지','',1),box('issue','발행일과 호수','Sunday',2))
 doc.pages[1].push(box('info','예배 및 교육 안내','',1))
 for(const b of doc.pages.flat())if(['book','news','order'].includes(b.key))b.text=''
-doc.editorial=true;arrange();const blank=JSON.stringify(doc)
+doc.paper={...basePaper};doc.editorial=true;arrange();const blank=JSON.stringify(doc)
 $('weekly').onclick=()=>$('weeklyFile').click()
 $('weeklyFile').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return
@@ -456,7 +551,7 @@ async function repairCuts(d){
  if(body&&Math.abs(body.y-726*210/2990)<.01){body.y=625*210/2990;body.h+=101*210/2990}
  d.cutVersion=2
 }
-function loadOriginal(d){doc=d;doc.editorial=true;arrange();side=0;index=0;$('date').value=d.date;render()}
+function loadOriginal(d){doc=d;doc.paper=doc.paper||{...basePaper};doc.editorial=true;arrange();side=0;index=0;$('date').value=d.date;render()}
 render()
 
 </script></html>
