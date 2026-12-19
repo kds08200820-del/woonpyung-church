@@ -10774,7 +10774,39 @@ console.log('[affairs.js] v20261125wk1');
       });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory);
     };
-    frame.src='studio.html?v=both1220';
+    frame.src='studio.html?v=auto1220';
+  }
+  // 주보 자동생성 — 한 주의 소식 후보 (2026-12-20)
+  // 그 주일의 홈페이지 주보(js/bulletins.js)에 소식이 있으면 그것, 없으면 2주 안의 지난 주보 소식 가운데 날짜 없는 것(늘 하는 안내)만.
+  // 그 주(주일~토)의 특별예배와 드리지 않는 예배는 이미 적혀 있지 않으면 덧붙인다
+  function bulletinNewsFor(date){
+    const list=typeof BULLETINS!=='undefined'&&Array.isArray(BULLETINS)?BULLETINS:[];
+    const text=n=>[n.title,n.detail].filter(Boolean).join('　').replace(/\s*\n\s*/g,' ').trim();
+    const day=d=>{const t=new Date(d+'T00:00:00');return t.getDate()+'일('+'일월화수목금토'[t.getDay()]+')';};
+    let lines=[],source='';
+    const same=list.find(b=>b.date===date&&b.news&&b.news.length);
+    if(same){lines=same.news.map(text).filter(Boolean);source='홈페이지 주보 '+date;}
+    else{
+      const prev=list.filter(b=>b.date<date&&b.date>=addDays(date,-14)&&b.news&&b.news.length).sort((x,y)=>x.date<y.date?1:-1)[0];
+      if(prev){
+        lines=prev.news.map(text).filter(t=>t&&!/\d+\s*일|\d+\s*월|\d+\s*[./]\s*\d+|드리지 않|없습니다/.test(t));
+        if(lines.length)source='지난 주보('+prev.date+') 가운데 날짜 없는 안내';
+      }
+    }
+    const end=addDays(date,6),added=[];
+    if(typeof WPC_SPECIAL!=='undefined')for(const s of WPC_SPECIAL.week(date)){
+      if(lines.some(t=>t.includes(s.name)))continue;
+      lines.push(s.name+'　'+day(s.date)+' '+WPC_SPECIAL.time(s)+(s.title?' · «'+s.title+'» '+(s.scripture||''):''));added.push(s.name);
+    }
+    if(typeof SERVICES_OFF!=='undefined'){
+      const names={dawn:'새벽기도회',wed:'수요기도회',sunday:'주일 예배'};
+      for(const d of Object.keys(SERVICES_OFF).sort())if(d>=date&&d<=end)for(const k of SERVICES_OFF[d]){
+        const name=names[k];if(!name)continue;
+        if(lines.some(t=>t.includes(name)&&/않|없/.test(t)))continue;
+        lines.push(day(d)+' '+name+'는 드리지 않습니다.');added.push(name+' 쉼');
+      }
+    }
+    return {lines:lines.map(t=>t.trim()),source:[source,added.length?'예배 일정 '+added.length+'건':''].filter(Boolean).join(' · ')};
   }
   async function readBulletinSermons(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(new Date(date+'T00:00:00').getDay()!==0&&!/-(12-25|12-31)$/.test(date)))throw Error('주일이나 성탄절, 송구영신예배 날짜를 선택하세요.');
@@ -10813,7 +10845,7 @@ console.log('[affairs.js] v20261125wk1');
         return [x.label,detail].filter(Boolean).join('　')
       })};
     });
-    return {rows,names,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
+    return {rows,names,news:bulletinNewsFor(date),directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
   // 기존 주보 및 게시 내역 — 편집실 위쪽 메뉴 「기존 주보 내역」 (2026-12-20, 예전에는 편집실 밑 화면의 접이식 목록)
   function bulletinHistoryModal(frame) {
@@ -13820,7 +13852,9 @@ console.log('[affairs.js] v20261125wk1');
     function add(rows,label,value){if(value)rows.push([label,Array.isArray(value)?value.join(' '):value].filter(Boolean).join('　'))}
     for(const key of ['pastors','elders'])for(const item of sv[key]||[])add(team,item.role,item.name)
     for(const key of ['deacons','deaconesses','committees'])for(const [label,value] of Object.entries(sv[key]||{}))add(team,label,value)
-    for(const item of data?.missions||[])add(partners,item.preacher,[item.church,item.region].filter(Boolean).join(' · '))
+    // 홈페이지 게시 주보는 missions 를 {list:[…]} 로 저장한다(배열이 아니면 돌리다 멈춰 '연도별 명단 조회 실패'가 났다, 2026-12-20)
+    const missions=Array.isArray(data?.missions)?data.missions:Array.isArray(data?.missions?.list)?data.missions.list:[]
+    for(const item of missions)add(partners,item.preacher,[item.church,item.region].filter(Boolean).join(' · '))
     return {team:team.join('\n'),partners:partners.join('\n')}
   }
   async function annualDirectory(year){
