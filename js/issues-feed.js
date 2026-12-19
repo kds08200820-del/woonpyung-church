@@ -278,6 +278,38 @@
     if (!box || !t || !KEY) return;
     loadWeekOnce().then(function (w) { if (w && w.topic && w.topic.theme) { t.textContent = w.topic.theme; box.hidden = false; } }).catch(function () { /* 숨긴 그대로 */ });
   }
+
+  window.BulletinBooks={
+    async week(date){
+      const monday=addDays(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7))
+      const p=await readPick()
+      const picked=p&&p.week===monday&&p.topic&&p.topic.theme?p.topic:null
+      let topics=[]
+      try{topics=(await get(url('', '&week='+monday))).topics||[]}catch(e){if(!picked)throw e}
+      return picked?[picked,...topics.filter(t=>t.theme!==picked.theme)]:topics
+    },
+    async detail(book){
+      const id=book.id
+      const valid=/^[A-Za-z0-9]{6,40}$/.test(id||'')
+      const b=valid?Object.assign({},book,await get(url('/book/'+id))):book
+      const candidates=[coverOf(b),valid?url('/c/'+id):''].filter(Boolean)
+      let cover=''
+      for(const src of candidates){
+        try{
+         const u=new URL(src,FEED)
+         if(u.protocol!=='https:')continue
+         const r=await fetch(u,{credentials:'omit',signal:AbortSignal.timeout(12000)})
+         if(!r.ok)continue
+         const blob=await r.blob()
+         if(blob.size>5000000||!/^image\/(webp|jpeg|png)/i.test(blob.type))continue
+         cover=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)})
+         break
+        }catch(e){}
+      }
+      return {title:b.title,meta:[names(b.authors),b.publisher,b.year].filter(Boolean).join(' · '),cover,reason:b.reason||'',summary:b.one_line||'',points:b.key_points||[],questions:b.questions||[],quotes:b.quotes||b.excerpts||[]}
+    }
+  };
+
   function init() { document.querySelectorAll("[data-issue-feed]").forEach(mount); gardenBox(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

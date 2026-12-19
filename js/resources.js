@@ -9,6 +9,7 @@
   const BUCKET = "resources";
   // 자료실 구역들(페이지에 해당 컨테이너가 있을 때만 렌더)
   const GROUPS = [
+    {el: document.getElementById("resourceBulletins"),cats:[{id:"bulletins",label:"주보 · 날짜별 PDF"}]},
     {
       el: document.getElementById("resourceArea"),
       cats: [
@@ -184,8 +185,9 @@
 
     areaEl.innerHTML = `<div class="res-cats">` + cats.map((c) => {
       const items = byCat[c.id] || [];
-      const filesHTML = items.length ? `<div class="resource-list">${items.map(fileRowHTML).join("")}</div>` : `<p class="placeholder-note" style="margin:0;">등록된 자료가 없습니다.</p>`;
-      const dropHTML = admin ? `
+      if(c.id==="bulletins")items.sort((a,b)=>b.title.slice(0,10).localeCompare(a.title.slice(0,10))||b.created_at.localeCompare(a.created_at));
+      const filesHTML = items.length ? `<div class="resource-list">${items.map(item=>c.id==="bulletins"?'<small style="display:block;margin-top:12px">등록 '+esc(new Date(item.created_at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}))+'</small>'+fileRowHTML(item):fileRowHTML(item)).join("")}</div>` : `<p class="placeholder-note" style="margin:0;">등록된 자료가 없습니다.</p>`;
+      const dropHTML = admin && c.id!=="bulletins" ? `
         <div class="res-drop" data-cat="${c.id}">
           <p>📁 파일을 여기로 끌어다 놓거나 <button type="button" class="res-pick btn btn-line" style="padding:5px 14px;font-size:.85rem;">파일 선택</button></p>
           <input type="file" class="res-input" multiple hidden />
@@ -204,7 +206,7 @@
     areaEl.querySelectorAll(".res-cat").forEach((card) => {
       const head = card.querySelector(".res-cat-head");
       const body = card.querySelector(".res-cat-body");
-      head.addEventListener("click", () => { card.classList.toggle("open"); body.hidden = !body.hidden; });
+      if(card.dataset.cat==="bulletins"){card.classList.add("open");body.hidden=false;}head.addEventListener("click", () => { card.classList.toggle("open"); body.hidden = !body.hidden; });
     });
 
     // 다운로드 / 삭제

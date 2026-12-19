@@ -432,7 +432,7 @@ console.log('[affairs.js] v20261125wk1');
     }
     function headerHTML(active) {
       return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">' +
-        '<h2 style="margin:0;color:var(--accent,#111111);font-size:1.2rem">🗂 자료실</h2>' +
+        '<h2 style="margin:0;color:var(--accent,#111111);font-size:1.2rem">🗂 자료실</h2><a href="library.html#bulletins" target="_blank" rel="noopener" class="btn btn-line">주보 자료실</a>' +
         '<span style="color:#A7A6A3;font-size:.82rem">성도별로 학습·세례증명서·수료증·보고서·과제물 등을 보관합니다</span>' +
         '<div style="margin-left:auto;display:flex;gap:6px">' +
         '<button class="btn ' + (active === 'members' ? 'btn-solid' : 'btn-line') + '" data-v="members" style="padding:6px 13px;font-size:.85rem">성도별 보기</button>' +
@@ -10707,12 +10707,19 @@ console.log('[affairs.js] v20261125wk1');
   }
 
   function renderBulletinAdmin(panel) {
-    panel.innerHTML = '<div style="display:flex;gap:16px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><strong>주보제작</strong><button type="button" id="bt_full" class="btn btn-line">전체 화면</button><button type="button" class="btn btn-line" id="bt_publish">홈페이지 게시 관리</button><a href="ss-bulletin.html" target="_blank" rel="noopener">주일학교 주보</a></div><iframe id="bt_studio" title="주보 편집실" allowfullscreen style="display:block;width:100%;height:calc(100vh - 170px);min-height:700px;border:1px solid #ddd;background:white"></iframe><details id="bt_history"><summary style="padding:18px;cursor:pointer">기존 주보 및 게시 내역</summary><div id="bt_list"></div></details>';
+    panel.innerHTML = '<style>body:has(#bt_studio.running){overflow:hidden!important}#bt_studio.running{position:fixed;inset:0;width:100%;height:100dvh;background:white;border:0;z-index:900;display:block}</style><button id="bt_full">편집으로 돌아가기</button> <button id="bt_publish">홈페이지 게시 관리</button> <a href="ss-bulletin.html">주일학교 주보</a><details id="bt_history"><summary>기존 주보 및 게시 내역</summary><div id="bt_list"></div></details><iframe hidden title="주보 편집실" id="bt_studio" class="running"></iframe>';
     var frame=panel.querySelector('#bt_studio');
-    panel.querySelector('#bt_full').onclick=function(){frame.requestFullscreen();};
+    panel.querySelector('#bt_full').onclick=function(){frame.classList.add('running');};
     panel.querySelector('#bt_publish').onclick=function(){bulletinEditor({});};
     panel.querySelector('#bt_history').ontoggle=function(){if(this.open)loadBulletinList(panel);};
     frame.onload=function(){
+      var nav=frame.contentDocument.querySelector('nav');
+      if(nav){
+        var back=frame.contentDocument.createElement('button');
+        back.textContent='‹ 목회행정';
+        back.onclick=function(){frame.classList.remove('running');};
+        nav.prepend(back);
+      }
       if(frame.contentWindow.connectClips)frame.contentWindow.connectClips(function(apply){
         if(document.fullscreenElement===frame)document.exitFullscreen();
         illustrationsModal({pickLabel:'믿음과 책에 넣기',onPick:function(r){
@@ -10721,7 +10728,7 @@ console.log('[affairs.js] v20261125wk1');
       });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons);
     };
-    frame.src='studio.html?v=20261220print4';
+    frame.src='studio.html?v=20261220archive1';
   }
   async function readBulletinSermons(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T00:00:00').getDay()!==0)throw Error('주일 날짜를 선택하세요.');
