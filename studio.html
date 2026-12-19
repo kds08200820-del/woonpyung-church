@@ -260,7 +260,30 @@ function guideLines(a){
   let t=document.createElement('span');t.style.top=g.head+'mm';l.append(t);a.append(l)
  }
 }
+
+const giftOrder=['십일조','감사헌금','선교헌금','건축헌금','차량헌금','일천번예물','주일학교']
+function orderedGifts(text){
+ const groups=new Map(),prefix=[]
+ let active=null
+ for(let line of text.split('\n')){
+  const m=line.match(/^(.+?)\s*\(\s*(\d+)\s*명\s*\)\s*(.*)$/),i=line.indexOf('　')
+  if(!m&&i<1){(active?active.rows:prefix).push(line);continue}
+  const raw=(m?m[1]:line.slice(0,i)).trim(),key=raw.replace(/\s/g,'')
+  const label=/^(일천번기도|일천번제|일천번예물|일천번기도헌금|일천번제헌금)$/.test(key)?'일천번예물':key==='주일학교헌금'?'주일학교':giftOrder.includes(key)?key:raw
+  if(!groups.has(label))groups.set(label,{label,rank:giftOrder.includes(label)?giftOrder.indexOf(label):7,count:0,numbered:false,rows:[]})
+  active=groups.get(label)
+  if(m){active.count+=Number(m[2]);active.numbered=true;if(m[3])active.rows.push(m[3])}
+  else active.rows.push(line.slice(i+1))
+ }
+ if(!groups.size)return text
+ return prefix.concat([...groups.values()].sort((a,b)=>a.rank-b.rank).map(g=>g.numbered?[g.label+' ('+g.count+'명)',...g.rows].join('\n'):g.label+'　'+g.rows.join('\n'))).join('\n')
+}
+function orderBulletinGifts(){
+ for(const b of doc.pages.flat())if(b.role==='offering'||b.key==='offering')b.text=orderedGifts(b.text)
+}
+
 function compose(el,b){
+ if(b.role==='offering')b={...b,text:orderedGifts(b.text)}
  el.classList.add('typeset');el.classList.remove('cover')
  const g=settings()
  let role=b.role,moved=false
@@ -377,7 +400,7 @@ a.style.transform='scale('+scale+')';s.style.width=a.offsetWidth*scale+'px';s.st
 let count=0;for(let el of a.querySelectorAll(".box"))if(!el.classList.contains("art")&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)){el.classList.add('overflow');count++}
 $('status').textContent=count?'넘치는 상자 '+count+'개':''
 return count}
-function render(){paperUI();layoutPanel();$('reach').checked=!!doc.reach;$('reachText').value=doc.reachText??comfort;$('topMode').value=doc.topMode||'note';
+function render(){orderBulletinGifts();paperUI();layoutPanel();$('reach').checked=!!doc.reach;$('reachText').value=doc.reachText??comfort;$('topMode').value=doc.topMode||'note';
 $('outer').classList.toggle('on',!side);$('inner').classList.toggle('on',!!side);$('legend').textContent=side?'안쪽면　 /　예배 순서 · 기도회 · 봉사':'겉면　 /　날개 · 뒷면 · 표지'
 $('theme').selectedIndex=doc.theme;seasonUI()
 $('list').replaceChildren(...page().map((b,i)=>new Option((i+1)+'　'+(b.title||'본문'),i)));$('list').selectedIndex=index
@@ -394,7 +417,7 @@ $('undo').onclick=()=>{if(historyStack.length){[doc,side,index]=JSON.parse(histo
 $('add').onclick=()=>{remember();index=page().push(box('custom','새 글상자','',1,55,45))-1;render()}
 $('remove').onclick=()=>{remember();page().splice(index,1);index=0;render()}
 $('flip').onclick=()=>{remember();let b=page().splice(index,1)[0];side=1-side;index=page().push(b)-1;render()}
-$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...doc,date:$('date').value})],{type:'application/json'}));a.download='운평주보-'+$('date').value+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+$('save').onclick=()=>{orderBulletinGifts();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...doc,date:$('date').value})],{type:'application/json'}));a.download='운평주보-'+$('date').value+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
 $('openBtn').onclick=()=>$('file').click()
 $('file').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text())
 if(![0,1,2].includes(d.theme)||!/^#[0-9a-f]{6}$/i.test(d.ink)||d.pages.length!==2||!d.pages.every(p=>Array.isArray(p)&&p.every(b=>Object.keys(nums).every(k=>Number.isFinite(b[k]))&&(!b.pic||typeof b.pic==='string'&&b.pic.startsWith('data:image/png;base64,'))&&typeof b.text==='string'&&typeof b.title==='string'&&['left','right','center'].includes(b.align))))throw Error()
