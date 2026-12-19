@@ -88,7 +88,7 @@
         else if(j.why === 'member') tell('내 정보에서 교적을 연결하면 출석이 기록됩니다');
       }).catch(function(){});
   }
-  function svcName(sc){ return sc.kind === 'sunday' ? (sc.single ? '주일 예배' : '주일 ' + sc.part + '부') : sc.kind === 'wed' ? '수요기도회' : sc.kind === 'dawn' ? '새벽기도회' : ''; }
+  function svcName(sc){ return sc.kind === 'sunday' ? (sc.single ? '주일 예배' : '주일 ' + sc.part + '부') : sc.kind === 'wed' ? '수요기도회' : sc.kind === 'dawn' ? '새벽기도회' : sc.kind === 'special' ? sc.label : ''; }
   function show(title, count, href, state){
     if(!bar || bar.dataset.state !== state) ensure();
     var b = ensure(); if(!b) return;

@@ -268,6 +268,7 @@
   var heroForce = false;
   function serviceName(kind, part) {
     if (kind === 'sunday') { var p = byPart(+part); return p && p.single ? '주일 예배' : '주일 ' + part + '부'; }
+    if (kind === 'special') { var sp = specialOn(todayStr); return sp ? sp.name : ''; }   /* 성탄 감사예배 — 서버 att_window 에 같은 이름이 있어야 남는다 (supabase/20261220_0130_christmas_attendance.sql) */
     return kind === 'wed' ? '수요기도회' : kind === 'dawn' ? '새벽기도회' : '';
   }
   function attRpc(fn, s, svc) {
