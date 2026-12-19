@@ -1145,7 +1145,8 @@ function openPublicBulletinView(b) {
 }
 
 if (modal) {
-  bulletinList.addEventListener("click", (e) => {
+  /* 대시보드에는 설교 요약 창만 있고 주보 목록이 없다 — 여기서 멈추면 창 닫기·앱 설치 안내까지 돌지 않는다 (2026-12-20) */
+  if (bulletinList) bulletinList.addEventListener("click", (e) => {
     const sum = e.target.closest("[data-sum]");
     if (sum) { openSBSummary(SB_BULLETINS[Number(sum.dataset.sum)]); return; }
     const card = e.target.closest(".bulletin-card");
