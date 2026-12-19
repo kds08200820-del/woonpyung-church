@@ -292,9 +292,23 @@
     var WEEK = [[0, 9, 20, "주일 1부 예배"], [0, 11, 0, "주일 2부 예배"], [2, 5, 0, "새벽기도회"], [3, 5, 0, "새벽기도회"], [3, 11, 0, "수요기도회"], [4, 5, 0, "새벽기도회"], [5, 5, 0, "새벽기도회"]];
     var DAY = ["주일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
     function hm(h, m) { return (h < 12 ? "오전 " : "오후 ") + ((h + 11) % 12 + 1) + ":" + (m < 10 ? "0" : "") + m; }
+    /* 특별예배(성탄절 등)와 그 때문에 쉬는 예배: js/bulletins.js 의 SPECIAL_SERVICES · SERVICES_OFF (아래쪽에서 읽히므로 DOMContentLoaded 에 한 번 더 그린다) */
+    function ymdOf(t) { return t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()); }
+    function withSpecial(list, now) {
+      var S = typeof WPC_SPECIAL !== "undefined" ? WPC_SPECIAL : null; if (!S) return list;
+      var base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes()).getTime(), sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+      list = list.filter(function (x) { return !S.off(ymdOf(new Date(base + x.diff * 60000)), x.name === "새벽기도회" ? "dawn" : x.name === "수요기도회" ? "wed" : "sunday"); });
+      [0, 7].forEach(function (k) {
+        S.week(ymdOf(new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + k))).forEach(function (s) {
+          var p = s.date.split("-"), t = S.min(s.start), at = new Date(+p[0], p[1] - 1, +p[2], Math.floor(t / 60), t % 60), diff = Math.round((at.getTime() - base) / 60000);
+          if (diff >= -70 && diff < 10080) list.push({ wd: at.getDay(), h: at.getHours(), m: at.getMinutes(), name: s.name, diff: diff });
+        });
+      });
+      return list;
+    }
     function tick() {
       var now = new Date(), d = now.getDay(), mins = d * 1440 + now.getHours() * 60 + now.getMinutes();
-      var list = WEEK.map(function (w) { var diff = w[0] * 1440 + w[1] * 60 + w[2] - mins; if (diff < -70) diff += 10080; return { wd: w[0], h: w[1], m: w[2], name: w[3], diff: diff }; }).sort(function (a, b) { return a.diff - b.diff; });
+      var list = withSpecial(WEEK.map(function (w) { var diff = w[0] * 1440 + w[1] * 60 + w[2] - mins; if (diff < -70) diff += 10080; return { wd: w[0], h: w[1], m: w[2], name: w[3], diff: diff }; }), now).sort(function (a, b) { return a.diff - b.diff; });
       var c = list[0], live = c.diff <= 0;
       /* 언제: 오늘 · 내일(요일) · 요일 — 2026-11-21 담임목사: 토요일에 '오늘의 예배 · 주일 1부'로 보여 오늘 예배로 오해 → 오늘이 아니면 '다음 예배'로 */
       var today = c.wd === d && c.diff < 1440, tmr = !today && c.wd === (d + 1) % 7 && c.diff < 2880;
@@ -332,6 +346,7 @@
       lb.textContent = "시작까지 남은 시간"; wc.textContent = el.textContent;
     }
     tick(); setInterval(tick, 60000); count(); setInterval(count, 1000);
+    document.addEventListener("DOMContentLoaded", function () { tick(); count(); });
   })();
   </script>
 
@@ -602,16 +617,16 @@
   </div>
 
   <script src="js/config.js?v=20261211jwt1"></script>
-  <script src="js/bulletins.js?v=20261213b1"></script>
+  <script src="js/bulletins.js?v=20261220b1"></script>
   <script src="js/bulletins-live.js?v=20261025jb1"></script>
   <script src="js/gyodok-data.js?v=20260926ws"></script>
   <script src="js/hymn-data.js?v=20260927meta"></script>
   <script src="modu/ccm-data.js?v=20260928ccm2"></script>
-  <script src="js/worship.js?v=20261119mr"></script>
+  <script src="js/worship.js?v=20261220xm1"></script>
   <script src="js/layout.js?v=20261211tr1"></script>
   <script src="js/issues-feed.js?v=20261127bk3"></script>
   <script src="js/counsel.js?v=20261217del1"></script>
-  <script src="js/main.js?v=20261206calm1"></script>
+  <script src="js/main.js?v=20261220xm1"></script>
   <script src="js/forms.js?v=20261111m1"></script>
   <script src="js/upload.js?v=20261125p1"></script>
   <script src="js/categories.js?v=20260906news2"></script>

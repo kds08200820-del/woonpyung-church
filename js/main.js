@@ -23,17 +23,16 @@ function cardInner(b) {
     ${b.summary ? `<span class="sermon-more">설교 요약 보기 →</span>` : ""}`;
 }
 
-function renderSide(b) {
-  sermonSide.innerHTML = `
-    <div class="side-card">
-      <span class="side-tag">수요기도회</span>
-      <p>${b.wed.replace(/^수요기도회 · /, "")}</p>
-    </div>
-    <div class="side-card">
-      <span class="side-tag">새벽기도회</span>
-      <p>${b.dawn.replace(/^새벽기도회 · /, "")}</p>
-    </div>`;
+/* 이 주의 예배 — 주보에 비어 있는 칸(쉬는 예배)은 빼고, 특별예배(성탄절 등, js/bulletins.js 의 SPECIAL_SERVICES)는 넣는다 */
+function weekServices(b) {
+  return [["수요기도회", b.wed], ["새벽기도회", b.dawn]]
+    .map(([name, line]) => [name, (line || "").replace(new RegExp("^" + name + " · "), "")])
+    .concat((typeof WPC_SPECIAL === "undefined" ? [] : WPC_SPECIAL.week(b.date)).map((s) => [s.name, WPC_SPECIAL.line(s)]))
+    .filter(([, line]) => line);
 }
+const sideCards = (b) => weekServices(b).map(([name, line]) => `<div class="side-card"><span class="side-tag">${name}</span><p>${line}</p></div>`).join("");
+const weekLines = (b) => weekServices(b).map(([name, line]) => `<li>${name} · ${line}</li>`).join("") + (b.qt ? `<li>${b.qt}</li>` : "");
+function renderSide(b) { sermonSide.innerHTML = sideCards(b); }
 
 /* 이번 주 예배순서 — 카드 덱에서 보고 있는 주의 주보 순서 (온전한 예배 페이지) */
 const sermonOrder = document.getElementById("sermonOrder");
@@ -1059,9 +1058,7 @@ function openBulletin(idx) {
 
     <h4 class="m-head">이 주의 말씀 강해</h4>
     <ul class="m-extra">
-      <li>${b.wed}</li>
-      <li>${b.dawn}</li>
-      <li>${b.qt}</li>
+      ${weekLines(b)}
     </ul>
 
     <h4 class="m-head">한 주의 소식</h4>
@@ -1297,9 +1294,7 @@ function renderHomeBulletin() {
         <div class="hb-col">
           <p class="hb-col-title">이 주의 말씀 강해</p>
           <ul class="hb-extra">
-            <li>${b.wed || ""}</li>
-            <li>${b.dawn || ""}</li>
-            <li>${b.qt || ""}</li>
+            ${weekLines(b)}
           </ul>
           ${newsItems ? `<p class="hb-col-title">한 주의 소식</p><ul class="hb-news">${newsItems}</ul>` : ""}
         </div>
@@ -1579,8 +1574,7 @@ function renderPrayerThisWeek() {
   const news = (b.news || []).map((n) => `<div class="pr-item"><h4>${n.title}</h4><p>${n.detail}</p></div>`).join("");
   box.innerHTML = `
     <div class="pr-meet">
-      <div class="side-card"><span class="side-tag">수요기도회</span><p>${(b.wed || "").replace(/^수요기도회 · /, "")}</p></div>
-      <div class="side-card"><span class="side-tag">새벽기도회</span><p>${(b.dawn || "").replace(/^새벽기도회 · /, "")}</p></div>
+      ${sideCards(b)}
     </div>
     ${news ? `<div class="pr-news">${news}</div>` : ""}
     <p class="pr-source">${b.dateLabel} 주보 기준</p>`;

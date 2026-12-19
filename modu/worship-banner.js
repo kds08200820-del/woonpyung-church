@@ -1,6 +1,7 @@
 /* 2026 모두의 성경 — 예배 안내 띠 (홈페이지 히어로의 '오늘의 예배' 흐름을 본문 화면 위에 작은 띠로)
    · 주일 1부: 오전 6시부터 '오늘은 주일입니다', 1시간 전부터 '곧 1부 예배가 시작됩니다' + 남은 시간 / 2부: 10:30부터 (1부에 들어간 기기는 제외)
    · 수요기도회는 1시간 전, 새벽기도회(오전 5시)는 30분 전(4:30)부터 '곧 예배가 시작됩니다' + 남은 시간 — 그날 예배가 있을 때만(달력 worship_schedule)
+   · 특별예배(성탄절 등)와 그 때문에 쉬는 예배: ../js/bulletins.js 의 SPECIAL_SERVICES · SERVICES_OFF (2026-12-20) — 오전 6시부터 인사, 1시간 전부터 카운트
    · 예배 10분 전 ~ 끝난 뒤 10분: '오늘의 예배 열기' → 홈페이지 첫 화면(정회원은 거기서 순서대로 본다)
    미리 보기: ?worship=countdown | countdown-wed | countdown-dawn */
 (function(){
@@ -44,6 +45,13 @@
     p1.days = comb ? [] : [0];
     p2.single = !!comb; p2.label = comb ? '주일 예배' : '주일 2부 예배'; p2.lead = comb ? 200 : 30;
   }
+  /* 특별예배 자료는 주보 파일에 있다 — 하루 한 번 읽고, 읽기 전에는 띠를 띄우지 않는다(쉬는 예배를 잘못 알리지 않게). 못 읽으면 평소 시간표대로 */
+  var spc = null, spcReady = false;
+  function loadSpecial(){
+    function done(){ try { spc = typeof WPC_SPECIAL !== 'undefined' ? WPC_SPECIAL : null; } catch(e){ spc = null; } spcReady = true; tick(); }
+    loadBulletins().then(done, done);
+  }
+  function specialSched(sp){ var a = spc.min(sp.start); return { kind:'special', label:sp.name, time:spc.time(sp), from:a, to:spc.min(sp.end), lead:Math.max(60, a - 360), cal:'', greeting:sp.greeting }; }
   function pname(sc){ return sc.kind === 'sunday' && !sc.single && sc.part ? sc.part + '부 ' : ''; }                                            /* '날짜|예배' → true/false (달력 확인은 하루 한 번) */
 
   var bar = null;
@@ -95,9 +103,16 @@
     var n = kst(), dow = n.getUTCDay(), date = ymd(n), sec = n.getUTCHours()*3600 + n.getUTCMinutes()*60 + n.getUTCSeconds();
     var pick = null, sc, i;
     if(dow === 0 && !preview) loadCombined(date);
-    var jn = joined(date);
-    for(i = 0; i < SCHED.length; i++){
+    if(!preview && !spcReady){ hide(); return; }
+    var jn = joined(date), sp = !preview && spc ? spc.on(date) : null;
+    if(sp){
+      var ss = specialSched(sp), sl = ss.from*60 - sec;
+      if(sec >= (ss.from - PAD)*60 && sec <= (ss.to + PAD)*60) pick = { sc:ss, left:sl, live:true };
+      else if(sl > PAD*60 && sl <= ss.lead*60) pick = { sc:ss, left:sl, live:false };
+    }
+    for(i = 0; i < SCHED.length && !pick; i++){
       sc = SCHED[i];
+      if(!preview && spc && spc.off(date, sc.kind)) continue;
       if(preview){ if((sc.kind + (sc.part || '')) === preview){ pick = { sc:sc, left: 25*60, live:false }; break; } continue; }
       if(sc.days.indexOf(dow) < 0) continue;
       var left = sc.from*60 - sec;
@@ -116,8 +131,8 @@
     }
     var href = preview ? '../index.html?worship=' + sc.kind : '../index.html';
     if(pick.live){ show(sc.kind === 'sunday' ? pname(sc) + '예배가 진행 중입니다' : '오늘의 예배 · ' + sc.label, sc.kind === 'sunday' ? pname(sc) + '예배 참여하기' : '열기', href, 'live'); return; }
-    var l = pick.left, soon = !(sc.kind === 'sunday' && (sc.part === 1 || sc.single)) || l <= 3600;
-    if(!soon){ show('오늘은 주일입니다', sc.label + ' ' + sc.time, href, 'day'); return; }
+    var l = pick.left, soon = !(sc.kind === 'special' || sc.kind === 'sunday' && (sc.part === 1 || sc.single)) || l <= 3600;
+    if(!soon){ show(sc.greeting || '오늘은 주일입니다', sc.label + ' ' + sc.time, href, 'day'); return; }
     var h = Math.floor(l/3600), m = Math.floor(l%3600/60), s = l%60;
     show('곧 ' + (sc.kind === 'sunday' ? pname(sc) + '예배' : sc.label) + '가 시작됩니다', (h ? h + ':' : '') + pad(m) + ':' + pad(s), href, 'soon');
   }
@@ -125,7 +140,7 @@
   var bulP = null;
   function loadBulletins(){
     if(bulP) return bulP;
-    bulP = new Promise(function(res){
+    bulP = new Promise(function(res){   /* 특별예배 확인에도 쓴다 */
       try { if(typeof BULLETINS !== 'undefined') return res(BULLETINS); } catch(e){}
       var sc = document.createElement('script'); sc.src = '../js/bulletins.js?d=' + ymd(kst());
       sc.onload = function(){ try { res(typeof BULLETINS !== 'undefined' ? BULLETINS : []); } catch(e){ res([]); } };
@@ -157,11 +172,12 @@
         '<ol class="mo-o-list">' + rows + '</ol>' +
         (b.wed ? '<div class="mo-o-side"><b>수요기도회</b> ' + escH(String(b.wed).replace(/^수요기도회 · /, '')) + '</div>' : '') +
         (b.dawn ? '<div class="mo-o-side"><b>새벽기도회</b> ' + escH(String(b.dawn).replace(/^새벽기도회 · /, '')) + '</div>' : '') +
+        (typeof WPC_SPECIAL !== 'undefined' ? WPC_SPECIAL.week(b.date) : []).map(function(s){ return '<div class="mo-o-side"><b>' + escH(s.name) + '</b> ' + escH(WPC_SPECIAL.line(s)) + '</div>'; }).join('') +
         '<a class="mo-o-go" href="../word.html?open=sunday#sermon">순서대로 보기 ›</a>';
     });
   }
   window.MODU_WORSHIP = { openOrder: openOrder, closeOrder: closeOrder };
 
-  function start(){ if(!ensure()){ setTimeout(start, 500); return; } tick(); setInterval(tick, 1000); }
+  function start(){ if(!ensure()){ setTimeout(start, 500); return; } tick(); setInterval(tick, 1000); loadSpecial(); }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

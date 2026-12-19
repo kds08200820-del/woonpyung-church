@@ -3,6 +3,7 @@
    · 주일 예배: 그 주일 주보(js/bulletins.js)
    · 새벽기도회 화~금: 그날 QT(qt_published)의 본문
    · 수요기도회: 그 주 주보의 수요기도회 줄
+   · 특별예배(성탄절 등)와 그 때문에 쉬는 예배: js/bulletins.js 의 SPECIAL_SERVICES · SERVICES_OFF
    누르면 js/worship.js 의 보기 창(정회원 확인)이 열린다.
    ============================================================ */
 (function () {
@@ -46,6 +47,9 @@
       '<span class="wa-text"><b>' + esc(title || (ok ? '' : '자료 없음')) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
       (ok ? '<span class="wa-go">보기 →</span>' : '') + '</button>';
   }
+  var SPC = typeof WPC_SPECIAL !== 'undefined' ? WPC_SPECIAL : null;
+  function off(d, kind) { return !!(SPC && SPC.off(d, kind)); }
+  function specialRow(d) { var sp = SPC && SPC.on(d); return sp ? row('special', d, sp.name, '«' + sp.title + '»', sp.scripture + ' · ' + sp.preacher, true) : ''; }
   function render() {
     var box = $('waMonths'), y = +cur.slice(0, 4), m = +cur.slice(5, 7);
     $('waMonthLabel').textContent = y + '년 ' + m + '월';
@@ -56,10 +60,12 @@
         var b = bulletinOf(w.sunday), wed = b ? W.wedInfo(b) : null;
         h += '<section class="wa-week"><h3>' + m + '월 ' + WEEKN[w.n - 1] + ' 주 <small>' + esc(dl(w.sunday)) + ' ~ ' + esc(dl(w.days[5])) + '</small></h3>';
         h += row('sunday', w.sunday, '주일 예배', b ? b.title : '', b ? b.scripture + (b.preacher ? ' · ' + b.preacher : '') : '주보가 아직 없습니다', !!b);
+        h += specialRow(w.sunday);
         w.days.forEach(function (d, i) {
           var dow = i + 1;                                     /* 1=월 … 6=토 */
-          if (dow >= 2 && dow <= 5) { var q = qt[d]; h += row('dawn', d, '새벽기도회', q ? (q.scripture || q.title) : '', q ? q.title : 'QT 본문이 없습니다', !!q); }
-          if (dow === 3) h += row('wed', d, '수요기도회', wed ? (wed.title ? '«' + wed.title + '»' : wed.ref) : '', wed ? (wed.series ? wed.series + ' · ' : '') + wed.ref : '주보에 수요기도회 줄이 없습니다', !!wed);
+          if (dow >= 2 && dow <= 5 && !off(d, 'dawn')) { var q = qt[d]; h += row('dawn', d, '새벽기도회', q ? (q.scripture || q.title) : '', q ? q.title : 'QT 본문이 없습니다', !!q); }
+          if (dow === 3 && !off(d, 'wed')) h += row('wed', d, '수요기도회', wed ? (wed.title ? '«' + wed.title + '»' : wed.ref) : '', wed ? (wed.series ? wed.series + ' · ' : '') + wed.ref : '주보에 수요기도회 줄이 없습니다', !!wed);
+          h += specialRow(d);
         });
         h += '</section>';
       });

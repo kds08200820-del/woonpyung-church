@@ -13617,12 +13617,12 @@ console.log('[affairs.js] v20261125wk1');
     show('week');
   }
 
-  // 히어로 '설교하기'(worship.js preachRow) → affairs.html?present=sunday|wed|dawn&date=YYYY-MM-DD
+  // 히어로 '설교하기'(worship.js preachRow) → affairs.html?present=sunday|wed|dawn|special&date=YYYY-MM-DD
   //   그날 그 예배의 설교 기록을 이 탭에서 바로 발표자 모드로 연다 (2026-10-10 담임목사 요청). 나가기를 누르면 이 탭이 닫힌다.
   function presentQuery() {
     try {
       var q = new URLSearchParams(location.search), k = q.get('present');
-      var SV = { sunday: '주일 낮 예배', wed: '수요기도회', dawn: '새벽기도' };
+      var SV = { sunday: '주일 낮 예배', wed: '수요기도회', dawn: '새벽기도', special: '특별집회' };   /* special: 성탄절 등 특별예배 */
       if (!k || !SV[k]) return null;
       var d = q.get('date'); if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) d = today();
       return { svc: SV[k], date: d };

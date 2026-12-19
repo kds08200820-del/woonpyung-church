@@ -1112,7 +1112,7 @@ console.log('[dashboard.js] v20261213tr1 (재정부장 송금 안내 카드 · �
       '<div class="hb-hd"><span class="hb-hd-week">' + b.week + ' · 주일 낮 예배</span><span class="hb-hd-date">' + b.dateLabel + '</span></div>' +
       '<div class="hb-body">' +
       '<div class="hb-col"><p class="hb-col-title">예배 순서</p><ol class="hb-order">' + orderItems + '</ol></div>' +
-      '<div class="hb-col"><p class="hb-col-title">이 주의 말씀 강해</p><ul class="hb-extra"><li>' + (b.wed || '') + '</li><li>' + (b.dawn || '') + '</li><li>' + (b.qt || '') + '</li></ul>' +
+      '<div class="hb-col"><p class="hb-col-title">이 주의 말씀 강해</p><ul class="hb-extra">' + (typeof weekLines === 'function' ? weekLines(b) : [b.wed, b.dawn, b.qt].filter(Boolean).map(function (x) { return '<li>' + x + '</li>'; }).join('')) + '</ul>' +
       (newsItems ? '<p class="hb-col-title">한 주의 소식</p><ul class="hb-news">' + newsItems + '</ul>' : '') +
       '</div></div>' +
       '<div class="hb-ft"><a class="btn btn-line" href="word.html#archive">주보 전체 보기 →</a></div>' +

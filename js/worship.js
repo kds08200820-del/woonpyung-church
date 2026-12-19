@@ -4,6 +4,7 @@
    · 주일: 주보(js/bulletins.js) 순서 → 송영·찬송(악보 그림)·교독문·사도신경·성경봉독·말씀 …
    · 수요일: 주보의 수요기도회 줄 → 제목·본문(개역개정)
    · 월~토 새벽: 그날 QT(qt_published) 본문 = 새벽기도회 본문
+   · 특별예배(성탄절 등): js/bulletins.js 의 SPECIAL_SERVICES 에 적은 날 · 순서 (2026-12-20)
    · 자료: 찬송가 악보 modu/data/hymn/NNN.webp, 교독문 js/gyodok-data.js, 성경 data/bible-gyr.json
    · 보기는 로그인한 정회원(member_links.member_status = '정회원')만. 히어로 안내는 누구나 봄.
    이 파일은 main.js 보다 먼저 읽혀야 한다 (히어로 슬라이드를 먼저 끼워 넣어야 회전기가 셈에 넣는다)
@@ -206,6 +207,18 @@
     { kind: 'sunday', part: 1, label: '주일 1부 예배', time: '오전 9:20',  days: [0], from: 9 * 60 + 20, to: 10 * 60 + 40, lead: 200 },   /* 안내는 오전 6시(200분 전)부터 */
     { kind: 'sunday', part: 2, label: '주일 2부 예배', time: '오전 11:00', days: [0], from: 11 * 60,     to: 12 * 60 + 30, lead: 30 }
   ];
+  /* ── 특별예배 · 쉬는 예배 (js/bulletins.js 의 SPECIAL_SERVICES · SERVICES_OFF, 2026-12-20 담임목사 "성탄절에는 성탄 감사예배가 오늘의 예배에 나와야 합니다")
+       · 그날 오전 6시부터 인사('오늘은 성탄절입니다'), 1시간 전부터 카운트, 10분 전부터 예배 — 주일과 같은 흐름 ── */
+  function SPC() { try { return typeof WPC_SPECIAL !== 'undefined' ? WPC_SPECIAL : null; } catch (e) { return null; } }
+  function specialOn(date) { var S = SPC(); return S ? S.on(date) : null; }
+  function specialNext() { var S = SPC(); return S ? S.next(todayStr) : null; }
+  function isOff(date, kind) { var S = SPC(); return !!(S && S.off(date, kind)); }
+  function specialSched(sp) { var S = SPC(), a = S.min(sp.start); return { kind: 'special', label: sp.name, time: S.time(sp), from: a, to: S.min(sp.end), lead: Math.max(60, a - 6 * 60), sp: sp }; }
+  function todaySched() {                          /* 오늘 드리는 예배: 요일 시간표 − 쉬는 예배 + 특별예배 */
+    var L = SCHED.filter(function (sc) { return sc.days.indexOf(dow) >= 0 && !isOff(todayStr, sc.kind); }), sp = specialOn(todayStr);
+    if (sp) L.push(specialSched(sp));
+    return L;
+  }
   function byPart(p) { for (var i = 0; i < SCHED.length; i++) if (SCHED[i].kind === 'sunday' && SCHED[i].part === p) return SCHED[i]; return null; }
   /* 오늘 1부 예배에 들어간 사람(같은 기기) — 2부 안내·카운트를 띄우지 않는다 */
   function joinedKey() { return 'ws_joined_' + todayStr; }
@@ -227,17 +240,15 @@
   }
   applySunday();
   function nowMin() { return today.getUTCHours() * 60 + today.getUTCMinutes(); }
-  function services(force) {                      /* force: true = 오늘 요일의 예배를 시간 무시하고, 'sunday'|'wed'|'dawn' = 그 예배만 */
-    var out = [], b = sundayBulletin(), n = nowMin();
-    SCHED.forEach(function (sc) {
+  function services(force) {                      /* force: true = 오늘 요일의 예배를 시간 무시하고, 'sunday'|'wed'|'dawn'|'special' = 그 예배만 */
+    var out = [], b = sundayBulletin(), n = nowMin(), spn = force === 'special' ? specialOn(todayStr) || specialNext() : null;
+    (typeof force === 'string' ? (spn ? [specialSched(spn)] : SCHED) : todaySched()).forEach(function (sc) {
       if (typeof force === 'string') { if (sc.kind !== force) return; }
-      else {
-        if (sc.days.indexOf(dow) < 0) return;
-        if (!force && !(n >= sc.from - PAD && n <= sc.to + PAD)) return;
-      }
+      else if (!force && !(n >= sc.from - PAD && n <= sc.to + PAD)) return;
       var sub = '';
       if (sc.kind === 'sunday') sub = b && b.date >= todayStr ? b.title : '';   /* 지난 주보 제목은 띄우지 않는다 — 이번 주 순서는 설교 매니저 블록에서 올 수 있다 (2026-10-09) */
       else if (sc.kind === 'wed') { var w = wedInfo(); sub = w ? (w.title ? '«' + w.title + '» · ' : '') + w.ref : ''; }
+      else if (sc.kind === 'special') sub = '«' + sc.sp.title + '» · ' + sc.sp.scripture;
       else sub = '오늘의 QT 본문';
       out.push({ kind: sc.kind, part: sc.part || 0, label: sc.label, sub: sub, time: sc.time });
     });
@@ -293,17 +304,16 @@
   }
   function heroSlide() {
     var rot = $('heroRotator'); if (!rot) return;
-    var fm = location.search.match(/[?&]worship=(sunday|wed|dawn|countdown(?:-wed|-dawn|-2)?|1)/), force = fm ? (fm[1] === '1' ? true : fm[1]) : false;   /* ?worship=1|sunday|wed|dawn|countdown|countdown-wed|countdown-dawn : 시간과 상관없이 띄움(미리 보기용) */
+    var fm = location.search.match(/[?&]worship=(sunday|wed|dawn|special|countdown(?:-wed|-dawn|-special|-2)?|1)/), force = fm ? (fm[1] === '1' ? true : fm[1]) : false;   /* ?worship=1|sunday|wed|dawn|special|countdown|countdown-wed|countdown-dawn|countdown-special : 시간과 상관없이 띄움(미리 보기용) */
     var list = services(force); heroForce = force;
     if (!force) heroLast = heroSig();               /* 지금 띄운 예배 상태 — 시간이 흘러 달라지면 heroRefresh 가 다시 그린다 */
     if (!list.length) {
       /* 예배 전 안내: 주일은 오전 6시부터 '오늘은 주일입니다'(1시간 전부터 카운트), 수요는 1시간 전·새벽은 30분 전(4:30)부터 '곧 예배가 시작됩니다' + 카운트
          — 그날 예배가 있을 때만(새벽: 달력의 '새벽기도', 수요: 주보의 수요기도회 줄 또는 달력의 '수요기도회') */
-      if (typeof force === 'string' && force.indexOf('countdown') === 0) { var pk = force === 'countdown-wed' ? byKind('wed') : force === 'countdown-dawn' ? byKind('dawn') : force === 'countdown-2' ? byPart(2) : byPart(1); return mountCountdown(rot, pk, true); }
+      if (typeof force === 'string' && force.indexOf('countdown') === 0) { var pk = force === 'countdown-wed' ? byKind('wed') : force === 'countdown-dawn' ? byKind('dawn') : force === 'countdown-special' && specialNext() ? specialSched(specialNext()) : force === 'countdown-2' ? byPart(2) : byPart(1); return mountCountdown(rot, pk, true); }
       if (force) return;
       var n = nowMin();
-      SCHED.forEach(function (sc) {
-        if (sc.days.indexOf(dow) < 0) return;
+      todaySched().forEach(function (sc) {
         var lead = sc.lead || 30;
         if (!(n >= sc.from - lead && n < sc.from - PAD)) return;
         if (sc.kind === 'sunday' && sc.part === 2 && !sc.single && joined()) return;   /* 1부에 들어간 사람에겐 2부 카운트를 띄우지 않는다 */
@@ -339,8 +349,7 @@
   function heroSig() {                              /* 지금 띄워야 할 것: 날짜 | 진행 중 예배 | 카운트 중 예배 */
     refreshClock();
     var n = nowMin(), live = services(false).map(function (s) { return s.kind + s.part; }), cd = [];
-    SCHED.forEach(function (sc) {
-      if (sc.days.indexOf(dow) < 0) return;
+    todaySched().forEach(function (sc) {
       var lead = sc.lead || 30;
       if (!(n >= sc.from - lead && n < sc.from - PAD)) return;
       if (sc.kind === 'sunday' && sc.part === 2 && !sc.single && joined()) return;
@@ -381,7 +390,7 @@
        누르면 새 탭에서 목회 행정이 그날 그 예배의 설교를 발표자 모드로 바로 연다(affairs.html?present=종류&date=날짜).
        발표자 모드는 목회 행정(관리자 전용)에 있어 관리자에게만 보인다. 방송실 전체 화면에서는 숨긴다.
        누르면 그 예배 출석도 남는다(attendPreach, 2026-11-11). items: [{ kind, part }] — 주일은 몇 부인지 알아야 출석을 남긴다 ── */
-  var PREACH_NAME = { sunday: '주일 낮 예배', wed: '수요기도회', dawn: '새벽기도' };
+  var PREACH_NAME = { sunday: '주일 낮 예배', wed: '수요기도회', dawn: '새벽기도', special: '특별집회' };
   function preachRow(d, items) {
     var parts = {};
     var kinds = items.map(function (it) { var k = typeof it === 'string' ? it : it.kind; if (it && it.part && !parts[k]) parts[k] = it.part; return k; })
@@ -425,10 +434,11 @@
        · 수요: 1시간 전, 새벽: 30분 전(오전 4:30)부터 '곧 예배가 시작됩니다' + 남은 시간 ── */
   function byKind(k) { for (var i = 0; i < SCHED.length; i++) if (SCHED[i].kind === k) return SCHED[i]; return SCHED[2]; }
   function mountCountdown(rot, sc, preview) {
-    var b = sundayBulletin(), w = sc.kind === 'wed' ? wedInfo() : null, soonSec = (sc.kind === 'sunday' && (sc.part === 1 || sc.single)) || sc.kind === 'wed' ? 3600 : 1800;   /* 주일 1부(통합이면 그 예배)·수요는 1시간 전, 2부·새벽은 30분 전부터 카운트 */
+    var b = sundayBulletin(), w = sc.kind === 'wed' ? wedInfo() : null, soonSec = (sc.kind === 'sunday' && (sc.part === 1 || sc.single)) || sc.kind === 'wed' || sc.kind === 'special' ? 3600 : 1800;   /* 주일 1부(통합이면 그 예배)·수요는 1시간 전, 2부·새벽은 30분 전부터 카운트 */
     function pad(n) { return (n < 10 ? '0' : '') + n; }
     var info = sc.kind === 'sunday' ? (b && b.date >= todayStr && b.title ? '«' + esc(b.title) + '»' + (b.scripture ? ' · ' + esc(b.scripture) : '') : '')
              : sc.kind === 'wed' ? (w ? (w.title ? '«' + esc(w.title) + '»' : '') + (w.ref ? (w.title ? ' · ' : '') + esc(w.ref) : '') : '')
+             : sc.kind === 'special' ? '«' + esc(sc.sp.title) + '» · ' + esc(sc.sp.scripture)
              : '오늘의 QT 본문';
     var d = document.createElement('div'); d.className = 'hero-slide is-active hero-worship hero-countdown'; d.id = 'heroWorship';
     d.innerHTML = '<p class="hw-eyebrow">' + (sc.kind === 'sunday' ? 'THE LORD’S DAY' : 'TODAY’S WORSHIP') + '</p><h1 class="hero-title" id="hwTitle">곧 예배가 시작됩니다</h1>' +
@@ -457,7 +467,7 @@
       }
       if (left < 0) left = 0;
       var soon = preview || left <= soonSec, box = $('hwCount'), t = $('hwTitle'), note = $('hwNote');
-      if (t) t.textContent = soon ? '곧 ' + partName(sc) + '예배가 시작됩니다' : '오늘은 주일입니다';
+      if (t) t.textContent = soon ? '곧 ' + partName(sc) + '예배가 시작됩니다' : (sc.sp && sc.sp.greeting) || '오늘은 주일입니다';
       if (note) note.textContent = soon ? '예배 시작까지 남은 시간' : '';
       var prep = $('hwPrep'); if (prep) prep.hidden = !soon;
       if (box) { box.hidden = !soon; if (soon) { var h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60; box.innerHTML = (h ? '<span><b>' + h + '</b>시간</span>' : '') + '<span><b>' + pad(m) + '</b>분</span><span><b>' + pad(s) + '</b>초</span>'; } }
@@ -607,7 +617,7 @@
        oi: 그 슬라이드를 낸 주보 줄 번호 — 권한별 블록을 끼울 자리를 찾을 때 한 줄의 여러 곡을 한 칸으로 묶는다 */
   function sundaySlides(b, rec, skip) {
     var out = [{ type: 'cover', k: '주일 예배', date: (b.dateLabel || b.date) + ' · ' + (b.week || ''), title: b.title, ref: b.scripture, who: b.preacher, quote: b.quote }];
-    var SKIP = /^(목회\s*기도|신앙\s*고백|기도|교회\s*소식|축도)$/;
+    var SKIP = /^(목회\s*기도|신앙\s*고백|기도|교회\s*소식|축도|축복\s*기도)$/;
     var SG = {}; ((rec && rec.songs) || []).forEach(function (x) { if (x && x.label) SG[x.label] = x; });
     var used = {};
     (b.order || []).forEach(function (l, li) {
@@ -640,7 +650,7 @@
        · 성경봉독·말씀은 설교 기록(제목·본문·설교자·요약), 요절은 주보
        · skip: 성도 화면에 띄우지 않는 순서(목회 기도·신앙고백·기도·교회소식·축도)를 뺀다 — sundaySlides 와 같은 규칙 */
   function sundayFromConti(rec, b, sd, skip) {
-    var SKIP = /^(목회\s*기도|신앙\s*고백|기도|교회\s*소식|축도)$/;
+    var SKIP = /^(목회\s*기도|신앙\s*고백|기도|교회\s*소식|축도|축복\s*기도)$/;
     var bb = { scripture: rec.scripture || (b && b.scripture) || '', preacher: rec.preacher || (b && b.preacher) || '', quote: (b && b.quote) || '', summary: rec.summary || (b && b.summary) || null };
     var bl = {}, bs = {}, seen = {};
     ((b && b.order) || []).forEach(function (l) { var k = ordKey(String(l).split(/\s*·\s*/)[0]); bs[k] = (bs[k] || 0) + 1; bl[k + '#' + bs[k]] = l; });
@@ -798,7 +808,7 @@
   function syncTop() {
     var sel = $('wsView'), o = viewOpts();
     if (sel) { sel.hidden = o.length < 2; sel.innerHTML = o.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === wsView ? ' selected' : '') + '>' + x[1] + '</option>'; }).join(''); }
-    isAdmin().then(function (ok) { var b = $('wsEdit'); if (b) b.hidden = !ok || wsView !== 'all'; });   /* 편집은 성도 화면에서만 — 반주자·목회자 블록이 공개 편집본에 섞이지 않게 */
+    isAdmin().then(function (ok) { var b = $('wsEdit'); if (b) b.hidden = !ok || wsView !== 'all' || curKind === 'special'; });   /* 편집은 성도 화면에서만 — 반주자·목회자 블록이 공개 편집본에 섞이지 않게. 특별예배는 편집본 표(worship_edits.kind)가 받지 않아 순서를 js/bulletins.js 에서 고친다 */
   }
   function openKind(kind, ctx) {
     ctx = ctx || {}; curKind = kind; slides = []; idx = 0;
@@ -835,6 +845,19 @@
       loadService(date, ['수요기도회']).then(function (rec) {
         if (!rec && !w) return setBody('<div class="ws-none">이 주 수요기도회 자료가 없습니다.<br>설교 매니저에 수요기도회 설교를 저장하거나 주보를 올려 주세요.</div>');
         midweekSlides('수요기도회', date, (rec && rec.title) || (w && w.title), (rec && rec.scripture) || (w && w.ref), (rec && rec.preacher) || (w && w.who), rec);
+        start();
+      });
+    } else if (kind === 'special') {
+      /* 특별예배: 순서는 js/bulletins.js 의 SPECIAL_SERVICES, 설교 매니저에 그날 '특별집회' 기록이 있으면 곡·요약·블록 순서를 더한다 */
+      wsRole = null; roleFull = null;
+      var sp = ctx.date ? specialOn(ctx.date) : specialOn(todayStr) || specialNext();
+      if (!sp) return setBody('<div class="ws-none">특별예배 순서가 없습니다.</div>');
+      curDate = sp.date;
+      setBody('<div class="ws-lock"><div class="ws-lock-t">예배 순서를 불러오는 중…</div></div>');
+      loadService(sp.date, ['특별집회']).then(function (rec) {
+        var sb = Object.assign({}, sp, { dateLabel: dateLabel(sp.date), week: sp.season || '', summary: sp.summary || (rec && rec.summary) || null });
+        slides = rec && hasSermonBlock(rec.conti) ? sundayFromConti(Object.assign({}, rec, { title: sp.title, scripture: sp.scripture, preacher: sp.preacher, summary: sb.summary }), sb, sp.date, true) : sundaySlides(sb, rec, true);
+        slides[0].k = sp.name;
         start();
       });
     } else {
