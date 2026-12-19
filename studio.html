@@ -887,13 +887,15 @@ function connectSermons(read,readDirectory){
    serviceRows=rows;const kind=specialKind(date,rows),r=kind?specialRow(kind,date):sun[0]||{order:[]},wed=rows.find(x=>x.service==='수요기도회'&&x.date===new Date(Date.parse(date)+3*86400000).toISOString().slice(0,10))
    const lines=(kind&&(!r.order?.length||kind==='성찬예배'&&!r.order.some(x=>/^성찬/.test(x)))?specialPlan(kind,r):r.order).map((x,i)=>String(i+1).padStart(2,'0')+'　'+x)
    const values={order:join(r.title,[r.scripture,r.preacher].filter(Boolean).join(' · '),' ',...lines),cover:join('주일예배　'+date,r.title,r.scripture,r.preacher)}
-   values.offering=result.names;values.service=result.service;values.issue='Since. 1964.3.1　'+date+'\nSunday';if(kind)values.issue=date+'\n'+kind;values.wed='';values.dawn='';if(wed)values.wed=join(wed.title,wed.scripture,wed.preacher)
+   values.offering=result.names;values.service=result.service;if(result.info)values.info=result.info;values.issue='Since. 1964.3.1　'+date+'\nSunday';if(kind)values.issue=date+'\n'+kind;values.wed='';values.dawn='';if(wed)values.wed=join(wed.title,wed.scripture,wed.preacher)
    const daily=rows.filter(x=>['새벽기도','매일 QT'].includes(x.service))
    values.dawn=readingWeek(date,rows)
    remember()
    for(const b of doc.pages.flat()){
     const key=b.role||({'주일 낮 예배':'order','수요기도회':'wed','새벽기도회 및 QT':'dawn','표지 본문':'cover'})[b.title]||b.key
     if(key==='cover'||!Object.hasOwn(values,key))continue
+    // 예배 및 교육 안내는 비어 있을 때나 자동생성 때만 채운다 — 손으로 고친 안내를 날짜 바꿀 때마다 덮지 않게
+    if(key==='info'&&!fillAll&&b.text.trim()&&b.text.trim()!=='주일 낮 예배　오전 11시')continue
     if(b.pic){delete b.pic;b.key=key;if(key==='cover')b.title='운평장로교회'}
     b.text=values[key]
     if(key==='order'){b.title=kind||'주일 낮 예배';delete b.words;b.size=10;b.line=1.55}
@@ -908,18 +910,20 @@ function connectSermons(read,readDirectory){
  $('date').onchange=sync;$('pull').onclick=sync;sync()
  // 주보 자동생성 (2026-12-20) — 「설교 · 헌금 · 봉사자 · 연도별 명단 갱신」 + 한 주의 소식 + 믿음과 책을 한 번에.
  // 되돌리기 한 번이면 자동생성 전으로 돌아간다
- let autoBusy=false
+ let autoBusy=false,fillAll=false
  $('autoMake').hidden=false
  $('autoMake').onclick=async()=>{
   if(autoBusy)return
   const date=$('date').value,btn=$('autoMake'),status=$('result')
   if(!date)return alert('주보 날짜를 고르세요.')
-  if(!confirm(date+' 주보를 자동으로 채웁니다.\n예배 순서 · 수요기도회 · 새벽기도 · 헌금 · 봉사자 · 섬기는 사람 · 후원 선교지 · 한 주의 소식 · 믿음과 책의 글이 바뀝니다.\n마음에 들지 않으면 「↶ 되돌리기」를 한 번 누르세요.'))return
+  if(!confirm(date+' 주보를 자동으로 채웁니다.\n예배 순서 · 수요기도회 · 새벽기도 · 헌금 · 봉사자 · 예배 및 교육 안내 · 섬기는 사람 · 후원 선교지 · 한 주의 소식 · 믿음과 책의 글이 바뀝니다.\n마음에 들지 않으면 「↶ 되돌리기」를 한 번 누르세요.'))return
   autoBusy=true;btn.disabled=true;btn.textContent='자동생성 중…'
   closeWord();remember();const saved=historyStack.slice(),notes=[]
   try{
+   fillAll=true
    const r=await sync()
-   notes.push(r?'예배 순서 · 헌금 · 봉사자 · 명단':'설교 자료를 가져오지 못함('+status.textContent+')')
+   fillAll=false
+   notes.push(r?'예배 순서 · 헌금 · 봉사자 · 명단'+(r.info?' · 교육 안내':''):'설교 자료를 가져오지 못함('+status.textContent+')')
    const news=r?.news
    if(news?.lines?.length){
     remember()
@@ -937,7 +941,7 @@ function connectSermons(read,readDirectory){
    side=0;index=0;render()
   }finally{
    // 자동생성 중에 쌓인 되돌리기 단계는 하나로 — 처음 찍은 것만 남긴다
-   historyStack.splice(0,historyStack.length,...saved)
+   historyStack.splice(0,historyStack.length,...saved);fillAll=false
    autoBusy=false;btn.disabled=false;btn.textContent='주보 자동생성'
    status.textContent='자동생성 · '+notes.join(' · ')+' · 인쇄 전에 확인하세요.'
   }

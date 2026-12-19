@@ -10774,7 +10774,24 @@ console.log('[affairs.js] v20261125wk1');
       });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory);
     };
-    frame.src='studio.html?v=auto1220';
+    frame.src='studio.html?v=fix1220';
+  }
+  // 홈페이지 주보(js/bulletins.js) 한 주의 fixed — 에이전트가 주보 hwpx 를 올릴 때 함께 적는다(2026-12-20)
+  // fixed: {team 섬기는 사람, partners 후원 선교지, info 예배 및 교육 안내, service 봉사위원} — 편집실 글 형식(항목　내용, 한 줄에 하나)
+  // date 이하, from 이상인 것 가운데 keys 중 하나라도 있는 가장 새 주보
+  function homepageFixed(date,keys,from){
+    const list=typeof BULLETINS!=='undefined'&&Array.isArray(BULLETINS)?BULLETINS:[];
+    return list.filter(b=>b.date<=date&&(!from||b.date>=from)&&b.fixed&&keys.some(k=>b.fixed[k])).sort((x,y)=>x.date<y.date?1:-1)[0]||null;
+  }
+  // 게시 주보의 service_schedule(hwpx 에서 읽은 예배 시간표)로 「예배 및 교육 안내」 글을 만든다. '·' 는 소제목 표시라 칸 안에서는 쓰지 않는다
+  function infoFromSchedule(s){
+    if(!s||typeof s!=='object')return '';
+    const clean=t=>String(t||'').replace(/[·　]/g,' ').replace(/\s+/g,' ').trim(),num='ⅠⅡⅢⅣⅤ',L=[];
+    const worship=(s.sunday_worship||[]).filter(r=>r&&r.time);
+    if(worship.length){L.push("주일예배 · LORD'S DAY");worship.forEach((r,i)=>L.push([/^\d+부$/.test(r.session||'')||!r.session?num[i]:clean(r.session),clean([r.time,r.place].filter(Boolean).join(' ')),clean(r.label)].filter(Boolean).join('　')));}
+    const school=(s.sunday_school||[]).filter(r=>r&&r.time);let n=0;
+    if(school.length){L.push('주일학교 · SUNDAY SCHOOL');school.forEach(r=>{const g=clean(r.group||r.session);L.push([!g||g==='주일학교'?num[n++]:g,clean([r.time,r.place].filter(Boolean).join(' ')),clean(r.label)].filter(Boolean).join('　'));});}
+    return L.join('\n');
   }
   // 주보 자동생성 — 한 주의 소식 후보 (2026-12-20)
   // 그 주일의 홈페이지 주보(js/bulletins.js)에 소식이 있으면 그것, 없으면 2주 안의 지난 주보 소식 가운데 날짜 없는 것(늘 하는 안내)만.
@@ -10811,10 +10828,11 @@ console.log('[affairs.js] v20261125wk1');
   async function readBulletinSermons(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(new Date(date+'T00:00:00').getDay()!==0&&!/-(12-25|12-31)$/.test(date)))throw Error('주일이나 성탄절, 송구영신예배 날짜를 선택하세요.');
     const prev=addDays(date,-7),next=addDays(date,7);
-    const [ser,off,committee,directory]=await Promise.allSettled([
+    const [ser,off,committee,directory,sched]=await Promise.allSettled([
       api('GET','sermons?select=sermon_date,service,title,scripture,preacher,worship_order&sermon_date=gte.'+date+'&sermon_date=lte.'+addDays(date,6)+'&order=sermon_date.asc,id.asc'),
       api('GET','offerings?select=category,giver&offer_date=eq.'+prev+'&order=category.asc,giver.asc'),
-      api('GET','church_settings?key=eq.committees&select=data'),annualDirectory(date.slice(0,4))
+      api('GET','church_settings?key=eq.committees&select=data'),annualDirectory(date.slice(0,4)),
+      api('GET','bulletins?select=bdate,schedule:data->service_schedule&bdate=lte.'+date+'&order=bdate.desc&limit=1')
     ]);
     const months=committee.value?.[0]?.data?.months||[];
     const month=d=>months.find(m=>m.month===d.slice(0,7));
@@ -10845,7 +10863,11 @@ console.log('[affairs.js] v20261125wk1');
         return [x.label,detail].filter(Boolean).join('　')
       })};
     });
-    return {rows,names,news:bulletinNewsFor(date),directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
+    // 그 주일의 홈페이지 주보에 봉사위원이 적혀 있으면 인쇄한 그대로, 예배 및 교육 안내는 가장 새 홈페이지 주보 → 게시 주보 시간표 순
+    const sameDay=homepageFixed(date,['service'],date),infoHp=homepageFixed(date,['info'],addDays(date,-365));
+    const infoDb=sched.value?.[0];
+    const info=infoHp&&(!infoDb||infoDb.bdate<=infoHp.date)?infoHp.fixed.info:infoFromSchedule(infoDb?.schedule)||infoHp?.fixed.info||'';
+    return {rows,names,news:bulletinNewsFor(date),info,directory:directory.value,service:sameDay?sameDay.fixed.service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
   // 기존 주보 및 게시 내역 — 편집실 위쪽 메뉴 「기존 주보 내역」 (2026-12-20, 예전에는 편집실 밑 화면의 접이식 목록)
   function bulletinHistoryModal(frame) {
@@ -13863,12 +13885,15 @@ console.log('[affairs.js] v20261125wk1');
     if(saved?.[0])return {...saved[0].data,source:year+'년 설정'}
     const old=await api('GET','bulletins?select=bdate,servants:data->servants,missions:data->missions&bdate=gte.'+year+'-01-01&bdate=lte.'+year+'-12-31&order=bdate.desc&limit=100')
     const out={},dates=new Set()
+    // 홈페이지 주보(js/bulletins.js)의 fixed 가 게시 주보보다 새것이면 그것을 먼저 쓴다(2026-12-20)
+    const hp=homepageFixed(year+'-12-31',['team','partners'],year+'-01-01')
+    if(hp&&!(old||[]).some(r=>r.bdate>hp.date))for(const k of ['team','partners'])if(hp.fixed[k]){out[k]=hp.fixed[k];dates.add('홈페이지 주보 '+hp.date)}
     for(const row of old||[]){
-      const fields=directoryFromOld(row)
-      for(const k of ['team','partners'])if(!out[k]&&fields[k]){out[k]=fields[k];dates.add(row.bdate)}
       if(out.team&&out.partners)break
+      const fields=directoryFromOld(row)
+      for(const k of ['team','partners'])if(!out[k]&&fields[k]){out[k]=fields[k];dates.add('기존 주보 '+row.bdate)}
     }
-    return {...out,source:dates.size?'기존 주보 '+[...dates].join(', '):year+'년 자료 없음'}
+    return {...out,source:dates.size?[...dates].join(', '):year+'년 자료 없음'}
   }
   function directorySettings(card){
     card.innerHTML='<h3>연도별 주보 · 섬기는 사람과 후원 선교지</h3><label>적용 연도 <input type="number" min="1900" max="2200" style="width:95px" id="dirYear"></label> <button class="btn btn-line" id="dirPrev">전년도 복사</button> <label>기존 주보 JSON 가져오기 <input type="file" accept=".json" id="dirFile"></label><p>한 줄에 한 항목씩 입력하세요. 직분과 이름, 선교사와 선교지 사이에 | 를 넣으세요.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px"><label>섬기는 사람<textarea style="display:block;width:100%" rows="12" placeholder="직분 | 이름" id="dirTeam"></textarea></label><label>후원 선교지<textarea style="display:block;width:100%" rows="12" placeholder="선교사 | 교회 · 지역" id="dirPartners"></textarea></label></div><button class="btn btn-line" id="dirSave">해당 연도 저장</button> <span id="dirState" role="status"></span>'
