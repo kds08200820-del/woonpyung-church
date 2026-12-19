@@ -274,7 +274,26 @@ console.log('[affairs.js] v20261125wk1');
   function goTab(t) {
     if (t === tab) return;
     var prev = tab; tab = t; render(); window.scrollTo(0, 0);
-    pushBackClose(function () { tab = prev; render(); });
+    var back = function () { tab = prev; render(); };
+    back._tab = true;   // 탭 이동 항목 — 나갈 때 물을 것(tabLeaveGuard)이 있으면 먼저 묻는다
+    pushBackClose(back);
+  }
+  // 지금 탭에서 나가기 전에 물을 것(2026-12-20 주보 편집실: 저장하고 나갈지). function → true(나가도 됨)/false 또는 그 Promise.
+  // render() 가 탭을 새로 그릴 때마다 비우고, 물어야 하는 탭(renderBulletinAdmin)이 다시 건다.
+  var tabLeaveGuard = null, _tabAsking = false, _tabLeaving = false;
+  // 나가기 단추·뒤로가기 공용: 물어서 허락되면 직전 탭으로 돌아간다
+  function leaveTab() {
+    if (_tabAsking) return;
+    _tabAsking = true;
+    var ask;
+    try { ask = Promise.resolve(tabLeaveGuard ? tabLeaveGuard() : true); } catch (e) { ask = Promise.resolve(false); }
+    ask.catch(function () { return false; }).then(function (ok) {
+      _tabAsking = false;
+      if (!ok) return;
+      var top = _wpcModalClosers[_wpcModalClosers.length - 1];
+      if (top && top._tab) { _tabLeaving = true; history.back(); }   // → popstate → 직전 탭
+      else { tab = 'home'; render(); window.scrollTo(0, 0); }         // 돌아갈 기록이 없으면 처음 화면
+    });
   }
   // 왼쪽 메뉴 숫자 표시(예: 대시보드 '해야 할 일' 건수). n 이 0·빈 값이면 감춘다
   function setNavBadge(t, n) {
@@ -337,6 +356,7 @@ console.log('[affairs.js] v20261125wk1');
     root.querySelector('.af-shell').classList.toggle('af-home', tab === 'home');
     var old = document.getElementById('afPanel'), p = document.createElement('div');
     p.id = 'afPanel'; old.parentNode.replaceChild(p, old);
+    tabLeaveGuard = null;
     if (tab === 'home') renderHome(p);
     else if (tab === 'dashboard') renderSermonDashboard(p);
     else if (tab === 'illus') renderIllustrations(p);
@@ -746,7 +766,17 @@ console.log('[affairs.js] v20261125wk1');
   // 직접 닫기/뒤로가기 어느 쪽이든 정확히 한 번만 제거된다.
   var _wpcModalClosers = [];            // 열린 모달들의 teardown 스택(LIFO)
   var _wpcPopBound = false;
-  function _wpcOnPop() { var fn = _wpcModalClosers.pop(); if (fn) fn(); }
+  function _wpcOnPop() {
+    var fn = _wpcModalClosers[_wpcModalClosers.length - 1];
+    // 탭을 떠나는 뒤로가기인데 물을 것이 있으면(주보 편집실) 기록을 되돌려 놓고 먼저 묻는다
+    if (fn && fn._tab && tabLeaveGuard && !_tabLeaving) {
+      history.pushState({ _wpcModal: 1 }, '');
+      leaveTab();
+      return;
+    }
+    _tabLeaving = false;
+    fn = _wpcModalClosers.pop(); if (fn) fn();
+  }
   function pushBackClose(teardown) {
     if (!_wpcPopBound) { window.addEventListener('popstate', _wpcOnPop); _wpcPopBound = true; }
     _wpcModalClosers.push(teardown);
@@ -10712,12 +10742,19 @@ console.log('[affairs.js] v20261125wk1');
     panel.querySelector('#bt_full').onclick=function(){frame.classList.add('running');};
     panel.querySelector('#bt_publish').onclick=function(){bulletinEditor({});};
     panel.querySelector('#bt_history').ontoggle=function(){if(this.open)loadBulletinList(panel);};
+    // 2026-12-20 나가기: 저장하고 나갈지 물은 뒤 주보제작에 들어오기 전 화면으로(브라우저 뒤로가기도 같다)
+    tabLeaveGuard=function(){
+      var w=frame.contentWindow;
+      if(w&&typeof w.askLeave==='function')return w.askLeave();
+      return confirm('주보 편집실에서 나갈까요?\n\n저장하지 않은 내용은 사라집니다.');
+    };
     frame.onload=function(){
       var nav=frame.contentDocument.querySelector('nav');
       if(nav){
         var back=frame.contentDocument.createElement('button');
-        back.textContent='‹ 목회행정';
-        back.onclick=function(){frame.classList.remove('running');};
+        back.textContent='나가기';
+        back.title='저장할지 물은 뒤 주보제작에 들어오기 전 화면으로 돌아갑니다';
+        back.onclick=function(){leaveTab();};
         nav.prepend(back);
       }
       if(frame.contentWindow.connectClips)frame.contentWindow.connectClips(function(apply){
@@ -10728,7 +10765,7 @@ console.log('[affairs.js] v20261125wk1');
       });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory);
     };
-    frame.src='studio.html?v=annual1220';
+    frame.src='studio.html?v=leave1220';
   }
   async function readBulletinSermons(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(new Date(date+'T00:00:00').getDay()!==0&&!/-(12-25|12-31)$/.test(date)))throw Error('주일이나 성탄절, 송구영신예배 날짜를 선택하세요.');

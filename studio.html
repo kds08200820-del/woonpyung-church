@@ -1247,11 +1247,13 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
   if(e.data?.type==='archiveResult'){archiveLabel.textContent=e.data.msg;handoff=null}
  })
  $('save').textContent=official?'저장 · 자료실 등록':local?'저장 · 자료실 전송':'작업 보관'
- $('save').onclick=async()=>{
+ $('save').onclick=()=>saveWork()
+ // 저장 — 끝까지 되면 true(나가기의 「저장하고 나가기」가 이 값을 보고 나간다)
+ async function saveWork(){
   closeWord();orderBulletinGifts()
   const date=$('date').value,kind=edition()
-  if(!date)return alert('주보 날짜를 선택하세요.')
-  if(printCheck())return alert(printCheck())
+  if(!date){alert('주보 날짜를 선택하세요.');return false}
+  if(printCheck()){alert(printCheck());return false}
   const snapshot=JSON.stringify({...doc,date}),id=ownerKey()+'|'+date+'|'+kind+'|'+Date.now()
   let ready
   if(local){
@@ -1263,7 +1265,7 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
   try{
    await vaultOp('readwrite',s=>s.put({id,data:JSON.parse(snapshot)}));stored=true
    await listEditions()
-   if(!local&&!official){archiveLabel.textContent='이 브라우저에 보관 완료 · 홈페이지에서 열어 자료실에 등록하세요.';return}
+   if(!local&&!official){archiveLabel.textContent='이 브라우저에 보관 완료 · 홈페이지에서 열어 자료실에 등록하세요.';return true}
    if(local&&!handoff)throw Error('팝업 차단을 해제한 후 다시 저장하세요.')
    const bytes=await outputPDF(true)
    if(snapshot!==JSON.stringify({...doc,date:$('date').value}))throw Error('제작 중 내용이 바뀌어 업로드하지 않았습니다. 다시 저장하세요.')
@@ -1274,10 +1276,37 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
     handoff.postMessage({type:'publishBulletin',bytes,date,kind,version},'https://k-logos.com')
     archiveLabel.textContent='브라우저 보관 완료 · 홈페이지 창에서 등록을 확인하세요.'
    }else archiveLabel.textContent=await putArchive(bytes,date,kind,version)
+   return true
   }catch(e){
    archiveLabel.textContent=(stored?'브라우저 보관 완료 · ':'보관 실패 · ')+e.message
    alert(archiveLabel.textContent)
+   return false
   }finally{$('save').disabled=false}
  }
+ // 나가기(목회행정이 nav 에 붙이는 단추)·뒤로가기 때 — 저장하고 나갈지 묻는다. 나가도 되면 true
+ let leaving=null
+ window.askLeave=()=>leaving||(leaving=new Promise(done=>{
+  let d=document.createElement('dialog')
+  d.id='leaveAsk'
+  d.style.cssText='border:1px solid #d2d3df;border-radius:8px;padding:22px 24px 18px;max-width:430px;color:#242442;box-shadow:0 18px 50px #12163440'
+  d.innerHTML='<h3>주보 편집실에서 나갑니다</h3><p style="margin:0 0 6px;line-height:1.6">저장하고 나갈까요? 저장하지 않으면 고친 내용이 사라집니다.</p><small style="display:block;margin-bottom:16px">저장은 「'+$('save').textContent+'」 단추와 같습니다.</small><p id="leaveMsg" style="margin:0 0 10px;color:#b22b1c;font-size:13px" hidden></p><div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap"><button value="cancel">취소</button><button value="discard">저장하지 않고 나가기</button><button value="save" class="on">저장하고 나가기</button></div>'
+  document.body.append(d)
+  const btns=[...d.querySelectorAll('button')]
+  const finish=ok=>{d.close();d.remove();leaving=null;done(ok)}
+  d.addEventListener('cancel',e=>{e.preventDefault();if(!btns[0].disabled)finish(false)})
+  d.onclick=async e=>{
+   const v=e.target.closest('button')?.value
+   if(!v)return
+   if(v==='cancel')return finish(false)
+   if(v==='discard')return finish(true)
+   btns.forEach(b=>b.disabled=true);btns[2].textContent='저장 중…';d.querySelector('#leaveMsg').hidden=true
+   let ok=false
+   try{ok=await saveWork()}catch(ex){alert(ex.message)}
+   if(ok)return finish(true)
+   btns.forEach(b=>b.disabled=false);btns[2].textContent='저장하고 나가기'
+   const m=d.querySelector('#leaveMsg');m.textContent='저장하지 못해 나가지 않았습니다. 고친 뒤 다시 저장하거나 「저장하지 않고 나가기」를 고르세요.';m.hidden=false
+  }
+  d.showModal();btns[2].focus()
+ }))
 }
 </script></html>
