@@ -11,7 +11,7 @@ nav,#wordBar,#paperPanel{flex:none}
 nav{display:flex;align-items:center;gap:5px;padding:5px 12px;height:auto;flex-wrap:wrap;background:white}
 #oneActions{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-left:auto;order:2}
 nav button,nav select,#paperPanel button{font-size:13px;padding:5px 8px;border-radius:4px}
-.typeset.wedBox .sectionName{margin-block:0 1mm!important;padding-block:1mm!important}.box.overflow{outline:2px solid #b22b1c!important}#stage{position:relative;margin-top:30px;overflow:visible}#paperPanel{margin:0;padding:5px 12px;background:white;white-space:nowrap;overflow-x:auto;border-bottom:1px solid #ddd;font-size:12px}
+.typeset.wedBox .sectionName{margin-block:0 1mm!important;padding-block:1mm!important}.box.overflow{outline:2px solid #b22b1c!important}#stage{position:relative;margin-top:30px;overflow:visible}#otherSide{margin:46px 0 30px}#otherSide:first-child{margin-top:0}.otherLegend{display:block;color:#565979}.otherStage{position:relative;margin:30px auto 0;cursor:pointer}.otherStage:hover article{box-shadow:0 0 0 2px #5f60bc66,0 5px 22px #12163421}#paperPanel{margin:0;padding:5px 12px;background:white;white-space:nowrap;overflow-x:auto;border-bottom:1px solid #ddd;font-size:12px}
 #paperPanel summary{display:inline-block;cursor:pointer;color:#24243a;font-weight:bold;margin:0 14px 0 0}
 #paperPanel summary:before{content:'▸ '}
 #paperPanel[open] summary:before{content:'▾ '}
@@ -580,8 +580,9 @@ function compose(el,b){
   for(let part of parts){let [head,...lines]=part.split('\n');let r=make('restNote','',note);let h=document.createElement('strong');h.textContent=head;r.append(h,document.createTextNode(lines.join('\n')))}
   return
  }
- const heading=make('sectionName',role==='service'?'예배 봉사자':b.title)
- if(!b.first)heading.classList.add('subName')
+ // 단 첫 상자는 위쪽 머리말(.running)에 이미 제목이 있다 — 같은 큰 제목을 한 번 더 넣지 않는다(2026-12-20)
+ const headText=role==='service'?'예배 봉사자':b.title
+ if(!b.first||headText!==b.title){const heading=make('sectionName',headText);if(!b.first)heading.classList.add('subName')}
  const body=make('bodyText');body.style.lineHeight=b.line
  const row=(cols,cls='')=>{let tr=make('entry '+cls,'',body);cols.forEach((x,i)=>make('c'+i,x,tr));return tr}
  if(!lines.length&&['order','wed','dawn','news','service','book','offering','info','team','partners'].includes(role)){make('plain','',body);return}
@@ -711,7 +712,25 @@ function crossGuide(b,resize){
 function paint(){closeWord();
 let a=sheet(page(),true),s=$('stage');s.replaceChildren(a);tighten(a);guideLines(a);borders(a);scale=manualZoom||parseInt($('zoom').value)/100||Math.max(.15,($('space').clientWidth-52)/a.offsetWidth)
 $('zoomSlide').value=Math.round(scale*100);$('zoomText').textContent=Math.round(scale*100)+'%';a.style.transform='scale('+scale+')';s.style.width=a.offsetWidth*scale+'px';s.style.height=a.offsetHeight*scale+'px';rulers(s,a)
+otherSide()
 return markOverflow()}
+// 겉면·안쪽면을 위아래로 함께 보인다(2026-12-20) — 고치는 면은 #stage, 다른 면은 그 위나 아래에 미리보기로.
+// 겉면은 늘 위, 안쪽면은 늘 아래. 미리보기의 상자를 누르면 그 면을 고친다
+function sideName(n){return n?'안쪽면　 /　예배 순서 · 기도회 · 봉사':'겉면　 /　날개 · 뒷면 · 표지'}
+function otherSide(){
+ const n=side?0:1,wrap=$('otherSide')||document.createElement('div')
+ wrap.id='otherSide'
+ const label=document.createElement('span');label.className='otherLegend';label.textContent=sideName(n)+'　　· 누르면 이 면을 고칩니다'
+ const box=document.createElement('div');box.className='otherStage'
+ const a=sheet(doc.pages[n],false);box.append(a);wrap.replaceChildren(label,box)
+ if(n===0)$('legend').before(wrap);else $('stage').after(wrap)
+ tighten(a);guideLines(a)
+ a.style.transform='scale('+scale+')';box.style.width=a.offsetWidth*scale+'px';box.style.height=a.offsetHeight*scale+'px'
+ box.onclick=e=>{
+  const el=e.target.closest('.box'),i=el?[...a.querySelectorAll(':scope>.box')].indexOf(el):0
+  side=n;index=Math.max(0,i);render()
+ }
+}
 function excess(el){
  return [['세로',el.scrollHeight-el.clientHeight],['가로',el.scrollWidth-el.clientWidth]].filter(x=>x[1]>1).map(([k,n])=>k+' '+(Math.ceil(n*254/96)/10).toFixed(1)+'mm 초과').join(' · ')
 }
@@ -735,7 +754,7 @@ function markOverflow(){
 $('stage').addEventListener('input',()=>requestAnimationFrame(markOverflow))
 document.fonts.ready.then(()=>requestAnimationFrame(markOverflow))
 function render(){closeWord();$('bookMode').value=doc.pages[0].find(b=>b.role==='book')?.title==='한 주간의 묵상'?'한 주간의 묵상':'믿음과 책';designPanel();orderBulletinGifts();paperUI();layoutPanel();$('reach').checked=!!doc.reach;$('reachText').value=doc.reachText??comfort;$('topMode').value=doc.topMode||'note';
-$('outer').classList.toggle('on',!side);$('inner').classList.toggle('on',!!side);$('legend').textContent=side?'안쪽면　 /　예배 순서 · 기도회 · 봉사':'겉면　 /　날개 · 뒷면 · 표지'
+$('outer').classList.toggle('on',!side);$('inner').classList.toggle('on',!!side);$('legend').textContent=sideName(side)
 $('theme').selectedIndex=doc.theme;seasonUI()
 $('list').replaceChildren(...page().map((b,i)=>new Option((i+1)+'　'+(b.title||'본문'),i)));$('list').selectedIndex=index
 $('fields').hidden=!current()||current().role==='cover'||current().role==='banner';$('replace').hidden=!current()?.pic;$('editing').hidden=!!current()?.pic;$('ai').hidden=!!current()?.pic;if(current())for(let k of ['title','text','align',...Object.keys(nums)])$(k).value=typeof current()[k]==='number'?Math.round(current()[k]*100)/100:current()[k];paint()}
@@ -743,7 +762,8 @@ for(let id of ['title','text','align',...Object.keys(nums)]){
 $(id).onfocus=remember;$(id).oninput=()=>{let b=current();if(id==='text'||id==='title')delete b.words;b[id]=id in nums?Number($(id).value):$(id).value;limit(b);paint()};$(id).onchange=render}
 $('list').onchange=e=>{index=+e.target.value;render()}
 function show(n){side=n;index=0;render()}
-$('outer').onclick=()=>show(0);$('inner').onclick=()=>show(1)
+// 두 면이 위아래로 함께 보이므로 단추는 그 면으로 옮겨 간다
+$('outer').onclick=()=>{show(0);$('space').scrollTo({top:0,behavior:'smooth'})};$('inner').onclick=()=>{show(1);$('legend').scrollIntoView({block:'start',behavior:'smooth'})}
 $('zoom').onchange=window.onresize=paint
 $('theme').onchange=e=>{remember();doc.theme=e.target.selectedIndex;doc.ink=['#1d1e42','#78384a','#205788'][doc.theme];render()}
 $('ink').onchange=e=>{remember();let c=e.target.value;let [r,g,b]=c.slice(1).match(/../g).map(x=>parseInt(x,16));if(g>r&&g>b){alert('녹색 계열은 사용할 수 없습니다.');render();return}doc.ink=c;doc.customInk=c;render()}
