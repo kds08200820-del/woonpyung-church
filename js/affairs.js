@@ -5413,32 +5413,36 @@ console.log('[affairs.js] v20261125wk1');
         var it = order[i], cur = String(it.detail || '').trim();
         if (!force && cur && (it.rpManual || !it.rpAuto || cur !== it.rpAuto)) return false;
         if (it.detail === s && !it.rpManual) { it.rpAuto = s; return false; }
-        it.detail = s; it.rpAuto = s; delete it.rpManual; return true;
+        it.detail = s; it.rpAuto = s; delete it.rpManual; delete it.rpKey; return true;
       }
       function repMark(it, before) {   // '기도'(모두) 칸의 이름을 손으로 바꾸면 '직접 적음' 표시 — 지우면 다시 명단을 따른다
         if (!it || audOf(it) !== 'all' || ordKey(it.label) !== '기도') return;
         var now = String(it.detail || '').trim(); if (now === String(before || '').trim()) return;
         if (now) it.rpManual = true; else { delete it.rpManual; delete it.rpAuto; }
+        delete it.rpKey;
       }
       function repLine(it) {
         if (!repEdOn()) return '';
-        var d = repEdDate(), p = repPerson(d, it.detail, repManualOf(it)), sched = RepPrayer.scheduled(COMMITTEES, d);
+        var d = repEdDate(), p = repWho(d, it).person, sched = RepPrayer.scheduled(COMMITTEES, d);
+        //   (2026-12-20) 명단과 다른 분이면 기도문 줄 아래에 '명단은 ○○○ · 명단대로' — 예전에는 같은 줄 끝에 붙어 좁은 블록에서 글자가 세로로 섰다
         var fix = sched && String(it.detail || '').trim() && !RepPrayer.samePerson(sched, it.detail)
-          ? ' <button type="button" class="rp-fix" title="봉사위원 명단의 기도자로 바꿉니다" style="border:1px solid #E3D3C4;background:#FBF6F1;color:#9C593C;border-radius:4px;padding:0 6px;font:inherit;font-size:.7rem;cursor:pointer">명단: ' + esc(sched) + '</button>' : '';
-        if (!p) return fix ? '<div class="rp-line" style="margin-top:3px;font-size:.74rem">' + fix + '</div>' : '';
+          ? '<div class="rp-alt" style="margin-top:3px;display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;font-size:.7rem;color:#9C593C"><span style="white-space:nowrap">명단은 ' + esc(sched) + '</span>' +
+            '<button type="button" class="rp-fix" title="봉사위원 명단의 기도자로 되돌립니다 — 기도문은 그대로" style="flex:none;white-space:nowrap;border:1px solid #E3D3C4;background:#FBF6F1;color:#9C593C;border-radius:4px;padding:0 6px;font:inherit;font-size:.7rem;cursor:pointer">명단대로</button></div>' : '';
+        if (!p) return fix;
         var v = REP_ROWS ? repView(d, p, repEdTitle(), repEdScr()) : null;
         var first = !RepPrayer.needsPrayer(p) && !(v && v.saved) ? p + ' — 필요하면 눌러 만드세요'
           : v ? v.text.split('\n').slice(1).join(' ').replace(/\s+/g, ' ').slice(0, 34) + '…' : '불러오는 중…';
         return '<div class="rp-line" style="margin-top:3px;display:flex;align-items:center;gap:6px;min-width:0;font-size:.74rem">' +
           '<button type="button" class="rp-open" title="대표기도문 보기·고치기" style="flex:none;border:1px solid #E3E2DF;background:#FAF9F6;border-radius:4px;padding:1px 7px;font:inherit;font-size:.72rem;cursor:pointer;color:var(--accent,#111111);user-select:none">🙏 대표기도문</button>' +
-          '<span style="color:#898885;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">' + esc(first) + '</span>' + fix + '</div>';
+          '<span style="color:#898885;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">' + esc(first) + '</span></div>' + fix;
       }
       function repWire() {
         Array.prototype.forEach.call(ov.querySelectorAll('.rp-open'), function (b) {
           b.onclick = function (e) {
             e.stopPropagation();
             var i = repItemIdx(), d = repEdDate(); if (i < 0) return;
-            repModal({ date: d, person: repPerson(d, order[i].detail, repManualOf(order[i])), title: repEdTitle(), scripture: repEdScr(), onSaved: function () { if (document.body.contains(ov)) renderOrder(); }, refocus: function () { return ov.querySelector('.rp-open'); } });
+            var w = repWho(d, order[i]);
+            repModal({ date: d, person: w.person, key: w.key, title: repEdTitle(), scripture: repEdScr(), onSaved: function () { if (document.body.contains(ov)) renderOrder(); }, refocus: function () { return ov.querySelector('.rp-open'); } });
           };
         });
         Array.prototype.forEach.call(ov.querySelectorAll('.rp-fix'), function (b) {
@@ -5974,17 +5978,90 @@ console.log('[affairs.js] v20261125wk1');
       // 모두 블록 고치기 — 순서 이름 · 내용(예: 기도하는 분) · 📌 고정
       //   목회 기도·축도(목회자 블록)도 이 창 — 맡은 분(주보에 나가는 내용)과 기도문을 함께 적는다
       //   모두 블록에 예전에 적어 둔 메모·기도문이 있으면 지우지 않도록 그 칸을 보여 준다
+      // 대표기도 칸의 교적부 찾기 — 이름을 적으면 교적(gyojeok)에서 찾아 목록으로, 고르면 교적 매칭키를 둔다.
+      //   같은 이름이 한 분뿐이면 고르지 않아도 이어 준다. 이어진 분이 홈페이지 계정(member_links)과 이어졌는지도 보여 준다.
+      //   돌려주는 gj: { key, roster } — 창의 '확인'이 읽는다
+      function repGjWire(m, it, sched) {
+        var inp = m.querySelector('#spm_detail'), nameOf = RepPrayer.nameOf;
+        var gj = { key: it.rpKey || '', pick: it.rpKey ? nameOf(it.detail) : '', hits: [], q: null, seq: 0, seqA: 0, t: 0, roster: false };
+        function disp(r) { var role = String(r.role || '').trim(); return String(r.name || '').trim() + (/(권사|장로|집사|목사|전도사|권찰|성도)$/.test(role) ? ' ' + role : ''); }
+        function status(t, c) { var e = m.querySelector('#spm_gj_st'); if (e) { e.style.color = c || '#6F6E6B'; e.textContent = t || ''; } }
+        function list(show) {
+          var box = m.querySelector('#spm_gj'); if (!box) return;
+          if (!show || !gj.hits.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+          box.innerHTML = gj.hits.map(function (r, i) {
+            var on = gj.key && r.member_key === gj.key;
+            return '<button type="button" class="spm-gj-i" data-i="' + i + '" style="display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid #F4F3F0;background:' + (on ? '#F4F3F0' : '#fff') + ';padding:7px 10px;font:inherit;font-size:.86rem;cursor:pointer;color:inherit">' +
+              '<span>' + esc(disp(r)) + '</span><span style="color:#A7A6A3;font-size:.76rem;white-space:nowrap">' + esc(r.birth ? String(r.birth).slice(0, 4) + '년생' : '') + '</span></button>';
+          }).join('');
+          box.style.display = '';
+          Array.prototype.forEach.call(box.querySelectorAll('.spm-gj-i'), function (b) {
+            b.onclick = function () {
+              var r = gj.hits[Number(b.dataset.i)]; if (!r) return;
+              inp.value = disp(r); gj.key = r.member_key || ''; gj.pick = nameOf(r.name); gj.q = gj.pick; gj.roster = false;
+              list(false); check(); inp.focus();
+            };
+          });
+        }
+        function check() {   // 지금 적힌 이름이 교적부와 이어졌는지 · 홈페이지 계정이 있는지
+          var nm = nameOf(inp.value); gj.seqA++;
+          if (!nm) { status(''); return; }
+          if (!gj.key) {
+            if (gj.q !== nm) { status('교적부에서 찾는 중…', '#898885'); return; }
+            var ex = gj.hits.filter(function (r) { return nameOf(r.name) === nm; });
+            if (ex.length > 1) { status('교적부에 같은 이름이 ' + ex.length + '분 있습니다 — 아래 목록에서 골라 주세요.', '#9C593C'); list(true); return; }
+            if (!ex.length) { status('교적부에서 찾지 못한 이름입니다 — 순서·주보에는 적은 대로 나가고, 대시보드에는 교적 이름이 같은 분께만 보입니다.', '#9C593C'); return; }
+            if (!ex[0].member_key) { status('교적부에 있는 분입니다.', '#2E6B3A'); return; }
+            gj.key = ex[0].member_key; gj.pick = nm;   /* 같은 이름이 한 분뿐 — 고르지 않아도 잇는다 */
+          }
+          var s0 = gj.seqA, sub = sched && !RepPrayer.samePerson(sched, inp.value);
+          status('교적부와 이어졌습니다 · 홈페이지 계정을 확인하는 중…', '#2E6B3A');
+          api('GET', 'member_links?select=user_id&member_key=eq.' + encodeURIComponent(gj.key) + '&limit=1').then(function (rows) {
+            if (s0 !== gj.seqA || !document.body.contains(m)) return;
+            if (rows && rows.length) status('교적부와 이어졌습니다 · 홈페이지 계정이 있어 대시보드에서 이 주일 기도문을 봅니다' + (sub ? '(그 주일 한 주 전부터)' : '') + '.', '#2E6B3A');
+            else status('교적부와 이어졌습니다 · 홈페이지 계정과 이어져 있지 않아 대시보드에는 보이지 않습니다.', '#9C593C');
+          }).catch(function () { if (s0 === gj.seqA) status('교적부와 이어졌습니다.', '#2E6B3A'); });
+        }
+        function search(show) {
+          var nm = nameOf(inp.value).replace(/[*%,()]/g, ''), s0 = ++gj.seq;
+          if (!nm) { gj.hits = []; gj.q = ''; list(false); check(); return; }
+          api('GET', 'gyojeok?select=name,role,member_key,birth&name=ilike.*' + encodeURIComponent(nm) + '*&order=name.asc&limit=12').then(function (rows) {
+            if (s0 !== gj.seq || !document.body.contains(m)) return;
+            gj.hits = rows || []; gj.q = nm; list(show); check();
+          }).catch(function () {
+            if (s0 !== gj.seq) return;
+            gj.hits = []; gj.q = nm; list(false); status('교적부를 읽지 못했습니다 — 이름은 적은 대로 둡니다.', '#9C593C');
+          });
+        }
+        inp.addEventListener('input', function () {
+          gj.roster = false;
+          if (nameOf(inp.value) !== gj.pick) { gj.key = ''; gj.pick = ''; }
+          clearTimeout(gj.t); gj.t = setTimeout(function () { search(true); }, 250);
+        });
+        var rb = m.querySelector('#spm_roster');
+        if (rb) rb.onclick = function () { inp.value = sched; gj.key = ''; gj.pick = ''; gj.roster = true; search(false); inp.focus(); };
+        if (gj.key) check(); else search(false);
+        return gj;
+      }
+      //   (2026-12-20) 주일 낮 예배 '기도'(대표기도) 칸: 이름을 적으면 교적부에서 찾아 고르게 하고(교적 매칭키 rpKey),
+      //   그분이 홈페이지 계정과 이어져 있는지 알려 준다. 기도자를 바꿔도 그 주일 기도문은 그대로 남는다.
       function sunPubModal(it) {
         var k = ordKey(it.label), m = document.createElement('div'), pas = audOf(it) === 'pastor';
-        var ph = { '기도': '기도하는 분 (예: 홍길동 장로)', '목회기도': '사회자', '헌금': '신령과 진정으로', '축도': '김동석 목사', '소식': '사회자', '신앙고백': '사도신경' }[k] || '이 순서에 적을 내용';
+        var isRep = !pas && k === '기도' && repEdOn() && order.indexOf(it) === repItemIdx(), sched = isRep ? RepPrayer.scheduled(COMMITTEES, repEdDate()) : '';
+        var ph = { '기도': isRep ? '교적부에서 이름을 찾아 고르세요 (예: 홍길동)' : '기도하는 분 (예: 홍길동 장로)', '목회기도': '사회자', '헌금': '신령과 진정으로', '축도': '김동석 목사', '소식': '사회자', '신앙고백': '사도신경' }[k] || '이 순서에 적을 내용';
         var showBody = pas || String(it.body || '').trim();
         m.style.cssText = 'position:fixed;inset:0;background:rgba(23,17,12,.5);z-index:9400;display:flex;align-items:flex-start;justify-content:center;padding:30px 14px;overflow:auto';
         m.innerHTML = '<div style="background:#fff;border-radius:5px;max-width:600px;width:100%;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.3)">' +
           '<h3 style="margin:0 0 12px;color:var(--accent,#111111);font-size:1.05rem">' + esc(it.label || '순서') + (pas ? ' <span style="font-size:.7rem;font-weight:600;color:#555555;border:1px solid #555555;border-radius:4px;padding:0 5px;vertical-align:2px">목회자</span>' : '') + '</h3>' +
           '<label style="display:block;font-size:.8rem;font-weight:700;color:var(--accent,#111111);margin-bottom:4px">순서 이름</label>' +
           '<input type="text" id="spm_label" value="' + esc(it.label || '') + '" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #F4F3F0;border-radius:4px;font:inherit">' +
-          '<label style="display:block;font-size:.8rem;font-weight:700;color:var(--accent,#111111);margin:12px 0 4px">' + (pas ? '맡은 분' : '내용') + '</label>' +
-          '<input type="text" id="spm_detail" value="' + esc(it.detail || '') + '" placeholder="' + esc(ph) + '" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #F4F3F0;border-radius:4px;font:inherit">' +
+          '<label style="display:block;font-size:.8rem;font-weight:700;color:var(--accent,#111111);margin:12px 0 4px">' + (pas ? '맡은 분' : isRep ? '기도하는 분' : '내용') + '</label>' +
+          '<input type="text" id="spm_detail" value="' + esc(it.detail || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #F4F3F0;border-radius:4px;font:inherit">' +
+          (isRep ? '<div id="spm_gj" style="display:none;margin-top:4px;border:1px solid #ECEBE8;border-radius:4px;max-height:210px;overflow:auto"></div>' +
+            '<div id="spm_gj_st" style="font-size:.76rem;margin-top:6px;line-height:1.6;min-height:1.2em"></div>' +
+            (sched ? '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:.78rem;color:#6F6E6B;margin-top:6px">봉사위원 명단: <b style="font-weight:600">' + esc(sched) + '</b>' +
+              '<button type="button" id="spm_roster" class="btn btn-line" style="padding:2px 9px;font-size:.74rem">명단대로</button></div>' : '') +
+            '<div style="font-size:.74rem;color:#898885;margin-top:6px;line-height:1.6">기도자를 바꿔도 이 주일 대표기도문은 그대로 남습니다. 바뀐 분은 대시보드에서 그 주일 한 주 전부터 기도문을 봅니다.</div>' : '') +
           (showBody ? '<label style="display:block;font-size:.8rem;font-weight:700;color:#555555;margin:12px 0 4px">기도문</label>' +
           '<textarea id="spm_body" placeholder="기도문을 적으세요. 오늘의 예배와 발표자 모드의 목회자 화면에 나옵니다." style="width:100%;box-sizing:border-box;min-height:150px;padding:10px 12px;border:1px solid #F4F3F0;border-radius:4px;font:inherit;line-height:1.8;font-family:\'Noto Serif KR\',serif">' + esc(it.body || '') + '</textarea>' : '') +
           '<label style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:.82rem;color:#6F6E6B"><input type="checkbox" id="spm_fixed"' + (it.fixed ? ' checked' : '') + ' style="width:15px;height:15px;accent-color:#111111;margin:0"> 📌 고정 — 다음 주에도 내용까지 그대로</label>' +
@@ -5993,10 +6070,14 @@ console.log('[affairs.js] v20261125wk1');
         function close() { m.remove(); }
         m.querySelector('#spm_cancel').onclick = close;
         m.addEventListener('click', function (e) { if (e.target === m) close(); });
+        var gj = isRep ? repGjWire(m, it, sched) : null;
         m.querySelector('#spm_ok').onclick = function () {
           var lb = m.querySelector('#spm_label').value.trim();
           if (lb) it.label = lb;
-          var was = it.detail; it.detail = m.querySelector('#spm_detail').value.trim(); repMark(it, was);
+          var was = it.detail; it.detail = m.querySelector('#spm_detail').value.trim();
+          if (gj && gj.roster && sched && it.detail === sched) { it.rpAuto = sched; delete it.rpManual; delete it.rpKey; }   /* 명단대로 */
+          else repMark(it, was);
+          if (gj) { if (gj.key && it.detail) it.rpKey = gj.key; else delete it.rpKey; }
           var bd = m.querySelector('#spm_body'); if (bd) it.body = bd.value;
           it.fixed = m.querySelector('#spm_fixed').checked;
           close(); renderOrder(); sunDirty();
@@ -7102,7 +7183,7 @@ console.log('[affairs.js] v20261125wk1');
           file_url: ov.querySelector('#se_file').value || null,
           gyodok: ov.querySelector('#se_gyodok_v').value || null,
           hymns: ov.querySelector('#se_hymns_v').value || null,
-          worship_order: (order.length ? JSON.stringify(order.map(function (o) { return { label: o.label, detail: o.detail, url: o.url || '', hno: o.hno, items: (function () { var it = normItems(o.items || o.jnos); return it.length ? it : undefined; })(),   /* 저장할 때 옛 번호도 모두의 찬양 번호로 */ body: o.body || '', fixed: !!o.fixed, noexport: !!o.noexport, images: (o.images && o.images.length) ? o.images : undefined, aud: sunAudOut(o), sermon_id: o.sermon_id || undefined, rpManual: o.rpManual ? true : undefined, rpAuto: o.rpAuto || undefined }; })) : null),
+          worship_order: (order.length ? JSON.stringify(order.map(function (o) { return { label: o.label, detail: o.detail, url: o.url || '', hno: o.hno, items: (function () { var it = normItems(o.items || o.jnos); return it.length ? it : undefined; })(),   /* 저장할 때 옛 번호도 모두의 찬양 번호로 */ body: o.body || '', fixed: !!o.fixed, noexport: !!o.noexport, images: (o.images && o.images.length) ? o.images : undefined, aud: sunAudOut(o), sermon_id: o.sermon_id || undefined, rpManual: o.rpManual ? true : undefined, rpAuto: o.rpAuto || undefined, rpKey: o.rpKey || undefined }; })) : null),
           // 설교 매니저 확장(supabase/sermons_manager.sql): 시리즈·키워드·요약·상태
           series: seriesArr.length ? seriesArr.join(', ') : null,
           keywords: (function () { var el = ov.querySelector('#se_keywords'); if (!el) return null; var a = el.value.split(',').map(function (t) { return t.trim(); }).filter(Boolean).slice(0, 3); return a.join(', ') || null; })(),
@@ -7143,8 +7224,8 @@ console.log('[affairs.js] v20261125wk1');
             if (editSeq === seq0) dirty = false;   // 요청 중에 또 고쳤으면 아직 미저장 상태로 둔다
             // 주일 낮 예배를 저장하면 그 주 대표기도문(권사님 차례, 자동)도 이 설교 제목·본문으로 맞춘다 (2026-11-14) — 실패해도 저장은 그대로
             if (data.service === REP_SVC && data.sermon_date && repOk()) {
-              var ri = repItemIdx();
-              repSync(data.sermon_date, repPerson(data.sermon_date, ri >= 0 ? order[ri].detail : '', ri >= 0 && repManualOf(order[ri])), data.title || '', data.scripture || '')
+              var ri = repItemIdx(), rw = repWho(data.sermon_date, ri >= 0 ? order[ri] : null);
+              repSync(data.sermon_date, rw.person, data.title || '', data.scripture || '', rw.key)
                 .then(function (ch) { if (ch && document.body.contains(ov)) renderOrder(); });
             }
             return rows;
@@ -10329,11 +10410,19 @@ console.log('[affairs.js] v20261125wk1');
   //  장로님 차례는 기도문을 만들지 않는다. 자동(auto)은 절기·설교·명단이 바뀌면 다시 맞추고,
   //  목사님이 고친 것(edit)·문서에서 넣은 것(import)은 기도자가 같으면 그대로 둔다. 권사님은 대시보드에서 자기 것을 본다(my_rep_prayers).
   //  표가 없으면(SQL 실행 전) 화면에만 보이고 저장하지 않는다.
-  var REP_SVC = '주일 낮 예배', REP_ROWS = null, repRowsP = null, repNoTable = false;
+  //  (2026-12-20) 기도자를 바꿔도 기도문은 '그 주일의 기도문'으로 남는다 — 기도자 이름만 바뀌고, 자동 기도문은 처음 만든 이름(gen_person)으로
+  //  같은 글을 다시 만든다. 기도자를 교적부에서 고르면 교적 매칭키(person_key)를 함께 둬 대시보드가 그분께 보여 준다(supabase/20261220_0550).
+  var REP_SVC = '주일 낮 예배', REP_ROWS = null, repRowsP = null, repNoTable = false, repNewCols = true;
   function repOk() { return !!window.RepPrayer; }
   function repLoadRows(force) {
     if (repRowsP && !force) return repRowsP;
-    repRowsP = api('GET', 'worship_prayers?select=sdate,person,body,source,variant,updated_at&service=eq.' + encodeURIComponent(REP_SVC) + '&order=sdate.desc')
+    function get(cols) { return api('GET', 'worship_prayers?select=' + cols + '&service=eq.' + encodeURIComponent(REP_SVC) + '&order=sdate.desc'); }
+    var base = 'sdate,person,body,source,variant,updated_at';
+    repRowsP = (repNewCols ? get(base + ',gen_person,person_key') : get(base))
+      .catch(function (e) {   // SQL 20261220_0550 전: 새 칼럼이 없으면 옛 칼럼만 읽는다(기도자를 바꾸면 예전처럼 새 이름으로 다시 만든다)
+        if (repNewCols && /42703|gen_person|person_key/i.test((e && e.message) || '')) { repNewCols = false; return get(base); }
+        throw e;
+      })
       .then(function (rows) { REP_ROWS = rows || []; repNoTable = false; return REP_ROWS; })
       .catch(function (e) { REP_ROWS = []; repNoTable = /42P01|PGRST205|does not exist|schema cache|Could not find the table/i.test((e && e.message) || ''); return REP_ROWS; });
     return repRowsP;
@@ -10346,53 +10435,84 @@ console.log('[affairs.js] v20261125wk1');
   //   직접 적은 것으로 본다: rpManual 표시가 있거나, 명단에서 채운 표시(rpAuto)가 없는 옛 순서에 직분 붙은 이름이 적혀 있을 때
   //   (2026-11-28 고치기 전에 칸에 적어 둔 이름도 따르게 — 그 뒤 명단이 바뀌었으면 '명단:' 단추로 되돌린다)
   function repManualOf(it) { var d = String((it && it.detail) || '').trim(); return !!(it && d && (it.rpManual || (!it.rpAuto && REP_TITLED.test(d)))); }
+  //   (2026-12-20) 손으로 적은 이름(rpManual)은 직분이 없어도 따른다 — 예전에는 '조혜영'처럼 직분 없이 적으면 명단의 기도자로 돌아갔다
   function repPerson(date, detail, manual) {
     detail = String(detail || '').trim();
-    if (manual && REP_TITLED.test(detail)) return detail;
+    if (manual && detail) return detail;
     var p = repOk() ? RepPrayer.scheduled(COMMITTEES, date) : ''; if (p) return p;
     return REP_TITLED.test(detail) ? detail : '';
   }
+  // '기도' 칸의 기도자와 교적 매칭키(교적부에서 골랐을 때만) — { person, key }
+  function repWho(date, it) {
+    var p = repPerson(date, it ? it.detail : '', !!it && repManualOf(it));
+    var k = it && it.rpKey && p && RepPrayer.samePerson(p, it.detail) ? String(it.rpKey) : '';
+    return { person: p, key: k };
+  }
   // 그 주일 설교의 예배 순서 '기도'(모두) 칸을 보고 정한 기도자 — 순서가 없으면 명단
-  function repPersonOf(rows, date) {
+  function repWhoOf(rows, date) {
     for (var i = 0; i < (rows || []).length; i++) {
       var r = rows[i]; if (r.service !== REP_SVC || fmtD(r.sermon_date) !== date || !r.worship_order) continue;
       var wo = []; try { wo = typeof r.worship_order === 'string' ? JSON.parse(r.worship_order || '[]') : (r.worship_order || []); } catch (e) { wo = []; }
-      for (var j = 0; j < (wo || []).length; j++) { var it = wo[j]; if (it && audOf(it) === 'all' && ordKey(it.label) === '기도') return repPerson(date, it.detail, repManualOf(it)); }
+      for (var j = 0; j < (wo || []).length; j++) { var it = wo[j]; if (it && audOf(it) === 'all' && ordKey(it.label) === '기도') return repWho(date, it); }
     }
-    return repPerson(date, '', false);
+    return repWho(date, null);
   }
+  function repPersonOf(rows, date) { return repWhoOf(rows, date).person; }
   function repAuto(date, person, title, scripture, variant) { return RepPrayer.generate({ date: date, person: person, title: title, scripture: scripture, variant: variant || 0, history: repHistory(person) }); }
-  // 보여 줄 기도문 — 같은 기도자의 고친 것·가져온 것이면 그것, 아니면 자동(저장된 변형 번호로 다시 만든 글)
-  function repView(date, person, title, scripture) {
-    var row = repRow(date), mine = row && RepPrayer.samePerson(row.person, person) && String(row.body || '').trim();
-    if (mine && row.source !== 'auto') return { text: row.body, source: row.source, variant: row.variant || 0, saved: true };
-    var v = mine ? (row.variant || 0) : 0, t = repAuto(date, person, title, scripture, v);
-    return { text: t, source: 'auto', variant: v, saved: !!(mine && row.body === t) };
+  // 자동 기도문을 만든 이름 — 기도자가 바뀌어도 이 이름으로 같은 글을 다시 만든다(옛 줄은 person)
+  function repGenOf(row, person) {
+    var has = row && String(row.body || '').trim();
+    return (has && (String(row.gen_person || '').trim() || String(row.person || '').trim())) || person;
   }
-  function repSave(date, person, body, source, variant) {
+  // 보여 줄 기도문 — 그 주일에 저장된 기도문이 있으면 기도자가 바뀌었어도 그 글(고친 것·가져온 것은 그대로,
+  //   자동은 처음 만든 이름·변형 번호로 다시 만든 글 — 설교 제목·본문이 바뀌면 따라간다). 없으면 지금 기도자로 자동
+  //   (2026-12-20 담임목사 지시 "기도문은 기도문대로 저장, 명단은 바뀔 수 있어야")
+  function repView(date, person, title, scripture) {
+    var row = repRow(date), has = row && String(row.body || '').trim();
+    if (has && !repNewCols && !RepPrayer.samePerson(row.person, person)) has = false;   /* SQL 전: 처음 만든 이름을 둘 곳이 없어 예전처럼 */
+    var gen = has ? repGenOf(row, person) : person;
+    if (has && row.source !== 'auto') return { text: row.body, source: row.source, variant: row.variant || 0, saved: true, gen: gen };
+    var v = has ? (row.variant || 0) : 0, t = repAuto(date, gen, title, scripture, v);
+    return { text: t, source: 'auto', variant: v, saved: !!(has && row.body === t), gen: gen };
+  }
+  function repSave(date, person, body, source, variant, gen, key) {
     if (repNoTable) return Promise.reject(new Error('SQL 실행 필요 (supabase/20261114_0930_worship_rep_prayers.sql)'));
-    var row = repRow(date);
-    if (row && row.person === person && row.body === body && row.source === source && (row.variant || 0) === (variant || 0)) return Promise.resolve(false);
+    var row = repRow(date), g = String(body || '').trim() ? (gen || person) : null, k = key || null;
+    if (row && row.person === person && row.body === body && row.source === source && (row.variant || 0) === (variant || 0) &&
+      (!repNewCols || ((row.gen_person || null) === g || (!row.gen_person && g === row.person)) && (row.person_key || null) === k)) return Promise.resolve(false);
     var data = { sdate: date, service: REP_SVC, person: person, body: body, source: source, variant: variant || 0, updated_at: new Date().toISOString() };
+    if (repNewCols) { data.gen_person = g; data.person_key = k; }
     return api('POST', 'worship_prayers?on_conflict=sdate,service', data, 'resolution=merge-duplicates,return=minimal').then(function () {
       if (REP_ROWS) { var r = repRow(date); if (r) Object.assign(r, data); else REP_ROWS.unshift(data); }
       return true;
     });
   }
-  // 자동 기도문 맞추기 — 권사님 차례만, 고친 것·가져온 것은 건드리지 않는다. 실패는 조용히
-  //   (2026-11-28) 기도자가 권사님이 아니게 바뀌었는데 예전 기도자의 '자동' 기도문이 남아 있으면 비워 둔다(새 기도자 이름으로) —
-  //   예전 기도자의 대시보드에 남의 주일 기도문이 뜨지 않게. 고친 것·가져온 것은 지우지 않는다.
-  function repSync(date, person, title, scripture) {
+  // 그 주일 기도문 줄 맞추기 — 실패는 조용히. key: 교적부에서 고른 기도자의 매칭키
+  //   · 기도문이 있으면 글은 그대로 두고 기도자(이름·키)만 바꾼다. 자동이면 설교 제목·본문에 맞춰 같은 이름으로 다시 만든다.
+  //     → 예전 기도자의 대시보드에서는 빠지고, 바뀐 분의 대시보드에 그 주일 한 주 전부터 보인다(my_rep_prayers, 2026-12-20)
+  //   · 기도문이 없고 권사님이면 자동 기도문을 만든다(장로님은 만들지 않는다)
+  //   · 기도문 없이 명단과 다른 분으로 바뀌면 빈 줄을 남겨 명단의 예전 기도자 대시보드에서 빠지게 한다(2026-11-28)
+  //   · SQL 20261220_0550 전에는 예전처럼: 다른 기도자의 자동 기도문은 새 이름으로 다시 만들거나(권사님) 비운다(그 밖)
+  function repSync(date, person, title, scripture, key) {
     if (!repOk() || !date || !person) return Promise.resolve(false);
-    if (!RepPrayer.needsPrayer(person)) return repLoadRows().then(function () {
-      var row = repRow(date);
-      if (repNoTable || !row || RepPrayer.samePerson(row.person, person) || row.source !== 'auto' || !String(row.body || '').trim()) return false;
-      return repSave(date, person, '', 'auto', 0);
-    }).catch(function () { return false; });
     return repLoadRows().then(function () {
       if (repNoTable) return false;
-      var v = repView(date, person, title, scripture);
-      return v.source === 'auto' && !v.saved ? repSave(date, person, v.text, 'auto', v.variant) : false;
+      var row = repRow(date), has = row && String(row.body || '').trim();
+      var k = key || (row && row.person_key && RepPrayer.samePerson(row.person, person) ? row.person_key : '') || '';
+      var same = row && row.person === person && (!repNewCols || String(row.person_key || '') === k);
+      if (!repNewCols) {
+        if (!RepPrayer.needsPrayer(person)) return has && !RepPrayer.samePerson(row.person, person) && row.source === 'auto' ? repSave(date, person, '', 'auto', 0) : false;
+        var o = repView(date, person, title, scripture);
+        return o.source === 'auto' && !o.saved ? repSave(date, person, o.text, 'auto', o.variant) : false;
+      }
+      if (has) {
+        var v = repView(date, person, title, scripture);
+        if (v.source === 'auto' && !v.saved) return repSave(date, person, v.text, 'auto', v.variant, v.gen, k);
+        return same ? false : repSave(date, person, row.body, row.source, row.variant || 0, v.gen, k);   /* 기도자만 바뀜 — 기도문은 그대로 */
+      }
+      if (RepPrayer.needsPrayer(person)) { var a = repView(date, person, title, scripture); return repSave(date, person, a.text, 'auto', a.variant, person, k); }
+      if (row ? !same : !RepPrayer.samePerson(RepPrayer.scheduled(COMMITTEES, date), person)) return repSave(date, person, '', 'auto', 0, '', k);
+      return false;
     }).catch(function () { return false; });
   }
   function repSermonOf(rows, date) {
@@ -10406,8 +10526,8 @@ console.log('[affairs.js] v20261125wk1');
     return repCom().then(function () { return repLoadRows(true); }).then(function () {
       if (repNoTable) return;
       return repSundays(8).reduce(function (pr, sd) {
-        var p = repPersonOf(rows, sd), sm = repSermonOf(rows, sd);
-        return pr.then(function () { return repSync(sd, p, sm.title, sm.scripture); });
+        var w = repWhoOf(rows, sd), sm = repSermonOf(rows, sd);
+        return pr.then(function () { return repSync(sd, w.person, sm.title, sm.scripture, w.key); });
       }, Promise.resolve());
     }).catch(function () { });
   }
@@ -10439,10 +10559,10 @@ console.log('[affairs.js] v20261125wk1');
     ov.addEventListener('click', function (e) { if (down && e.target === ov) tryClose(); down = false; });
     return { close: close, tryClose: tryClose };
   }
-  // 대표기도문 창 — o: { date, person, title, scripture, onSaved }
+  // 대표기도문 창 — o: { date, person, key, title, scripture, onSaved }
   function repModal(o) {
     if (!repOk()) { alert('기도문 모듈(rep-prayer.js)을 불러오지 못했습니다. 새로고침해 주세요.'); return; }
-    var ov = document.createElement('div'), st = { source: 'auto', variant: 0, loaded: '', saved: false }, busy = false;
+    var ov = document.createElement('div'), st = { source: 'auto', variant: 0, loaded: '', saved: false, gen: o.person }, busy = false;
     var tags = RepPrayer.occasionTags(o.date).slice(0, 6); if (o.title) tags.push('설교 「' + o.title + '」');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(23,17,12,.5);z-index:9650;display:flex;align-items:flex-start;justify-content:center;padding:30px 14px;overflow:auto';
     ov.innerHTML = '<div class="rp-box" style="background:#fff;border-radius:4px;max-width:680px;width:100%;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.3)">' +
@@ -10471,19 +10591,19 @@ console.log('[affairs.js] v20261125wk1');
     repLoadRows(true).then(function () {
       if (!document.body.contains(ov)) return;
       var v = repView(o.date, o.person, o.title, o.scripture);
-      st.source = v.source; st.variant = v.variant; st.saved = v.saved; ta.value = st.loaded = v.text;
+      st.source = v.source; st.variant = v.variant; st.saved = v.saved; st.gen = v.gen || o.person; ta.value = st.loaded = v.text;
       ta.disabled = false; paint(); ta.focus(); try { ta.setSelectionRange(0, 0); } catch (e) { } ta.scrollTop = 0;
       if (repNoTable) { msg('저장하려면 먼저 supabase/20261114_0930_worship_rep_prayers.sql 을 실행해야 합니다.', '#A33A2A'); q('.rp-save').disabled = true; }
     });
-    q('.rp-new').onclick = function () { st.variant = (st.variant || 0) + 1; st.source = 'auto'; st.saved = false; ta.value = repAuto(o.date, o.person, o.title, o.scripture, st.variant); paint(); };
-    q('.rp-auto').onclick = function () { st.variant = 0; st.source = 'auto'; st.saved = false; ta.value = repAuto(o.date, o.person, o.title, o.scripture, 0); paint(); };
+    q('.rp-new').onclick = function () { st.variant = (st.variant || 0) + 1; st.source = 'auto'; st.saved = false; ta.value = repAuto(o.date, st.gen, o.title, o.scripture, st.variant); paint(); };
+    q('.rp-auto').onclick = function () { st.variant = 0; st.source = 'auto'; st.saved = false; ta.value = repAuto(o.date, st.gen, o.title, o.scripture, 0); paint(); };
     q('.rp-save').onclick = function () {
       if (busy || ta.disabled) return;
       var body = ta.value.replace(/\s+$/, ''), b = this;
       if (!body.trim()) { msg('기도문이 비어 있습니다.', '#A33A2A'); return; }
-      var src = body === repAuto(o.date, o.person, o.title, o.scripture, st.variant) ? 'auto' : 'edit';
+      var src = body === repAuto(o.date, st.gen, o.title, o.scripture, st.variant) ? 'auto' : 'edit';
       busy = true; b.disabled = true; b.textContent = '저장 중…'; msg('');
-      repSave(o.date, o.person, body, src, st.variant).then(function () {
+      repSave(o.date, o.person, body, src, st.variant, st.gen, o.key || '').then(function () {
         st.source = src; st.saved = true; st.loaded = ta.value; paint(); msg('저장했습니다.', 'green');
         if (o.onSaved) o.onSaved();
       }).catch(function (e) { msg('저장 실패: ' + e.message, '#A33A2A'); })
@@ -10493,23 +10613,24 @@ console.log('[affairs.js] v20261125wk1');
   // 예배 매니저 목록 위 '대표기도' — 다가오는 6주의 기도자와 기도문
   function repCard(box, rows) {
     if (!box || !repOk()) return;
-    var list = repSundays(6).map(function (sd) { return { date: sd, person: repPersonOf(rows, sd), sm: repSermonOf(rows, sd) }; });
+    var list = repSundays(6).map(function (sd) { var w = repWhoOf(rows, sd); return { date: sd, person: w.person, key: w.key, sm: repSermonOf(rows, sd) }; });
     box.innerHTML = '<div class="fin-card rp-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b style="color:var(--accent,#111111)">대표기도</b>' +
       '<button type="button" class="btn btn-line rp-import" style="padding:5px 11px;font-size:.8rem">기도문 문서 넣기</button></div>' +
       (repNoTable ? '<div style="font-size:.8rem;color:#A33A2A;margin-bottom:6px">저장하려면 supabase/20261114_0930_worship_rep_prayers.sql 실행이 필요합니다.</div>' : '') +
       list.map(function (x, i) {
-        var r = repRow(x.date), st;
+        var r = repRow(x.date), has = r && String(r.body || '').trim() && (repNewCols || RepPrayer.samePerson(r.person, x.person)), st;
+        var sched = RepPrayer.scheduled(COMMITTEES, x.date), alt = x.person && sched && !RepPrayer.samePerson(sched, x.person);
         if (!x.person) st = '<span style="font-size:.78rem;color:#A7A6A3">봉사위원 명단에 없음</span>';
-        else if (!RepPrayer.needsPrayer(x.person) && !(r && RepPrayer.samePerson(r.person, x.person) && String(r.body || '').trim()))
+        else if (!RepPrayer.needsPrayer(x.person) && !has)
           st = '<button type="button" class="btn btn-line rp-open-i" data-i="' + i + '" style="padding:3px 10px;font-size:.78rem">기도문 만들기</button><span style="font-size:.72rem;color:#A7A6A3">필요할 때만</span>';
         else st = '<button type="button" class="btn btn-line rp-open-i" data-i="' + i + '" style="padding:3px 10px;font-size:.78rem">기도문 보기</button>' +
-          '<span style="font-size:.72rem;color:#898885">' + ((r && RepPrayer.samePerson(r.person, x.person) && { edit: '고침', import: '문서' }[r.source]) || '자동') + '</span>';
+          '<span style="font-size:.72rem;color:#898885">' + ((has && { edit: '고침', import: '문서' }[r.source]) || '자동') + '</span>';
         return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #F4F3F0;flex-wrap:wrap">' +
           '<span style="min-width:128px;font-size:.84rem">' + esc(x.date.slice(5).replace('-', '/')) + ' <span style="color:#898885">' + esc(RepPrayer.sundayLabel(x.date)) + '</span></span>' +
-          '<b style="min-width:96px;font-size:.88rem">' + esc(x.person || '—') + '</b>' + st + '</div>';
+          '<b style="min-width:96px;font-size:.88rem">' + esc(x.person || '—') + (alt ? ' <span style="font-weight:400;font-size:.72rem;color:#9C593C">(명단 ' + esc(sched) + ')</span>' : '') + '</b>' + st + '</div>';
       }).join('') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('.rp-open-i'), function (b) {
-      b.onclick = function () { var x = list[Number(b.dataset.i)]; repModal({ date: x.date, person: x.person, title: x.sm.title, scripture: x.sm.scripture, onSaved: function () { repCard(box, rows); }, refocus: function () { return box.querySelector('.rp-open-i[data-i="' + b.dataset.i + '"]'); } }); };
+      b.onclick = function () { var x = list[Number(b.dataset.i)]; repModal({ date: x.date, person: x.person, key: x.key, title: x.sm.title, scripture: x.sm.scripture, onSaved: function () { repCard(box, rows); }, refocus: function () { return box.querySelector('.rp-open-i[data-i="' + b.dataset.i + '"]'); } }); };
     });
     box.querySelector('.rp-import').onclick = function () { repImport(function () { repLoadRows(true).then(function () { repCard(box, rows); }); }); };
   }
