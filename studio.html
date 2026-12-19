@@ -7,8 +7,8 @@
 <header><b>✝　운평장로교회　<span style="font-weight:400">주보 편집실</span></b><button id="openBtn">주보 JSON 열기</button><input type=file hidden id="file" accept=".json"><button id="save">작업 저장</button><button id="printBtn" class="on">PDF 저장</button></header>
 <nav><button id="outer">겉면</button><button id="inner">안쪽면</button>　<select id="theme"><option>남색 · 클래식</option><option>포도주 · 명조</option><option>바다 · 모던</option></select><input id="ink" type="color" title="테마 색상"><button id="add">＋ 글상자</button><button id="undo">↶ 되돌리기</button><select id="zoom"><option value="0">화면 맞춤</option><option>75%</option><option>100%</option><option>125%</option></select></nav>
 <main><section id="space"><span id="legend"></span><span id="status"></span><div id="stage"></div><small>380 × 210 mm　 /　점선은 접는 위치입니다. 글상자를 끌어 이동하고 오른쪽 아래 모서리로 크기를 조절하세요.</small></section>
-<aside><button class="on" id="weekly" style="width:100%">표지 말씀 그림 교체</button><input hidden type="file" id="weeklyFile" accept="image/png,image/jpeg,image/webp"><small style="display:block;margin:7px 0 15px">PNG · JPG · WebP　권장 비율 5.5:1<br>전체 맞춤 · 녹색 자동 보정</small><details open><summary>홈페이지 자료 가져오기</summary><input type=date id="date"><input id="url" placeholder="API 주소 (선택) · {date}" type=url><button id="fetchBtn">선택한 주일 자료 적용</button></details><hr>
-<select id="list"></select><div id="fields"><button id="replace">원본 구역을 글상자로 교체</button><div id="editing"><label>제목<input id="title"></label>본문<textarea id="text"></textarea></div><div class="grid" id="numbers"></div><select id="align"><option value="left">왼쪽 정렬</option><option value="center">가운데 정렬</option><option value="right">오른쪽 정렬</option></select><button id="remove">상자 삭제</button> <button id="flip">반대 면으로</button>
+<aside><button class="on" id="weekly" style="width:100%">표지 말씀 그림 교체</button><input hidden type="file" id="weeklyFile" accept="image/png,image/jpeg,image/webp"><small style="display:block;margin:7px 0 15px">PNG · JPG · WebP　권장 비율 5.5:1<br>전체 맞춤 · 녹색 자동 보정</small><details open><summary>주보 날짜 및 자료</summary><input type=date id="date"><div id="sync" hidden><button id="pull">설교관리에서 다시 불러오기</button><p id="result" aria-live="polite"></p></div><input id="url" placeholder="API 주소 (선택) · {date}" type=url><button id="fetchBtn">게시 주보 전체 불러오기</button></details><hr>
+<select id="list"></select><div id="fields"><button id="replace">원본 글 편집으로 전환</button><div id="editing"><label>제목<input id="title"></label>본문<textarea id="text"></textarea></div><div class="grid" id="numbers"></div><select id="align"><option value="left">왼쪽 정렬</option><option value="center">가운데 정렬</option><option value="right">오른쪽 정렬</option></select><button id="remove">상자 삭제</button> <button id="flip">반대 면으로</button>
 <details id="ai" hidden><summary>AI 문장 편집</summary><small>선택한 본문과 요청이 외부 AI에 전송됩니다. 개인정보는 제외하세요.</small><select id="model"><option>Claude</option><option>Codex</option></select><input id="instruction" value="맞춤법을 고쳐 주세요"><button id="ask">전송하고 제안 받기</button><textarea id="answer"></textarea><button id="apply">제안 적용</button></details></div></aside></main><div id="prints"></div>
 <script src="pdf-lib.min.js"></script><script src="html2canvas.min.js"></script><script>
 const $=id=>document.getElementById(id), local=document.documentElement.dataset.local==='1'
@@ -64,7 +64,7 @@ if(![0,1,2].includes(d.theme)||!/^#[0-9a-f]{6}$/i.test(d.ink)||d.pages.length!==
 remember();doc=d;if(d.date)$('date').value=d.date;show(0)}catch{alert('작업 파일을 확인하세요.')}e.target.value=''}
 function prepare(){$('prints').replaceChildren(...doc.pages.map(p=>sheet(p,false)))}
 window.onbeforeprint=prepare
-$('replace').onclick=()=>{if(!confirm('해당 구역의 그림을 지우고 제목만 남깁니다. 계속할까요?'))return;remember();delete current().pic;render()}
+$('replace').onclick=()=>{if(!confirm('원본 모양을 해제하고 추출된 글을 편집합니다. 계속할까요?'))return;remember();delete current().pic;render()}
 async function outputPDF(){
  const btn=$('printBtn');btn.disabled=true;btn.textContent='PDF 제작 중…'
  const host=$('prints');prepare();Object.assign(host.style,{display:'block',position:'absolute',left:'0',top:'110vh'})
@@ -95,11 +95,13 @@ let res=await fetch(url,{headers,credentials:'omit',signal:AbortSignal.timeout(1
 if(!res.ok)throw Error('HTTP '+res.status)
 let data=await res.json(),r=Array.isArray(data)?data.find(x=>x.bdate===date):data
 if(!r||!r.data||r.bdate&&r.bdate!==date)throw Error('선택한 날짜의 자료가 없습니다.')
+applyRecord(r,date)
+}catch(e){alert('불러오기 실패 · '+e.message)}}
+function applyRecord(r,date){
 let d=r.data,values={cover:join('주일예배　'+date,d.headline,r.title,r.scripture,r.preacher),book:join(d.column_title,d.column_body),news:d.notices||'',order:join(r.title,r.scripture,r.preacher,' ',...(d.order||[]).filter(o=>!o.spacer).map(o=>[o.name,o.detail].filter(Boolean).join('　·　'))),wed:join(d.wed_series,d.wed_title,d.wed_dateline),dawn:join(d.dawn,d.qt),offering:Object.entries(d.offering||{}).map(([k,v])=>k+'　'+v).join('\n'),service:d.service||''}
 if(doc.pages.flat().some(b=>b.pic&&!b.fixed)){alert('원본 구역을 사용 중입니다. 새 창에서 기본 양식으로 자료를 가져오세요.');return}
 if(!confirm(date+' 주보의 기본 상자 본문을 교체합니다. 자료가 없는 항목은 비워집니다.'))return
-remember();for(let b of doc.pages.flat())if(Object.hasOwn(values,b.key))b.text=String(values[b.key]);doc.date=date;render()
-}catch(e){alert('불러오기 실패 · '+e.message)}}
+remember();for(let b of doc.pages.flat())if(Object.hasOwn(values,b.key))b.text=String(values[b.key]);doc.date=date;$('date').value=date;render()}
 window.addEventListener('beforeunload',e=>{if(historyStack.length){e.preventDefault();e.returnValue=true}})
 let target
 $('ask').onclick=async()=>{let b=current();$('ask').disabled=true;target=null;$('answer').value='처리 중…'
@@ -131,6 +133,43 @@ $('weeklyFile').onchange=async e=>{
  Object.assign(b,{weekly:true,pic:c.toDataURL(),key:'art',text:''})
  side=n;index=page().indexOf(b);render()
  }catch(err){alert('그림을 열지 못했습니다. '+err.message)}
+}
+function connectSermons(read){
+ $('sync').hidden=false;$('url').hidden=true
+ const dt=new Date(Date.now()+32400000);dt.setUTCDate(dt.getUTCDate()+(7-dt.getUTCDay())%7)
+ $('date').value=dt.toISOString().slice(0,10)
+ let seq=0
+ async function sync(){
+  const id=++seq,date=$('date').value,initial=doc,changes=historyStack.length
+  const status=$('result');status.textContent='설교관리 조회 중…'
+  try{
+   const rows=await read(date)
+   if(id!==seq||date!==$('date').value||initial!==doc)return
+   const sun=rows.filter(r=>r.service==='주일 낮 예배'&&r.date===date)
+   if(!sun.length)throw Error('주일 낮 예배 설교가 없습니다. 기존 내용은 유지됩니다.')
+   if(sun.length>1)throw Error('같은 날짜의 주일 낮 예배가 여러 건입니다. 설교관리를 확인하세요.')
+   if(historyStack.length!==changes){status.textContent='편집 중입니다. 다시 불러오세요.';return}
+   const r=sun[0],wed=rows.find(x=>x.service==='수요기도회')
+   const lines=r.order.map((x,i)=>String(i+1).padStart(2,'0')+'　'+x)
+   const values={order:join(r.title,[r.scripture,r.preacher].filter(Boolean).join(' · '),' ',...lines),cover:join('주일예배　'+date,r.title,r.scripture,r.preacher)}
+   if(wed)values.wed=join(wed.title,wed.scripture,wed.preacher)
+   const daily=rows.filter(x=>['새벽기도','매일 QT'].includes(x.service))
+   if(daily.length)values.dawn=daily.map(x=>[x.date.slice(5),x.service,x.scripture||x.title].join('　')).join('\n')
+   remember()
+   for(const b of doc.pages.flat()){
+    const key=({'주일 낮 예배':'order','수요기도회':'wed','새벽기도회 및 QT':'dawn','표지 본문':'cover'})[b.title]||b.key
+    if(!Object.hasOwn(values,key))continue
+    if(b.pic){delete b.pic;b.key=key;b.x+=5;b.w-=10;if(key==='cover')b.title='운평장로교회'}
+    b.text=values[key]
+    if(key==='order'){b.size=10;b.line=1.55}
+   }
+   doc.date=date;show(1)
+   const ord=page().findIndex(b=>b.key==='order')
+   if(ord>=0){index=ord;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}}
+   status.textContent=date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(!wed||!daily.length?' · 자료가 없는 기도회는 기존 내용 유지':'')
+  }catch(e){if(id===seq)status.textContent=e.message}
+ }
+ $('date').onchange=sync;$('pull').onclick=sync;sync()
 }
 function loadOriginal(d){doc=d;side=0;index=0;$('date').value=d.date;render()}
 render()

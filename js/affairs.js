@@ -10707,13 +10707,27 @@ console.log('[affairs.js] v20261125wk1');
   }
 
   function renderBulletinAdmin(panel) {
-    panel.innerHTML =
-      '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">' +
-      '<div><h3 style="margin:0 0 4px;color:var(--accent,#111111)">주보 제작</h3><p style="margin:0;color:var(--ink-soft,#898885);font-size:.9rem">설교목록에서 <b>다음 주 설교</b>를 불러와 채우고, <b>게시</b>하면 홈페이지 주보란에 자동 반영됩니다. (인쇄는 금액 포함, 홈페이지는 금액 제외)</p></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-line" href="ss-bulletin.html" target="_blank" rel="noopener" style="white-space:nowrap">🧒 주일학교 주보</a><button class="btn btn-solid" id="bt_new" style="white-space:nowrap">🖨 주보 제작</button></div></div></div>' +
-      '<div id="bt_list"><p class="qt-loading">불러오는 중…</p></div>';
-    panel.querySelector('#bt_new').onclick = function () { bulletinEditor({}); };
-    loadBulletinList(panel);
+    panel.innerHTML = '<div style="display:flex;gap:16px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><strong>주보제작</strong><button type="button" id="bt_full" class="btn btn-line">전체 화면</button><button type="button" class="btn btn-line" id="bt_publish">홈페이지 게시 관리</button><a href="ss-bulletin.html" target="_blank" rel="noopener">주일학교 주보</a></div><iframe id="bt_studio" title="주보 편집실" allowfullscreen style="display:block;width:100%;height:calc(100vh - 170px);min-height:700px;border:1px solid #ddd;background:white"></iframe><details id="bt_history"><summary style="padding:18px;cursor:pointer">기존 주보 및 게시 내역</summary><div id="bt_list"></div></details>';
+    var frame=panel.querySelector('#bt_studio');
+    panel.querySelector('#bt_full').onclick=function(){frame.requestFullscreen();};
+    panel.querySelector('#bt_publish').onclick=function(){bulletinEditor({});};
+    panel.querySelector('#bt_history').ontoggle=function(){if(this.open)loadBulletinList(panel);};
+    frame.onload=function(){
+      if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons);
+    };
+    frame.src='studio.html?v=20261220mgr2';
+  }
+  async function readBulletinSermons(date){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T00:00:00').getDay()!==0)throw Error('주일 날짜를 선택하세요.');
+    var rows=await api('GET','sermons?select=sermon_date,service,title,scripture,preacher,worship_order&sermon_date=gte.'+date+'&sermon_date=lte.'+addDays(date,6)+'&order=sermon_date.asc,id.asc');
+    return rows.map(function(r){
+      var items=r.service==='주일 낮 예배' ? r.worship_order||[] : [];
+      if(typeof items==='string')items=JSON.parse(items);
+      return {service:r.service,date:r.sermon_date,title:r.title,scripture:r.scripture,preacher:r.preacher,
+        order:items.filter(function(x){return x&&x.label;}).map(function(x){
+          return [x.label,(!x.aud||x.aud==='all')?x.detail:''].filter(Boolean).join('　');
+        })};
+    });
   }
   function loadBulletinList(panel) {
     api('GET', 'bulletins?select=id,bdate,title,scripture,preacher,published,updated_at&order=bdate.desc').then(function (rows) {
@@ -10727,14 +10741,14 @@ console.log('[affairs.js] v20261125wk1');
         }).join('') + '</tbody></table></div></div>';
       var byId = {}; rows.forEach(function (r) { byId[r.id] = r; });
       Array.prototype.forEach.call(box.querySelectorAll('.bt-edit'), function (b) { b.onclick = function () { api('GET', 'bulletins?id=eq.' + b.dataset.id + '&select=*').then(function (rs) { bulletinEditor((rs && rs[0]) || {}); }); }; });
-      Array.prototype.forEach.call(box.querySelectorAll('.bt-print'), function (b) {
-        b.onclick = function () {
-          var w = window.open('', '_blank'); // 클릭 즉시 동기 오픈(팝업 차단 회피)
-          api('GET', 'bulletins?id=eq.' + b.dataset.id + '&select=*').then(function (rs) {
-            var rec = (rs && rs[0]) || {};
-            if (w && window.BulletinRender) { w.document.write(window.BulletinRender.html(rec, { amounts: true, layout: 'print3', fileName: bulletinFileName(rec) })); w.document.close(); w.focus(); }
-            else if (w) { w.close(); alert('주보 렌더러를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.'); }
-          }).catch(function (e) { if (w) w.close(); alert('불러오기 실패: ' + e.message); });
+      Array.prototype.forEach.call(box.querySelectorAll('.bt-print'),function(b){
+        b.textContent='편집실로 불러오기';
+        b.onclick=async function(){
+          try{
+            var rows=await api('GET','bulletins?id=eq.'+encodeURIComponent(b.dataset.id)+'&select=bdate,title,scripture,preacher,data');
+            var frame=panel.querySelector('#bt_studio');
+            if(rows[0]){frame.contentWindow.applyRecord(rows[0],rows[0].bdate);frame.scrollIntoView();}
+          }catch(e){alert(e.message);}
         };
       });
       Array.prototype.forEach.call(box.querySelectorAll('.bt-del'), function (b) { b.onclick = function () { if (!confirm('이 주보를 삭제할까요?')) return; api('DELETE', 'bulletins?id=eq.' + b.dataset.id, null, 'return=minimal').then(function () { loadBulletinList(panel); }).catch(function (e) { alert('삭제 실패: ' + e.message); }); }; });
