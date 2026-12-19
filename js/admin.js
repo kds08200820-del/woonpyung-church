@@ -251,6 +251,13 @@
 
     if (isAdmin) {
       renderAdminTable(rows, me.id);
+      const studioLink = document.createElement("a");
+      studioLink.href = "studio.html";
+      studioLink.className = "btn btn-line";
+      studioLink.target = "_blank";
+      studioLink.rel = "noopener";
+      studioLink.textContent = "주보 편집실 열기";
+      box.prepend(studioLink);
       if (countEl) countEl.textContent = `(${rows.length}명)`;
       loadTaxAdmin();
     } else {
