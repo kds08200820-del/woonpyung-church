@@ -10713,21 +10713,54 @@ console.log('[affairs.js] v20261125wk1');
     panel.querySelector('#bt_publish').onclick=function(){bulletinEditor({});};
     panel.querySelector('#bt_history').ontoggle=function(){if(this.open)loadBulletinList(panel);};
     frame.onload=function(){
+      if(frame.contentWindow.connectClips)frame.contentWindow.connectClips(function(apply){
+        if(document.fullscreenElement===frame)document.exitFullscreen();
+        illustrationsModal({pickLabel:'믿음과 책에 넣기',onPick:function(r){
+          apply(r.source||illusBookLine(r)||r.title||'',r.content||'');
+        }});
+      });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons);
     };
-    frame.src='studio.html?v=20261220mgr2';
+    frame.src='studio.html?v=20261220print4';
   }
   async function readBulletinSermons(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T00:00:00').getDay()!==0)throw Error('주일 날짜를 선택하세요.');
-    var rows=await api('GET','sermons?select=sermon_date,service,title,scripture,preacher,worship_order&sermon_date=gte.'+date+'&sermon_date=lte.'+addDays(date,6)+'&order=sermon_date.asc,id.asc');
-    return rows.map(function(r){
-      var items=r.service==='주일 낮 예배' ? r.worship_order||[] : [];
+    const prev=addDays(date,-7),next=addDays(date,7);
+    const [ser,off,committee]=await Promise.allSettled([
+      api('GET','sermons?select=sermon_date,service,title,scripture,preacher,worship_order&sermon_date=gte.'+date+'&sermon_date=lte.'+addDays(date,6)+'&order=sermon_date.asc,id.asc'),
+      api('GET','offerings?select=category,giver&offer_date=eq.'+prev+'&order=category.asc,giver.asc'),
+      api('GET','church_settings?key=eq.committees&select=data')
+    ]);
+    const months=committee.value?.[0]?.data?.months||[];
+    const month=d=>months.find(m=>m.month===d.slice(0,7));
+    const prayer=d=>(month(d)?.prayer||[]).find(x=>String(x.week).replace(/\s/g,'').includes(Math.ceil(Number(d.slice(-2))/7)+'주'))?.person||'';
+    const current=month(date),coming=month(next);
+    const service=[];
+    for(const [label,key] of [['헌금위원','offering'],['안내위원','guide'],['주차·사찰','parking']]){
+      const people=[current?.[key],coming!==current&&coming?.[key]?'다음 달 '+coming[key]:''].filter(Boolean);
+      if(people.length)service.push(label+'　'+people.join(' / '));
+    }
+    if(prayer(date))service.push('이번 주 기도　'+prayer(date));
+    if(prayer(next))service.push('다음 주 기도　'+prayer(next));
+    const by=new Map();
+    for(const item of off.value||[]){
+      const key=(item.category||'기타').trim(),name=(item.giver||'').trim();
+      if(!name)continue;
+      if(!by.has(key))by.set(key,[]);
+      by.get(key).push(name)
+    }
+    const names=Array.from(by,([k,v])=>k+' ('+v.length+'명)\n'+v.join(' ')).join('\n');
+    const rows=(ser.value||[]).map(r=>{
+      let items=r.service==='주일 낮 예배'?r.worship_order||[]:[];
       if(typeof items==='string')items=JSON.parse(items);
       return {service:r.service,date:r.sermon_date,title:r.title,scripture:r.scripture,preacher:r.preacher,
-        order:items.filter(function(x){return x&&x.label;}).map(function(x){
-          return [x.label,(!x.aud||x.aud==='all')?x.detail:''].filter(Boolean).join('　');
-        })};
+      order:items.filter(x=>x&&x.label).map(x=>{
+        let detail=(!x.aud||x.aud==='all')?x.detail:'';
+        if(x.label==='기도'&&prayer(date)&&!(x.rpManual&&detail))detail=prayer(date);
+        return [x.label,detail].filter(Boolean).join('　')
+      })};
     });
+    return {rows,names,service:service.join('\n'),status:[ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
   function loadBulletinList(panel) {
     api('GET', 'bulletins?select=id,bdate,title,scripture,preacher,published,updated_at&order=bdate.desc').then(function (rows) {
