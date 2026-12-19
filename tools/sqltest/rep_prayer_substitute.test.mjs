@@ -28,6 +28,7 @@ await db.exec(`
   create table public.admins (uid uuid primary key);
   create table public.member_links (user_id uuid primary key, member_key text, member_name text);
   create table public.sermons (id serial primary key, sermon_date date, service text, title text, scripture text, created_at timestamptz default now());
+  create table public.schema_log (file text primary key, applied_at timestamptz default now(), note text);
 `);
 await db.exec(read('church_settings.sql'));
 await db.exec(read('20261114_0930_worship_rep_prayers.sql'));
@@ -129,6 +130,8 @@ for (let run = 1; run <= 2; run++) {
   ok(T + '성도는 새 칼럼도 못 씀', !!(await fails('authenticated', GA, `update public.worship_prayers set person_key = 'x'`)) || (await runs('authenticated', GA, `select count(*)::int n from public.worship_prayers`))[0].n === 0);
   ok(T + '비로그인은 함수 못 부름', !!(await fails('anon', '', 'select public.my_rep_prayers()')));
 }
+
+ok('실행 기록(schema_log) 한 줄', (await db.query(`select count(*)::int n from public.schema_log where file = '20261220_0550_rep_prayer_substitute.sql'`)).rows[0].n === 1);
 
 console.log(`pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

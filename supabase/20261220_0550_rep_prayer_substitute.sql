@@ -106,3 +106,12 @@ end $$;
 
 revoke all on function public.my_rep_prayers() from public, anon;
 grant execute on function public.my_rep_prayers() to authenticated;
+
+insert into public.schema_log(file) values ('20261220_0550_rep_prayer_substitute.sql') on conflict (file) do update set applied_at = now();
+
+-- ── 확인(메타데이터 · 건수만) ──
+-- select (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'worship_prayers'
+--           and column_name in ('gen_person', 'person_key') and is_nullable = 'YES') as cols,                                  -- 2
+--        (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = 'my_rep_prayers'
+--           and prosrc like '%person_key%' and prosrc like '%roster%') as fn,                                                    -- 1
+--        (select count(*) from public.schema_log where file = '20261220_0550_rep_prayer_substitute.sql') as logged;             -- 1
