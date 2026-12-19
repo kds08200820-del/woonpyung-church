@@ -10726,17 +10726,17 @@ console.log('[affairs.js] v20261125wk1');
           apply(r.source||illusBookLine(r)||r.title||'',r.content||'');
         }});
       });
-      if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons);
+      if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory);
     };
-    frame.src='studio.html?v=20261220archive1';
+    frame.src='studio.html?v=annual1220';
   }
   async function readBulletinSermons(date){
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T00:00:00').getDay()!==0)throw Error('주일 날짜를 선택하세요.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(new Date(date+'T00:00:00').getDay()!==0&&!/-(12-25|12-31)$/.test(date)))throw Error('주일이나 성탄절, 송구영신예배 날짜를 선택하세요.');
     const prev=addDays(date,-7),next=addDays(date,7);
-    const [ser,off,committee]=await Promise.allSettled([
+    const [ser,off,committee,directory]=await Promise.allSettled([
       api('GET','sermons?select=sermon_date,service,title,scripture,preacher,worship_order&sermon_date=gte.'+date+'&sermon_date=lte.'+addDays(date,6)+'&order=sermon_date.asc,id.asc'),
       api('GET','offerings?select=category,giver&offer_date=eq.'+prev+'&order=category.asc,giver.asc'),
-      api('GET','church_settings?key=eq.committees&select=data')
+      api('GET','church_settings?key=eq.committees&select=data'),annualDirectory(date.slice(0,4))
     ]);
     const months=committee.value?.[0]?.data?.months||[];
     const month=d=>months.find(m=>m.month===d.slice(0,7));
@@ -10758,7 +10758,7 @@ console.log('[affairs.js] v20261125wk1');
     }
     const names=Array.from(by,([k,v])=>k+' ('+v.length+'명)\n'+v.join(' ')).join('\n');
     const rows=(ser.value||[]).map(r=>{
-      let items=r.service==='주일 낮 예배'?r.worship_order||[]:[];
+      let items=/주일 낮 예배|성탄|송구영신|성찬/.test(r.service)?r.worship_order||[]:[];
       if(typeof items==='string')items=JSON.parse(items);
       return {service:r.service,date:r.sermon_date,title:r.title,scripture:r.scripture,preacher:r.preacher,
       order:items.filter(x=>x&&x.label).map(x=>{
@@ -10767,7 +10767,7 @@ console.log('[affairs.js] v20261125wk1');
         return [x.label,detail].filter(Boolean).join('　')
       })};
     });
-    return {rows,names,service:service.join('\n'),status:[ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
+    return {rows,names,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
   function loadBulletinList(panel) {
     api('GET', 'bulletins?select=id,bdate,title,scripture,preacher,published,updated_at&order=bdate.desc').then(function (rows) {
@@ -13760,6 +13760,75 @@ console.log('[affairs.js] v20261125wk1');
     load();
   }
 
+  function directoryFromOld(data){
+    const sv=data?.servants||{},team=[],partners=[];
+    function add(rows,label,value){if(value)rows.push([label,Array.isArray(value)?value.join(' '):value].filter(Boolean).join('　'))}
+    for(const key of ['pastors','elders'])for(const item of sv[key]||[])add(team,item.role,item.name)
+    for(const key of ['deacons','deaconesses','committees'])for(const [label,value] of Object.entries(sv[key]||{}))add(team,label,value)
+    for(const item of data?.missions||[])add(partners,item.preacher,[item.church,item.region].filter(Boolean).join(' · '))
+    return {team:team.join('\n'),partners:partners.join('\n')}
+  }
+  async function annualDirectory(year){
+    if(!/^\d{4}$/.test(year))throw Error('연도를 확인하세요.')
+    const saved=await api('GET','church_settings?key=eq.bulletin_directory_'+year+'&select=data')
+    if(saved?.[0])return {...saved[0].data,source:year+'년 설정'}
+    const old=await api('GET','bulletins?select=bdate,servants:data->servants,missions:data->missions&bdate=gte.'+year+'-01-01&bdate=lte.'+year+'-12-31&order=bdate.desc&limit=100')
+    const out={},dates=new Set()
+    for(const row of old||[]){
+      const fields=directoryFromOld(row)
+      for(const k of ['team','partners'])if(!out[k]&&fields[k]){out[k]=fields[k];dates.add(row.bdate)}
+      if(out.team&&out.partners)break
+    }
+    return {...out,source:dates.size?'기존 주보 '+[...dates].join(', '):year+'년 자료 없음'}
+  }
+  function directorySettings(card){
+    card.innerHTML='<h3>연도별 주보 · 섬기는 사람과 후원 선교지</h3><label>적용 연도 <input type="number" min="1900" max="2200" style="width:95px" id="dirYear"></label> <button class="btn btn-line" id="dirPrev">전년도 복사</button> <label>기존 주보 JSON 가져오기 <input type="file" accept=".json" id="dirFile"></label><p>한 줄에 한 항목씩 입력하세요. 직분과 이름, 선교사와 선교지 사이에 | 를 넣으세요.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px"><label>섬기는 사람<textarea style="display:block;width:100%" rows="12" placeholder="직분 | 이름" id="dirTeam"></textarea></label><label>후원 선교지<textarea style="display:block;width:100%" rows="12" placeholder="선교사 | 교회 · 지역" id="dirPartners"></textarea></label></div><button class="btn btn-line" id="dirSave">해당 연도 저장</button> <span id="dirState" role="status"></span>'
+    const q=id=>card.querySelector('#dir'+id),year=q('Year'),state=q('State'),team=q('Team'),partners=q('Partners')
+    let seq=0,loaded='',dirty=false
+    year.value=String(new Date(Date.now()+32400000).getUTCFullYear())
+    const lock=v=>{for(const n of card.querySelectorAll('input,button,textarea'))n.disabled=v}
+    const fill=d=>{team.value=(d.team||'').replaceAll('　',' | ');partners.value=(d.partners||'').replaceAll('　',' | ')}
+    const changed=()=>{dirty=true;state.textContent=year.value+'년 · 저장 전'}
+    team.oninput=partners.oninput=changed
+    async function load(prev=false){
+      if(!year.checkValidity()||!year.value){year.value=loaded;return}
+      if(dirty&&!confirm('저장하지 않은 수정 내용을 바꾸시겠습니까?')){year.value=loaded;return}
+      const id=++seq;lock(true);state.textContent='불러오는 중…'
+      try{
+        const d=await annualDirectory(String(+year.value-(prev?1:0)))
+        if(id!==seq)return
+        if(prev&&!d.team&&!d.partners){state.textContent='전년도 자료 없음';return}
+        loaded=year.value;fill(d);dirty=prev;state.textContent=d.source+(prev?' · 검토 후 저장하세요.':'')
+      }catch{year.value=loaded||year.value;state.textContent='조회 실패 · 연도를 다시 선택하세요.'}
+      finally{lock(false)}
+    }
+    year.onchange=()=>load();q('Prev').onclick=()=>load(true)
+    q('File').onchange=async e=>{
+      const f=e.target.files[0];if(!f)return
+      try{
+        const obj=JSON.parse(await f.text()),pages=(obj.doc||obj).pages?.flat()||[]
+        const d=directoryFromOld(obj.data||obj)
+        for(const k of ['team','partners'])d[k]=pages.find(x=>x.role===k||x.key===k)?.text||d[k]
+        if(!d.team&&!d.partners)throw Error()
+        fill({team:d.team||team.value,partners:d.partners||partners.value});changed()
+      }catch{state.textContent='두 항목을 찾을 수 없습니다.'}
+      e.target.value=''
+    }
+    q('Save').onclick=async()=>{
+      if(!loaded||loaded!==year.value)return
+      const clean=v=>v.trim().split(/\r?\n/).map(x=>x.trim().replace(/\s*\|\s*/g,'　')).filter(Boolean).join('\n')
+      const data={team:clean(team.value),partners:clean(partners.value)}
+      if((!data.team||!data.partners)&&!confirm('빈 항목은 주보에서도 비워집니다. 저장하시겠습니까?'))return
+      lock(true)
+      try{
+        await api('POST','church_settings?on_conflict=key',{key:'bulletin_directory_'+loaded,data,updated_at:new Date().toISOString()},'resolution=merge-duplicates,return=minimal')
+        dirty=false;state.textContent=loaded+'년 저장 완료'
+        localStorage.setItem('bulletinDirectoryChanged',loaded+'-'+Date.now())
+      }catch{state.textContent='저장 실패 · 관리자 권한을 확인하세요.'}
+      finally{lock(false)}
+    }
+    load()
+  }
   function renderSettings(panel) {
     panel.innerHTML =
       // API 관리 (2026-12-20) — renderApiKeys 가 채운다
@@ -13770,6 +13839,7 @@ console.log('[affairs.js] v20261125wk1');
       '<div class="af-field"><label>교회 설립일</label><input type="date" id="set_founded" value=""></div>' +
       '<div class="af-field"><label>현재 주년(자동)</label><input type="text" id="set_anniv" value="" readonly style="background:#FCFBF8"></div>' +
       '</div></div>' +
+      '<div class="fin-card" id="set_directory"></div>' +
       // 주보 PDF 저장
       '<div class="fin-card"><h3 style="margin:0 0 4px;color:var(--accent,#111111)">주보 PDF 저장</h3>' +
       '<p style="margin:0 0 12px;color:var(--ink-soft,#898885);font-size:.9rem">주보를 <b>🖨 3단 인쇄(PDF)</b> 할 때 PDF의 기본 <b>파일명</b>을 정합니다. 사용 가능한 항목: <code>{date}</code>(20260705) · <code>{no}</code>(62-27) · <code>{week}</code>(7월 첫째 주)</p>' +
@@ -13803,6 +13873,7 @@ console.log('[affairs.js] v20261125wk1');
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn btn-line" id="set_add" style="padding:6px 13px;font-size:.85rem">＋ 월 추가</button><button class="btn btn-solid" id="set_save" style="padding:6px 16px;font-size:.85rem">💾 저장</button><span id="set_msg" class="fin-msg"></span></div>' +
       '<div id="set_drop" style="margin-top:14px;border:2px dashed #D9D8D5;border-radius:4px;padding:16px;text-align:center;color:#A7A6A3;font-size:.84rem">📄 한글(.hwpx) 봉사자 파일을 여기로 드래그하면 자동으로 채웁니다 <span style="font-size:.76rem">(텍스트 추출 · 베타)</span></div>' +
       '</div>';
+    directorySettings(panel.querySelector('#set_directory'));
     renderApiKeys(panel.querySelector('#set_api'));
     function msg(t, c) { var e = panel.querySelector('#set_msg'); if (e) { e.style.color = c || '#898885'; e.textContent = t; if (t) setTimeout(function () { if (e.textContent === t) e.textContent = ''; }, 3000); } }
     var coms = [];
