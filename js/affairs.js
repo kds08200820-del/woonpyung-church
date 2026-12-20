@@ -10791,6 +10791,13 @@ console.log('[affairs.js] v20261125wk1');
     if(worship.length){L.push("주일예배 · LORD'S DAY");worship.forEach((r,i)=>L.push([/^\d+부$/.test(r.session||'')||!r.session?num[i]:clean(r.session),clean([r.time,r.place].filter(Boolean).join(' ')),clean(r.label)].filter(Boolean).join('　')));}
     const school=(s.sunday_school||[]).filter(r=>r&&r.time);let n=0;
     if(school.length){L.push('주일학교 · SUNDAY SCHOOL');school.forEach(r=>{const g=clean(r.group||r.session);L.push([!g||g==='주일학교'?num[n++]:g,clean([r.time,r.place].filter(Boolean).join(' ')),clean(r.label)].filter(Boolean).join('　'));});}
+    // 주중 모임(새벽기도회 · 수요기도회 · 양육반 …) — week_default {요일:[모임,시간,모임,시간…]}. 편집실은 요일 줄 · 모임 줄 · 시간 줄(각 6칸)을 요일마다 한 줄로 그린다
+    const days=Array.isArray(s.week_days)&&s.week_days.length===6?s.week_days:['주일','화','수','목','금','토'],wk=s.week_default||{};
+    if(days.some(d=>(wk[d]||[]).length)){
+      const ev=[],tm=[];
+      for(const d of days){const it=(wk[d]||[]).map(clean),e=[],t=[];for(let i=0;i<it.length;i+=2){if(it[i])e.push(it[i]);if(it[i+1])t.push(it[i+1]);}ev.push(e.join(' / ')||'-');tm.push(t.join(' / ')||'-');}
+      L.push('주중 모임 · WEEKDAYS',days.map(clean).join('　'),ev.join('　'),tm.join('　'));
+    }
     return L.join('\n');
   }
   // 주보 자동생성 — 한 주의 소식 후보 (2026-12-20)
