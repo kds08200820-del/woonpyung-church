@@ -10842,7 +10842,7 @@ console.log('[affairs.js] v20261125wk1');
     const list=typeof BULLETINS!=='undefined'&&Array.isArray(BULLETINS)?BULLETINS:[];
     const line=String(list.find(b=>b.date===date)?.wed||'');
     if(line){
-      const title=(line.match(/«(.+)»/)||[])[1]||'',ref=(line.match(/[—/]\s*([가-힣]+\s*\d[^(/—]*?)\s*(?:\(|\/|$)/)||[])[1]||'',who=(line.match(/\/\s*([^/\d]+)$/)||[])[1]||'';
+      const title=(line.match(/«(.+)»/)||line.match(/^수요기도회\s*·\s*([^«—]+?)\s*—/)||[])[1]||'',ref=(line.match(/[—/]\s*([가-힣]+\s*\d[^(/—]*?)\s*(?:\(|\/|$)/)||[])[1]||'',who=(line.match(/\/\s*([^/\d]+)$/)||[])[1]||'';
       if(title||ref)return {text:[title,ref,who].map(t=>t.trim()).filter(Boolean).join('\n'),note:'수요기도회 = 홈페이지 주보'};
     }
     if(typeof SERVICES_OFF!=='undefined'&&(SERVICES_OFF[wed]||[]).includes('wed')){
