@@ -1197,7 +1197,7 @@ function connectSermons(read,readDirectory){
     const key=b.role||({'주일 낮 예배':'order','수요기도회':'wed','새벽기도회 및 QT':'dawn','표지 본문':'cover'})[b.title]||b.key
     if(key==='cover'||!Object.hasOwn(values,key))continue
     // 기록이 없는 주에 손으로 적어 둔 수요기도회 글은 다시 불러와도 지우지 않는다
-    if(key==='wed'&&!wed&&!b.pic&&doc.date===date&&b.text.trim()&&b.text!==values.wed){wedNote='수요기도회는 적어 둔 글 그대로';continue}
+    if(key==='wed'&&!wed&&!b.pic&&doc.date===date&&b.text.trim()&&b.text!==values.wed&&!/^이번 주 수요기도회는 드리지 않습니다|^\d+월 \d+일 수요일 오전 11:00$/.test(b.text)){wedNote='수요기도회는 적어 둔 글 그대로';continue}
     if(b.pic){delete b.pic;b.key=key;if(key==='cover')b.title='운평장로교회'}
     b.text=values[key]
     if(key==='order'){b.title=kind||'주일 낮 예배';delete b.words;b.size=10;b.line=1.55}

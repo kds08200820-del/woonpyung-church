@@ -64,7 +64,7 @@
         w.days.forEach(function (d, i) {
           var dow = i + 1;                                     /* 1=월 … 6=토 */
           if (dow >= 2 && dow <= 5 && !off(d, 'dawn')) { var q = qt[d]; h += row('dawn', d, '새벽기도회', q ? (q.scripture || q.title) : '', q ? q.title : 'QT 본문이 없습니다', !!q); }
-          if (dow === 3 && !off(d, 'wed')) h += row('wed', d, '수요기도회', wed ? (wed.title ? '«' + wed.title + '»' : wed.ref) : '', wed ? (wed.series ? wed.series + ' · ' : '') + wed.ref : '주보에 수요기도회 줄이 없습니다', !!wed);
+          if (dow === 3 && !off(d, 'wed')) h += row('wed', d, '수요기도회', wed ? (wed.title ? '«' + wed.title + '»' : wed.ref || '오전 11:00') : '', wed ? (wed.series ? wed.series + ' · ' : '') + wed.ref : '주보에 수요기도회 줄이 없습니다', !!wed);
           h += specialRow(d);
         });
         h += '</section>';
