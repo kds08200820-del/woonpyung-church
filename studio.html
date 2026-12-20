@@ -878,7 +878,7 @@ function connectSermons(read,readDirectory){
   const id=++seq,date=$('date').value,initial=doc,changes=historyStack.length
   const status=$('result');status.textContent='설교관리 조회 중…'
   try{
-   const result=await read(date),rows=result.rows
+   const [result,prev]=await Promise.all([read(date),previousEdition(date).catch(()=>null)]),rows=result.rows
    if(id!==seq||date!==$('date').value||initial!==doc)return
    const sun=rows.filter(r=>r.service==='주일 낮 예배'&&r.date===date)
    
@@ -887,25 +887,62 @@ function connectSermons(read,readDirectory){
    serviceRows=rows;const kind=specialKind(date,rows),r=kind?specialRow(kind,date):sun[0]||{order:[]},wed=rows.find(x=>x.service==='수요기도회'&&x.date===new Date(Date.parse(date)+3*86400000).toISOString().slice(0,10))
    const lines=(kind&&(!r.order?.length||kind==='성찬예배'&&!r.order.some(x=>/^성찬/.test(x)))?specialPlan(kind,r):r.order).map((x,i)=>String(i+1).padStart(2,'0')+'　'+x)
    const values={order:join(r.title,[r.scripture,r.preacher].filter(Boolean).join(' · '),' ',...lines),cover:join('주일예배　'+date,r.title,r.scripture,r.preacher)}
-   values.offering=result.names;values.service=result.service;if(result.info)values.info=result.info;values.issue='Since. 1964.3.1　'+date+'\nSunday';if(kind)values.issue=date+'\n'+kind;values.wed='';values.dawn='';if(wed)values.wed=join(wed.title,wed.scripture,wed.preacher)
+   values.offering=result.names;values.service=result.service;values.issue='Since. 1964.3.1　'+date+'\nSunday';if(kind)values.issue=date+'\n'+kind;values.wed='';values.dawn='';if(wed)values.wed=join(wed.title,wed.scripture,wed.preacher)
    const daily=rows.filter(x=>['새벽기도','매일 QT'].includes(x.service))
    values.dawn=readingWeek(date,rows)
    remember()
    for(const b of doc.pages.flat()){
     const key=b.role||({'주일 낮 예배':'order','수요기도회':'wed','새벽기도회 및 QT':'dawn','표지 본문':'cover'})[b.title]||b.key
     if(key==='cover'||!Object.hasOwn(values,key))continue
-    // 예배 및 교육 안내는 비어 있을 때나 자동생성 때만 채운다 — 손으로 고친 안내를 날짜 바꿀 때마다 덮지 않게
-    if(key==='info'&&!fillAll&&b.text.trim()&&b.text.trim()!=='주일 낮 예배　오전 11시')continue
     if(b.pic){delete b.pic;b.key=key;if(key==='cover')b.title='운평장로교회'}
     b.text=values[key]
     if(key==='order'){b.title=kind||'주일 낮 예배';delete b.words;b.size=10;b.line=1.55}
    }
-   fillDirectory(result.directory,date);doc.date=date;show(1)
+   const carried=carryFixed(date,result,prev);doc.date=date;show(1)
    const ord=page().findIndex(b=>b.key==='order')
    if(ord>=0){index=ord;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}}
-   status.textContent=(wed?'':'수요기도회 미등록 · ')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')
+   status.textContent=(wed?'':'수요기도회 미등록 · ')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(carried?' · '+carried:'')
    return result
   }catch(e){if(id===seq)status.textContent=e.message;return null}
+ }
+ // 섬기는 사람 · 후원 선교지 · 예배 및 교육 안내는 지난 주보에서 이어받는다 (2026-12-20 목사님: "고정이니 전 주 주보를 불러오면 된다, 특이 사항은 내가 고친다")
+ // 1) 이 브라우저에 보관한(작업 저장) 이 날짜 전 가장 가까운 주일 주보 — 상자 글과 상자 안에서 고친 것까지
+ // 2) 없으면 연도별 명단(설정 · 게시 주보 · 홈페이지 주보)과 교육 안내(홈페이지 주보 · 게시 주보 시간표)
+ // 새해 첫 주에 그해 설정 명단이 있으면 명단은 설정을 쓴다. 손으로 고친 상자는 날짜를 바꿔도 덮지 않는다(「주보 자동생성」은 늘 채운다)
+ const filled={},boxState=b=>JSON.stringify([b.text,b.words||null])
+ const redate=(words,from,to)=>{const out={};for(const [k,w] of Object.entries(words||{}))if(w&&w.date===from)out[k]={...w,date:to};return Object.keys(out).length?out:null}
+ function carryFixed(date,result,prev){
+  const newYearSet=prev&&prev.date.slice(0,4)!==date.slice(0,4)&&/년 설정$/.test(result.directory?.source||'')
+  const used=[]
+  for(const k of ['team','partners','info']){
+   const b=doc.pages.flat().find(x=>x.role===k);if(!b)continue
+   const p=newYearSet&&k!=='info'?null:prev?.boxes[k]
+   const text=p?p.text:k==='info'?result.info:result.directory?.[k]
+   const cur=b.text.trim(),untouched=!cur||cur==='주일 낮 예배　오전 11시'||filled[k]===boxState(b)
+   if(!text||!fillAll&&!untouched){
+    // 그대로 두는 상자도 날짜가 바뀌면 상자 안에서 고친 것이 사라지지 않게 새 날짜로 옮긴다
+    if(doc.date&&doc.date!==date&&b.words){const w=redate(b.words,doc.date,date);if(w)b.words=w}
+    continue
+   }
+   delete b.pic;b.text=text
+   const w=p?redate(p.words,prev.date,date):null;if(w)b.words=w;else delete b.words
+   if(p)for(const s of ['size','line'])if(p[s])b[s]=p[s]
+   filled[k]=boxState(b);used.push(p?'p':'d')
+  }
+  if(!used.length)return ''
+  return used.includes('p')?'섬기는 사람 · 선교지 · 교육 안내 = '+prev.date+' 주보에서':''
+ }
+ async function previousEdition(date){
+  const prefix=ownerKey()+'|'
+  const all=(await vaultOp('readonly',s=>s.getAllKeys())).filter(k=>k.startsWith(prefix)).map(k=>{const [,d,kind,stamp]=k.split('|');return {k,d,kind,stamp:+stamp}}).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.d)&&x.d<date)
+  const pool=all.some(x=>x.kind==='주일')?all.filter(x=>x.kind==='주일'):all
+  pool.sort((a,b)=>a.d!==b.d?(a.d<b.d?1:-1):b.stamp-a.stamp)
+  for(const x of pool.slice(0,6)){
+   const row=await vaultOp('readonly',s=>s.get(x.k)),pages=(row?.data?.pages||[]).flat(),boxes={}
+   for(const k of ['team','partners','info']){const b=pages.find(y=>y.role===k);if(b?.text?.trim())boxes[k]=b}
+   if(Object.keys(boxes).length)return {date:x.d,boxes}
+  }
+  return null
  }
  $('date').onchange=sync;$('pull').onclick=sync;sync()
  // 주보 자동생성 (2026-12-20) — 「설교 · 헌금 · 봉사자 · 연도별 명단 갱신」 + 한 주의 소식 + 믿음과 책을 한 번에.
@@ -923,7 +960,7 @@ function connectSermons(read,readDirectory){
    fillAll=true
    const r=await sync()
    fillAll=false
-   notes.push(r?'예배 순서 · 헌금 · 봉사자 · 명단'+(r.info?' · 교육 안내':''):'설교 자료를 가져오지 못함('+status.textContent+')')
+   notes.push(r?'예배 순서 · 헌금 · 봉사자 · 섬기는 사람 · 선교지 · 교육 안내':'설교 자료를 가져오지 못함('+status.textContent+')')
    const news=r?.news
    if(news?.lines?.length){
     remember()

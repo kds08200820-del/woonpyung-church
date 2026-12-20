@@ -10774,10 +10774,10 @@ console.log('[affairs.js] v20261125wk1');
       });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory);
     };
-    frame.src='studio.html?v=fix1220';
+    frame.src='studio.html?v=carry1220';
   }
   // 홈페이지 주보(js/bulletins.js) 한 주의 fixed — 에이전트가 주보 hwpx 를 올릴 때 함께 적는다(2026-12-20)
-  // fixed: {team 섬기는 사람, partners 후원 선교지, info 예배 및 교육 안내, service 봉사위원} — 편집실 글 형식(항목　내용, 한 줄에 하나)
+  // fixed: {team 섬기는 사람, partners 후원 선교지, info 예배 및 교육 안내} — 편집실 글 형식(항목　내용, 한 줄에 하나)
   // date 이하, from 이상인 것 가운데 keys 중 하나라도 있는 가장 새 주보
   function homepageFixed(date,keys,from){
     const list=typeof BULLETINS!=='undefined'&&Array.isArray(BULLETINS)?BULLETINS:[];
@@ -10840,7 +10840,7 @@ console.log('[affairs.js] v20261125wk1');
     const current=month(date),coming=month(next);
     const service=[];
     for(const [label,key] of [['헌금위원','offering'],['안내위원','guide'],['주차·사찰','parking']]){
-      const people=[current?.[key],coming!==current&&coming?.[key]?'다음 달 '+coming[key]:''].filter(Boolean);
+      const people=[current?.[key],coming!==current&&coming?.[key]?(+next.slice(5,7))+'월 '+coming[key]:''].filter(Boolean);
       if(people.length)service.push(label+'　'+people.join(' / '));
     }
     if(prayer(date))service.push('이번 주 기도　'+prayer(date));
@@ -10863,11 +10863,12 @@ console.log('[affairs.js] v20261125wk1');
         return [x.label,detail].filter(Boolean).join('　')
       })};
     });
-    // 그 주일의 홈페이지 주보에 봉사위원이 적혀 있으면 인쇄한 그대로, 예배 및 교육 안내는 가장 새 홈페이지 주보 → 게시 주보 시간표 순
-    const sameDay=homepageFixed(date,['service'],date),infoHp=homepageFixed(date,['info'],addDays(date,-365));
+    // 봉사자는 설정(위원회)에서만 — 그달 내내 같고, 마지막 주에는 다음 달 봉사자를 함께(2026-12-20 목사님)
+    // 예배 및 교육 안내 후보는 가장 새 홈페이지 주보 → 게시 주보 시간표 순(편집실은 지난 주 보관본이 있으면 그것을 먼저 쓴다)
+    const infoHp=homepageFixed(date,['info'],addDays(date,-365));
     const infoDb=sched.value?.[0];
     const info=infoHp&&(!infoDb||infoDb.bdate<=infoHp.date)?infoHp.fixed.info:infoFromSchedule(infoDb?.schedule)||infoHp?.fixed.info||'';
-    return {rows,names,news:bulletinNewsFor(date),info,directory:directory.value,service:sameDay?sameDay.fixed.service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
+    return {rows,names,news:bulletinNewsFor(date),info,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
   // 기존 주보 및 게시 내역 — 편집실 위쪽 메뉴 「기존 주보 내역」 (2026-12-20, 예전에는 편집실 밑 화면의 접이식 목록)
   function bulletinHistoryModal(frame) {
