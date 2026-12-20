@@ -1184,16 +1184,20 @@ function connectSermons(read,readDirectory){
    
    if(sun.length>1)throw Error('같은 날짜의 주일 낮 예배가 여러 건입니다. 설교관리를 확인하세요.')
    if(historyStack.length!==changes){status.textContent='편집 중입니다. 다시 불러오세요.';return null}
-   serviceRows=rows;const kind=specialKind(date,rows),r=kind?specialRow(kind,date):sun[0]||{order:[]},wed=rows.find(x=>x.service==='수요기도회'&&x.date===new Date(Date.parse(date)+3*86400000).toISOString().slice(0,10))
+   serviceRows=rows;const kind=specialKind(date,rows),r=kind?specialRow(kind,date):sun[0]||{order:[]},wedDay=new Date(Date.parse(date)+(3-new Date(date).getUTCDay()+7)%7*86400000).toISOString().slice(0,10),wed=rows.find(x=>x.service==='수요기도회'&&x.date===wedDay)
    const lines=(kind&&(!r.order?.length||kind==='성찬예배'&&!r.order.some(x=>/^성찬/.test(x)))?specialPlan(kind,r):r.order).map((x,i)=>String(i+1).padStart(2,'0')+'　'+x)
    const values={order:join(r.title,[r.scripture,r.preacher].filter(Boolean).join(' · '),' ',...lines),cover:join('주일예배　'+date,r.title,r.scripture,r.preacher)}
    values.offering=result.names;values.service=result.service;values.issue='Since. 1964.3.1　'+date+'\nSunday';if(kind)values.issue=date+'\n'+kind;values.wed='';values.dawn='';if(wed)values.wed=join(wed.title,wed.scripture,wed.preacher)
+   if(!values.wed.trim())values.wed=result.wed?.text||''   // 설교 매니저에 없으면 홈페이지 주보 · 쉬는 주 안내 · 날짜 (2026-12-20)
+   let wedNote=wed?'':result.wed?.note||'수요기도회 미등록'
    const daily=rows.filter(x=>['새벽기도','매일 QT'].includes(x.service))
    values.dawn=readingWeek(date,rows)
    remember()
    for(const b of doc.pages.flat()){
     const key=b.role||({'주일 낮 예배':'order','수요기도회':'wed','새벽기도회 및 QT':'dawn','표지 본문':'cover'})[b.title]||b.key
     if(key==='cover'||!Object.hasOwn(values,key))continue
+    // 기록이 없는 주에 손으로 적어 둔 수요기도회 글은 다시 불러와도 지우지 않는다
+    if(key==='wed'&&!wed&&!b.pic&&doc.date===date&&b.text.trim()&&b.text!==values.wed){wedNote='수요기도회는 적어 둔 글 그대로';continue}
     if(b.pic){delete b.pic;b.key=key;if(key==='cover')b.title='운평장로교회'}
     b.text=values[key]
     if(key==='order'){b.title=kind||'주일 낮 예배';delete b.words;b.size=10;b.line=1.55}
@@ -1201,7 +1205,7 @@ function connectSermons(read,readDirectory){
    const carried=carryFixed(date,result,prev);doc.date=date;show(1)
    const ord=page().findIndex(b=>b.key==='order')
    if(ord>=0){index=ord;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}}
-   status.textContent=(wed?'':'수요기도회 미등록 · ')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(carried?' · '+carried:'')
+   result.wedNote=wedNote;status.textContent=(wedNote?wedNote+' · ':'')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(carried?' · '+carried:'')
    return result
   }catch(e){if(id===seq)status.textContent=e.message;return null}
  }
@@ -1263,6 +1267,7 @@ function connectSermons(read,readDirectory){
    const r=await sync()
    fillAll=false
    notes.push(r?'예배 순서 · 헌금 · 봉사자 · 섬기는 사람 · 선교지 · 교육 안내':'설교 자료를 가져오지 못함('+status.textContent+')')
+   if(r?.wedNote)notes.push(r.wedNote)
    const news=r?.news
    if(news?.lines?.length){
     remember()
