@@ -10758,13 +10758,16 @@ console.log('[affairs.js] v20261125wk1');
       var fd=frame.contentDocument,nav=fd.querySelector('nav');
       if(nav){
         var navBtn=function(label,title,fn){var b=fd.createElement('button');b.type='button';b.textContent=label;b.title=title;b.onclick=fn;return b;};
-        nav.prepend(
-          navBtn('나가기','저장할지 물은 뒤 주보제작에 들어오기 전 화면으로 돌아갑니다',function(){leaveTab();}),
-          navBtn('홈페이지 게시 관리','홈페이지 주보 게시(글로 된 주보)를 만들고 고칩니다',function(){bulletinEditor({});}),
-          navBtn('기존 주보 내역','지금까지 만든 주보와 게시 상태를 보고, 편집실로 불러옵니다',function(){bulletinHistoryModal(frame);}),
-          navBtn('주일학교 주보','저장할지 물은 뒤 주일학교 주보 화면으로 갑니다',function(){leaveTo('ss-bulletin.html');}),
-          fd.createTextNode('　')
-        );
+        var exitBtn=navBtn('‹ 나가기','저장할지 물은 뒤 주보제작에 들어오기 전 화면으로 돌아갑니다',function(){leaveTab();}),
+          more=[
+            navBtn('홈페이지 게시 관리','홈페이지 주보 게시(글로 된 주보)를 만들고 고칩니다',function(){bulletinEditor({});}),
+            navBtn('기존 주보 내역','지금까지 만든 주보와 게시 상태를 보고, 편집실로 불러옵니다',function(){bulletinHistoryModal(frame);}),
+            navBtn('주일학교 주보','저장할지 물은 뒤 주일학교 주보 화면으로 갑니다',function(){leaveTo('ss-bulletin.html');})
+          ];
+        // 설교 매니저처럼 검은 머리 띠: 왼쪽 나가기, 오른쪽 다른 화면 단추 (2026-12-20). 옛 편집실이면 nav 맨 앞에
+        var hdL=fd.getElementById('hdLeft'),hdR=fd.getElementById('hdRight');
+        if(hdL&&hdR){hdL.append(exitBtn);hdR.prepend.apply(hdR,more);}
+        else nav.prepend.apply(nav,[exitBtn].concat(more,[fd.createTextNode('　')]));
       }
       if(frame.contentWindow.connectClips)frame.contentWindow.connectClips(function(apply){
         if(document.fullscreenElement===frame)document.exitFullscreen();
@@ -10774,7 +10777,7 @@ console.log('[affairs.js] v20261125wk1');
       });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory);
     };
-    frame.src='studio.html?v=carry1220';
+    frame.src='studio.html?v=theme1220';
   }
   // 홈페이지 주보(js/bulletins.js) 한 주의 fixed — 에이전트가 주보 hwpx 를 올릴 때 함께 적는다(2026-12-20)
   // fixed: {team 섬기는 사람, partners 후원 선교지, info 예배 및 교육 안내} — 편집실 글 형식(항목　내용, 한 줄에 하나)
