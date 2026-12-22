@@ -48,3 +48,6 @@ tools/logs/
 # 신앙 정원 그림 제작 도구 — 가상환경·후보 이미지(저장소에 올리지 않음)
 tools/garden-art/.venv/
 tools/garden-art/out/
+
+# 찬송가 악보 PDF(tools/hymnal_pdf.py 결과, 약 50MB) — 저장소에 올리지 않는다
+tools/_hymnal_out/
