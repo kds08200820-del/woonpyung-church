@@ -55,6 +55,13 @@ const pills = (tr) => Array.from(tr.querySelectorAll('.fin-pill.role')).map(p =>
   ok(pills(r1).includes('교사') && !opts(r1).includes('교사'), '준 뒤: 「교사」 배지가 생기고 목록에서 빠짐');
   ok(/교사 부여됨/.test(w.document.getElementById('gj_msg').textContent), '준 뒤: 「✓ 성도갑 · 교사 부여됨」 안내');
 }
+{ // (가-2) 식탁교제 담당(2026-12-24, 20261224_1000): SQL 뒤에만 목록에 있고 role=fellowship 으로 간다
+  const w = await open([{ ...NEW_USERS[0], canFellowship: false }]); const r1 = row(w, 'u1');
+  const sel = r1.querySelector('.role-add'); sel.value = 'canFellowship'; sel.dispatchEvent(new w.Event('change', { bubbles: true })); await wait(4);
+  const c = w.__calls.filter(x => x[0] === 'setWorshipRole')[0];
+  ok(c && c[1].role === 'fellowship' && c[1].on === true && pills(r1).includes('식탁교제 담당'), '식탁교제 담당을 고르면 role fellowship · 배지가 생김');
+  ok(!opts(row(await open(NEW_USERS), 'u1')).includes('식탁교제 담당'), 'SQL 실행 전에는 목록에 없음');
+}
 { // (나) 이미 교사 권한이 있는 분: 배지의 × 로 뺀다
   const w = await open(NEW_USERS);
   const r2 = row(w, 'u2');

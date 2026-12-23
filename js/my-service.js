@@ -195,7 +195,7 @@
         return '<details class="sv-day" data-day="' + d.day + '"' + (on ? ' open' : '') + ' style="' + LINE + '"><summary style="cursor:pointer"><b>' + md(d.day) + ' 주일</b> <span style="' + SUB + '">' +
           (d.note ? esc(d.note) + ' · ' : '') + (d.signups.length ? people + '분이 ' + d.signups.length + '가지 신청' : '아직 신청 없음') + '</span></summary>' + dayHTML(d) + '</details>';
       }).join('');
-      if (meal.admin) html += '<details style="' + LINE + '"><summary style="cursor:pointer;font-size:.88rem;color:#5B5A57">관리자 · 식탁교제 날 정하기</summary>' +
+      if (meal.admin) html += '<details style="' + LINE + '"><summary style="cursor:pointer;font-size:.88rem;color:#5B5A57">담당자 · 식탁교제 날 정하기</summary>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px"><label style="font-size:.84rem">날짜(주일)<input type="date" id="svDay" min="' + meal.today + '" style="display:block;padding:7px;font:inherit"></label>' +
         '<label style="font-size:.84rem;flex:1;min-width:140px">안내(선택)<input type="text" id="svNote" maxlength="100" placeholder="예: 60인분" style="display:block;width:100%;box-sizing:border-box;padding:7px;font:inherit"></label>' +
         '<button type="button" class="btn btn-solid" id="svDayAdd" style="' + BTN + '">날짜 넣기</button></div>' +
@@ -214,7 +214,7 @@
           }).join('') + '</div>';
         }).join('') + '</div>';
       }
-      if (meal.admin) html += '<details class="sv-paper"' + (paperDay === d.day ? ' open' : '') + ' style="margin-top:12px;border:1px solid #EFEDEA;border-radius:3px;padding:10px 14px"><summary style="cursor:pointer;font-size:.88rem">관리자 · 종이 신청 넣기</summary>' +
+      if (meal.admin) html += '<details class="sv-paper"' + (paperDay === d.day ? ' open' : '') + ' style="margin-top:12px;border:1px solid #EFEDEA;border-radius:3px;padding:10px 14px"><summary style="cursor:pointer;font-size:.88rem">담당자 · 종이 신청 넣기</summary>' +
         '<form class="sv-pform" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><input name="person" maxlength="20" required autocomplete="off" aria-label="종이에 적은 분 이름" placeholder="이름" style="flex:1 1 90px;min-width:90px;padding:8px;font:inherit;font-size:.92rem">' +
         '<input name="dish" maxlength="120" required autocomplete="off" list="svDishes" aria-label="반찬" placeholder="반찬 (여러 가지는 쉼표로)" style="flex:3 1 180px;min-width:150px;padding:8px;font:inherit;font-size:.92rem">' +
         '<input name="memo" maxlength="100" autocomplete="off" aria-label="남길 말" placeholder="남길 말(선택)" style="flex:2 1 120px;min-width:110px;padding:8px;font:inherit;font-size:.92rem">' +

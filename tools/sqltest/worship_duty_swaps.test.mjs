@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 const ROOT = process.argv[2];
 const read = (f) => fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8');
-const S1 = read('20261224_0800_worship_duty_swaps.sql'), S2 = read('20261224_0830_fellowship_meals.sql'), S3 = read('20261224_0930_fellowship_paper_signup.sql');
+const S1 = read('20261224_0800_worship_duty_swaps.sql'), S2 = read('20261224_0830_fellowship_meals.sql'), S3 = read('20261224_0930_fellowship_paper_signup.sql'), S4 = read('20261224_1000_fellowship_manager_role.sql');
 const db = new PGlite();
 let pass = 0, fail = 0;
 function ok(name, cond, extra) { if (cond) pass++; else { fail++; console.log('FAIL', name, extra === undefined ? '' : JSON.stringify(extra).slice(0, 700)); } }
@@ -22,14 +22,16 @@ await db.exec(`
   alter default privileges in schema public grant execute on functions to anon, authenticated;
   create table public.admins (uid uuid primary key);
   create table public.gyojeok (id serial primary key, name text, member_key text);
-  create table public.member_links (user_id uuid primary key, member_key text, member_name text, member_status text);
+  create table public.member_links (user_id uuid primary key, member_key text, member_name text, member_status text, updated_at timestamptz, can_finance boolean default false, can_broadcast boolean default false, can_accompany boolean default false, can_pastor boolean default false, can_session boolean default false, can_petition boolean default false, can_teach boolean default false, can_treasurer boolean default false);
+  alter table public.gyojeok add column ss_role text;
+  create table public.profiles (id uuid primary key, name text, email text);
   create table public.sermons (id serial primary key, sermon_date date, service text, title text, scripture text, created_at timestamptz default now());
   create table public.schema_log (file text primary key, applied_at timestamptz default now(), note text);
 `);
 for (const f of ['church_settings.sql', '20261114_0930_worship_rep_prayers.sql', '20261128_1500_rep_prayer_person_override.sql', '20261220_0550_rep_prayer_substitute.sql']) await db.exec(read(f));
 await db.exec(`insert into public.admins values ('${ADM}');` + N.map((n) => `insert into auth.users values ('${id[n]}'); insert into public.gyojeok(name,member_key) values ('시험${n}','시험${n}|1960'); insert into public.member_links values ('${id[n]}','시험${n}|1960','시험${n}','정회원');`).join(''));
-await db.exec(S1); await db.exec(S1); await db.exec(S2); await db.exec(S2); await db.exec(S3); await db.exec(S3);
-for (const s of [S1, S2, S3.replace('alter column user_id drop not null', '')]) { ok('파괴적 구문 없음', !/\b(drop\s+\w+|delete\s+from|truncate)\b/i.test(s.replace(/--.*$/gm, ''))); ok('되돌리기 주석', /되돌리기/.test(s)); }
+await db.exec(S1); await db.exec(S1); await db.exec(S2); await db.exec(S2); await db.exec(S3); await db.exec(S3); await db.exec(S4); await db.exec(S4);
+for (const s of [S1, S2, S3.replace('alter column user_id drop not null', ''), S4]) { ok('파괴적 구문 없음', !/\b(drop\s+\w+|delete\s+from|truncate)\b/i.test(s.replace(/--.*$/gm, ''))); ok('되돌리기 주석', /되돌리기/.test(s)); }
 
 const q1 = async (q) => (await db.query(q)).rows[0];
 const today = (await q1(`select (now() at time zone 'Asia/Seoul')::date::text d`)).d;
@@ -141,6 +143,19 @@ ok('남의 신청 취소 못함', (await fa(id['나'], 'cancel', { id: sg.id }))
 ok('취소', await fa(id['가'], 'cancel', { id: sg.id }) === 'cancelled' && (await board(id['가'])).days[0].signups.length === 1);
 ok('취소 뒤 다시 신청', await fa(id['가'], 'signup', { day: D, dishes: [{ dish: '잡채' }] }) === 'saved');
 ok('관리자는 교적 연결 없이도 관리', (await board(ADM)).admin === true && (await fa(ADM, 'signup', { day: D, dishes: [{ dish: '떡' }] })).err);
+// 식탁교제 담당 권한
+const role = (u, to, on, r = 'fellowship') => as(u, 'select public.set_worship_role($1::uuid,$2,$3) r', [to, r, on]);
+await db.exec(`insert into public.profiles values ('${id['바']}', '시험바', 'x')`);
+ok('권한 전: 날짜 못 넣음', (await fa(id['바'], 'day_add', { day: add(D, 7) })).err && (await board(id['바'])).admin === false);
+ok('담당 지명은 관리자만', (await role(id['바'], id['바'], true)).ok === false && (await board(id['바'])).admin === false);
+ok('관리자가 담당 지명', (await role(ADM, id['바'], true)).ok === true);
+ok('모르는 권한 막힘', (await role(ADM, id['바'], true, 'x')).ok === false);
+ok('권한 목록에 보임', (await as(ADM, 'select public.list_access() r')).find((x) => x.uid === id['바']).canFellowship === true);
+ok('담당: 날짜 넣기 · 닫기', (await board(id['바'])).admin === true && await fa(id['바'], 'day_add', { day: add(D, 7) }) === 'added' && await fa(id['바'], 'day_close', { day: add(D, 7) }) === 'closed');
+ok('담당: 종이 신청 · 취소', await fa(id['바'], 'signup', { day: D, person: '종이분', dishes: [{ dish: '전' }] }) === 'saved' && await fa(id['바'], 'cancel', { id: (await board(ADM)).days[0].signups.find((x) => x.name === '종이분').id }) === 'cancelled');
+ok('담당은 다른 사람을 지명 못 함', (await role(id['바'], id['사'], true)).ok === false);
+ok('권한 빼면 다시 막힘', (await role(ADM, id['바'], false)).ok === true && (await fa(id['바'], 'day_add', { day: add(D, 7) })).err);
+ok('비로그인은 실행 못 함', !!(await as('', 'select public.set_worship_role($1::uuid,$2,true) r', [id['바'], 'fellowship'], 'anon')).err);
 // 종이 신청 대신 넣기
 const paper = (u, person, dishes, memo) => fa(u, 'signup', { day: D, person, dishes: dishes.map((dish) => ({ dish })), memo });
 ok('성도는 대신 못 넣음', (await paper(id['가'], '시험나', ['떡'])).err);

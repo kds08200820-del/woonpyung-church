@@ -10818,7 +10818,7 @@ console.log('[affairs.js] v20261125wk1');
     else{
       const prev=list.filter(b=>b.date<date&&b.date>=addDays(date,-14)&&b.news&&b.news.length).sort((x,y)=>x.date<y.date?1:-1)[0];
       if(prev){
-        lines=prev.news.map(text).filter(t=>t&&!/\d+\s*일|\d+\s*월|\d+\s*[./]\s*\d+|드리지 않|없습니다/.test(t));
+        lines=prev.news.map(text).filter(t=>t&&!/식탁\s*교제|\d+\s*일|\d+\s*월|\d+\s*[./]\s*\d+|드리지 않|없습니다/.test(t));
         if(lines.length)source='지난 주보('+prev.date+') 가운데 날짜 없는 안내';
       }
     }
@@ -10854,14 +10854,32 @@ console.log('[affairs.js] v20261125wk1');
     }
     return {text:Number(wed.slice(5,7))+'월 '+Number(wed.slice(8))+'일 수요일 오전 11:00',note:'수요기도회 미등록 · 날짜만 넣음'};
   }
+  // 식탁교제 광고 — 두 주 전 주일부터 그날까지 (2026-12-24 담임목사: "1월 2주(날짜) 식탁교제가 있습니다", "다음 주 식탁교제가 있습니다")
+  // 날짜는 대시보드 「나의 봉사」에서 식탁교제 담당이 정한다(rpc fellowship_board)
+  function fellowshipNews(date,days){
+    return (days||[]).map(x=>x.day).sort().map(d=>{
+      const left=Math.round((new Date(d+'T00:00:00')-new Date(date+'T00:00:00'))/864e5),md=Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일';
+      if(left<0||left>14)return '';
+      if(left===0)return '오늘 예배 후 식탁교제가 있습니다.';
+      if(left===7)return '다음 주('+md+') 식탁교제가 있습니다.';
+      if(left<7)return '돌아오는 주일('+md+') 식탁교제가 있습니다.';
+      return Number(d.slice(5,7))+'월 '+Math.ceil(Number(d.slice(8))/7)+'주('+md+') 식탁교제가 있습니다.';
+    }).filter(Boolean);
+  }
+  function addFellowshipNews(news,date,days){
+    const add=fellowshipNews(date,days);
+    if(!add.length||news.lines.some(t=>/식탁\s*교제/.test(t)))return news;
+    return {lines:news.lines.concat(add),source:[news.source,'식탁교제 광고'].filter(Boolean).join(' · ')};
+  }
   async function readBulletinSermons(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(new Date(date+'T00:00:00').getDay()!==0&&!/-(12-25|12-31)$/.test(date)))throw Error('주일이나 성탄절, 송구영신예배 날짜를 선택하세요.');
     const prev=addDays(date,-7),next=addDays(date,7);
-    const [ser,off,committee,directory,sched]=await Promise.allSettled([
+    const [ser,off,committee,directory,sched,meal]=await Promise.allSettled([
       api('GET','sermons?select=sermon_date,service,title,scripture,preacher,worship_order&sermon_date=gte.'+date+'&sermon_date=lte.'+addDays(date,6)+'&order=sermon_date.asc,id.asc'),
       api('GET','offerings?select=category,giver&offer_date=eq.'+prev+'&order=category.asc,giver.asc'),
       api('GET','church_settings?key=eq.committees&select=data'),annualDirectory(date.slice(0,4)),
-      api('GET','bulletins?select=bdate,schedule:data->service_schedule&bdate=lte.'+date+'&order=bdate.desc&limit=1')
+      api('GET','bulletins?select=bdate,schedule:data->service_schedule&bdate=lte.'+date+'&order=bdate.desc&limit=1'),
+      api('POST','rpc/fellowship_board',{})
     ]);
     const months=committee.value?.[0]?.data?.months||[];
     const month=d=>months.find(m=>m.month===d.slice(0,7));
@@ -10903,7 +10921,7 @@ console.log('[affairs.js] v20261125wk1');
     const infoHp=homepageFixed(date,['info'],addDays(date,-365));
     const infoDb=sched.value?.[0];
     const info=infoHp&&(!infoDb||infoDb.bdate<=infoHp.date)?infoHp.fixed.info:infoFromSchedule(infoDb?.schedule)||infoHp?.fixed.info||'';
-    return {rows,names,news:bulletinNewsFor(date),wed:bulletinWedFor(date),info,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':rollover&&!coming?'다음 달 명단 없음':rollover?'이번 주와 다음 주 반영':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
+    return {rows,names,news:addFellowshipNews(bulletinNewsFor(date),date,meal.value?.days),wed:bulletinWedFor(date),info,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',meal.status==='rejected'?'식탁교제 날짜 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':rollover&&!coming?'다음 달 명단 없음':rollover?'이번 주와 다음 주 반영':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
   // 기존 주보 및 게시 내역 — 편집실 위쪽 메뉴 「기존 주보 내역」 (2026-12-20, 예전에는 편집실 밑 화면의 접이식 목록)
   function bulletinHistoryModal(frame) {
