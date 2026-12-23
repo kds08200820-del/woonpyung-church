@@ -22,6 +22,82 @@
   function days(a, b) { return Math.round((at(b) - at(a)) / 864e5); }
   function errText(e) { var m = String((e && e.message) || e); try { m = JSON.parse(m).message || m; } catch (x) { } return m; }
 
+  /* ── 게시용 신청서 PDF (2026-12-24 담임목사) — 앱을 쓰지 않는 분이 종이에 적도록 게시판에 붙인다.
+   *  이미 신청한 분은 인쇄하고 나머지는 빈칸. 흑백 인쇄 기준으로 넓은 바탕색을 쓰지 않는다. A4 · A3 세로. */
+  var KITCHEN = '주방 봉사', ROWS = 14, SPARE = 6;
+  function pdfLib() {
+    if (window.PDFLib) return Promise.resolve();
+    return new Promise(function (ok, no) {
+      var t = document.createElement('script'); t.src = 'pdf-lib.min.js'; t.onload = ok;
+      t.onerror = function () { no(new Error('PDF 모듈을 열 수 없습니다. 새로고침 후 다시 눌러 주세요.')); };
+      document.head.appendChild(t);
+    });
+  }
+  function sheetCanvas(d, dishes, rows, no, page, pages) {
+    var cv = document.createElement('canvas'); cv.width = 2970; cv.height = 4200;
+    var g = cv.getContext('2d'); g.scale(2, 2);
+    var L = 80, W = 1325, INK = '#111111', SOFT = '#555555';
+    function txt(t, x, y, w, n, bold, align, c) {
+      g.fillStyle = c || INK; g.textAlign = align || 'left'; g.textBaseline = 'middle';
+      g.font = (bold ? '700 ' : '400 ') + n + 'px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif'; g.fillText(t, x, y, w);
+    }
+    function line(x1, y1, x2, y2, w) { g.strokeStyle = INK; g.lineWidth = w || 1.5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1485, 2100);
+    txt('주일 식탁교제 봉사 신청', L, 112, 900, 58, true);
+    txt('운평장로교회', L + W, 112, 380, 28, true, 'right');
+    txt(d.day.slice(0, 4) + '년 ' + md(d.day) + ' 주일' + (d.note ? '  ·  ' + d.note : ''), L, 188, W, 40, true);
+    txt('해 오실 반찬과 이름을 적어 주세요. 이미 적힌 것과 겹치지 않으면 더 좋습니다.', L, 244, W - 120, 26, false, 'left', SOFT);
+    if (pages > 1) txt(page + ' / ' + pages, L + W, 244, 110, 26, false, 'right', SOFT);
+    /* 반찬 표 */
+    var T = 284, H = 58, R = 80, cols = [80, 545, 300, 400], heads = ['', '반찬', '이름', '남길 말 (예: 20인분)'], x = L, bottom = T + H + ROWS * R;
+    heads.forEach(function (h, i) { txt(h, x + cols[i] / 2, T + H / 2, cols[i] - 12, 28, true, 'center'); x += cols[i]; });
+    for (var i = 0; i < ROWS; i++) {
+      var y = T + H + i * R + R / 2, r = rows[i];
+      txt(String(no + i + 1), L + 40, y, 70, 26, false, 'center', SOFT);
+      if (r) { txt(r.dish, L + 100, y, 505, 34, true); txt(r.name, L + 775, y, 280, 34, false, 'center'); txt(r.memo || '', L + 945, y, 360, 28); }
+      line(L, T + H + i * R, L + W, T + H + i * R, i ? 1.2 : 3);
+    }
+    x = L; cols.forEach(function (c) { line(x, T, x, bottom, 1.5); x += c; });
+    line(L + W, T, L + W, bottom); line(L, T, L + W, T, 3); line(L, bottom, L + W, bottom, 3);
+    /* 주방 봉사 — 칸마다 이름을 적는다 */
+    var jobs = dishes.filter(function (f) { return f.category === KITCHEN; }).map(function (f) { return f.name; }), JO = ['밥 짓기', '상차림', '배식', '설거지', '뒷정리'];
+    jobs.sort(function (a, b) { return (JO.indexOf(a) + 99) % 99 - (JO.indexOf(b) + 99) % 99; }); jobs = jobs.slice(0, 6);
+    var K = bottom + 74, KH = 176;
+    if (jobs.length) {
+      txt('주방 봉사 하실 분', L, bottom + 42, 500, 30, true);
+      var kw = W / jobs.length;
+      jobs.forEach(function (j, i) {
+        var kx = L + i * kw, who = d.signups.filter(function (s) { return s.category === KITCHEN && s.dish === j; }).map(function (s) { return s.name; });
+        txt(j, kx + kw / 2, K + 25, kw - 12, 27, true, 'center');
+        for (var n = 0; n < who.length; n += 2) txt(who.slice(n, n + 2).join('  '), kx + kw / 2, K + 72 + n / 2 * Math.min(34, 104 / Math.ceil(who.length / 2)), kw - 14, 26, false, 'center');
+        line(kx, K, kx, K + KH);
+      });
+      line(L + W, K, L + W, K + KH); line(L, K, L + W, K, 3); line(L, K + 50, L + W, K + 50, 1.2); line(L, K + KH, L + W, K + KH, 3);
+    }
+    /* 반찬 예시 */
+    var E = K + KH + 40, cats = [];
+    dishes.forEach(function (f) { if (f.category !== KITCHEN && f.category !== '기타' && cats.indexOf(f.category) < 0) cats.push(f.category); });
+    txt('이런 반찬은 어떠세요', L, E, 500, 26, true);
+    cats.slice(0, 8).forEach(function (c, i) {
+      var y = E + 38 + i * 29;
+      txt(c, L, y, 170, 22, true);
+      txt(dishes.filter(function (f) { return f.category === c; }).slice(0, 9).map(function (f) { return f.name; }).join(', '), L + 185, y, W - 185, 22, false, 'left', SOFT);
+    });
+    return cv;
+  }
+  function sheetPDF(d, dishes, size) {
+    return pdfLib().then(function () { return window.PDFLib.PDFDocument.create(); }).then(function (pdf) {
+      var food = d.signups.filter(function (s) { return s.category !== KITCHEN || !dishes.some(function (f) { return f.name === s.dish && f.category === KITCHEN; }); });
+      var pages = Math.max(1, Math.ceil((food.length + SPARE) / ROWS)), mm = 72 / 25.4, wh = size === 'A3' ? [297, 420] : [210, 297];
+      var job = Promise.resolve();
+      for (var p = 0; p < pages; p++) (function (p) {
+        job = job.then(function () { return pdf.embedPng(sheetCanvas(d, dishes, food.slice(p * ROWS, (p + 1) * ROWS), p * ROWS, p + 1, pages).toDataURL('image/png')); })
+          .then(function (im) { pdf.addPage([wh[0] * mm, wh[1] * mm]).drawImage(im, { x: 0, y: 0, width: wh[0] * mm, height: wh[1] * mm }); });
+      })(p);
+      return job.then(function () { return pdf.save(); });
+    });
+  }
+
   function load(el, rpcFetch) {
     if (!el) return;
     function rpc(name, body) { return rpcFetch('rpc/' + name, { method: 'POST', body: JSON.stringify(body || {}) }); }
@@ -127,7 +203,8 @@
       return html + '</div>';
     }
     function dayHTML(d) {
-      var html = '', groups = [], mineNow = d.signups.filter(function (s) { return s.mine; }).map(function (s) { return s.dish; }), sel = picks[d.day] || (picks[d.day] = []);
+      var html = !meal.admin ? '' : '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px"><select class="sv-size" aria-label="용지 크기" style="padding:7px;font:inherit;font-size:.88rem"><option>A4</option><option>A3</option></select>' +
+        '<button type="button" class="btn btn-line sv-pdf" style="' + BTN + '">게시용 신청서 PDF</button><span style="' + SUB + '">게시판에 붙여 손으로 적는 종이</span></div>', groups = [], mineNow = d.signups.filter(function (s) { return s.mine; }).map(function (s) { return s.dish; }), sel = picks[d.day] || (picks[d.day] = []);
       if (d.signups.length) {
         d.signups.forEach(function (s) { var g = groups.filter(function (x) { return x.c === s.category; })[0]; if (!g) groups.push(g = { c: s.category, r: [] }); g.r.push(s); });
         html += '<div style="background:#FBFAF8;border:1px solid #EFEDEA;border-radius:3px;padding:10px 14px;margin-top:10px"><div style="font-size:.86rem;font-weight:700;margin-bottom:4px">지금까지 신청한 메뉴</div>' + groups.map(function (g) {
@@ -192,7 +269,20 @@
         act(add, function () { return rpc('fellowship_apply', { p_action: 'day_add', p_input: { day: v, note: el.querySelector('#svNote').value } }); }, md(v) + ' 식탁교제를 넣었습니다');
       };
       each('.sv-day', function (box) {
-        var day = box.dataset.day; if (!box.querySelector('.sv-apply')) return;
+        var day = box.dataset.day, pb = box.querySelector('.sv-pdf');
+        if (pb) pb.onclick = function () {
+          var size = box.querySelector('.sv-size').value; pb.disabled = true;
+          /* 누르는 순간의 신청까지 들어가도록 새로 받아서 만든다 */
+          rpc('fellowship_board').then(function (b) {
+            var d = b.days.filter(function (x) { return x.day === day; })[0]; if (!d) throw new Error('내려진 날짜입니다. 새로고침해 주세요.');
+            return sheetPDF(d, b.dishes, size);
+          }).then(function (bytes) {
+            var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+            a.download = '식탁교제_신청서_' + day + '_' + size + '.pdf'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+            say('신청서 PDF를 내려받았습니다');
+          }).catch(function (e) { say(errText(e), true); }).then(function () { pb.disabled = false; });
+        };
+        if (!box.querySelector('.sv-apply')) return;
         each2(box, '[data-pick]', function (b) { b.onclick = function () { toggle(box, day, b.dataset.pick, b.dataset.cat); }; });
         var own = box.querySelector('.sv-own');
         function addOwn() { var v = own.value.trim().replace(/\s+/g, ' '); if (!v) { own.focus(); return; } toggle(box, day, v, box.querySelector('.sv-cat').value, true); own.value = ''; }
@@ -207,5 +297,5 @@
     function each2(box, sel, fn) { Array.prototype.forEach.call(box.querySelectorAll(sel), fn); }
     refresh();
   }
-  window.MyService = { load: load };
+  window.MyService = { load: load, sheetPDF: sheetPDF };
 })();
