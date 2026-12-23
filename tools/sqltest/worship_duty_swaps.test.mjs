@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 const ROOT = process.argv[2];
 const read = (f) => fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8');
-const S1 = read('20261224_0800_worship_duty_swaps.sql'), S2 = read('20261224_0830_fellowship_meals.sql');
+const S1 = read('20261224_0800_worship_duty_swaps.sql'), S2 = read('20261224_0830_fellowship_meals.sql'), S3 = read('20261224_0930_fellowship_paper_signup.sql');
 const db = new PGlite();
 let pass = 0, fail = 0;
 function ok(name, cond, extra) { if (cond) pass++; else { fail++; console.log('FAIL', name, extra === undefined ? '' : JSON.stringify(extra).slice(0, 700)); } }
@@ -28,8 +28,8 @@ await db.exec(`
 `);
 for (const f of ['church_settings.sql', '20261114_0930_worship_rep_prayers.sql', '20261128_1500_rep_prayer_person_override.sql', '20261220_0550_rep_prayer_substitute.sql']) await db.exec(read(f));
 await db.exec(`insert into public.admins values ('${ADM}');` + N.map((n) => `insert into auth.users values ('${id[n]}'); insert into public.gyojeok(name,member_key) values ('시험${n}','시험${n}|1960'); insert into public.member_links values ('${id[n]}','시험${n}|1960','시험${n}','정회원');`).join(''));
-await db.exec(S1); await db.exec(S1); await db.exec(S2); await db.exec(S2);
-for (const s of [S1, S2]) { ok('파괴적 구문 없음', !/\b(drop\s+\w+|delete\s+from|truncate)\b/i.test(s.replace(/--.*$/gm, ''))); ok('되돌리기 주석', /되돌리기/.test(s)); }
+await db.exec(S1); await db.exec(S1); await db.exec(S2); await db.exec(S2); await db.exec(S3); await db.exec(S3);
+for (const s of [S1, S2, S3.replace('alter column user_id drop not null', '')]) { ok('파괴적 구문 없음', !/\b(drop\s+\w+|delete\s+from|truncate)\b/i.test(s.replace(/--.*$/gm, ''))); ok('되돌리기 주석', /되돌리기/.test(s)); }
 
 const q1 = async (q) => (await db.query(q)).rows[0];
 const today = (await q1(`select (now() at time zone 'Asia/Seoul')::date::text d`)).d;
@@ -141,6 +141,24 @@ ok('남의 신청 취소 못함', (await fa(id['나'], 'cancel', { id: sg.id }))
 ok('취소', await fa(id['가'], 'cancel', { id: sg.id }) === 'cancelled' && (await board(id['가'])).days[0].signups.length === 1);
 ok('취소 뒤 다시 신청', await fa(id['가'], 'signup', { day: D, dishes: [{ dish: '잡채' }] }) === 'saved');
 ok('관리자는 교적 연결 없이도 관리', (await board(ADM)).admin === true && (await fa(ADM, 'signup', { day: D, dishes: [{ dish: '떡' }] })).err);
+// 종이 신청 대신 넣기
+const paper = (u, person, dishes, memo) => fa(u, 'signup', { day: D, person, dishes: dishes.map((dish) => ({ dish })), memo });
+ok('성도는 대신 못 넣음', (await paper(id['가'], '시험나', ['떡'])).err);
+ok('빈 이름 막힘', (await paper(ADM, ' ', ['떡'])).err);
+ok('계정 있는 분', await paper(ADM, '시험나 권사', ['떡', '설거지'], '한 상자') === 'saved');
+b = await board(id['나']);
+ok('그분의 신청 · 했던 반찬으로 남음', b.days[0].signups.filter((x) => x.mine && x.paper && x.name === '시험나').length === 2 && b.mine.some((x) => x.dish === '떡'), b);
+ok('본인이 취소도 가능', await fa(id['나'], 'cancel', { id: b.days[0].signups.find((x) => x.dish === '떡').id }) === 'cancelled');
+ok('계정 없는 분', await paper(ADM, '없는분', ['식혜']) === 'saved' && await paper(ADM, '없는분', ['식혜'], '두 병') === 'saved');
+b = await board(ADM);
+const nb = b.days[0].signups.filter((x) => x.name === '없는분');
+ok('같은 분 같은 반찬은 한 번만 · 메모 갱신', nb.length === 1 && nb[0].memo === '두 병' && nb[0].paper && nb[0].mine === false, nb);
+ok('앱 신청은 종이 표시 없음', b.days[0].signups.some((x) => x.name === '시험가' && !x.paper));
+await db.exec(`insert into public.gyojeok(name,member_key) values ('시험라','시험라|1999')`);
+await paper(ADM, '시험라', ['빵']);
+ok('같은 이름이 둘이면 이름만', (await q1(`select user_id u from public.fellowship_signups where dish='빵'`)).u === null);
+ok('관리자가 취소', await fa(ADM, 'cancel', { id: nb[0].id }) === 'cancelled');
+ok('하루 10가지까지', (await paper(ADM, '없는분', Array.from({ length: 10 }, (_, i) => '가지' + i))) === 'saved' && (await paper(ADM, '없는분', ['하나더'])).err);
 await fa(ADM, 'day_close', { day: D });
 ok('날짜 내리면 안 보임', (await board(id['가'])).days.length === 0 && (await fa(id['가'], 'signup', { day: D, dishes: [{ dish: '떡' }] })).err);
 ok('실행 기록', (await q1('select count(*)::int c from public.schema_log')).c >= 2);

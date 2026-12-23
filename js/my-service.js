@@ -1,6 +1,6 @@
 /* my-service.js — 대시보드 「나의 봉사」 (2026-12-24 담임목사 지시)
  *  · 연간 봉사 일정 · 한 주 전 알림 · 봉사 교체 요청과 수락: rpc my_worship_duties · worship_choices · worship_exchange (supabase/20261224_0800)
- *  · 주일 식탁교제 봉사 신청: rpc fellowship_board · fellowship_apply (supabase/20261224_0830)
+ *  · 주일 식탁교제 봉사 신청: rpc fellowship_board · fellowship_apply (supabase/20261224_0830 · 종이 신청 대신 넣기 0930)
  *  · 명단은 설정 → 연간 봉사위원 하나. 수락되면 서버가 그 명단을 고치고 주보가 그대로 따른다.
  *  · 함수가 없으면(SQL 실행 전) 조용히 숨긴다.
  */
@@ -101,7 +101,7 @@
   function load(el, rpcFetch) {
     if (!el) return;
     function rpc(name, body) { return rpcFetch('rpc/' + name, { method: 'POST', body: JSON.stringify(body || {}) }); }
-    var duty = null, meal = null, year = '', picks = {}, openDay = '';
+    var duty = null, meal = null, year = '', picks = {}, openDay = '', paperDay = '';
     function refresh() {
       return Promise.all([
         rpc('my_worship_duties').catch(function () { return null; }),
@@ -209,11 +209,16 @@
         d.signups.forEach(function (s) { var g = groups.filter(function (x) { return x.c === s.category; })[0]; if (!g) groups.push(g = { c: s.category, r: [] }); g.r.push(s); });
         html += '<div style="background:#FBFAF8;border:1px solid #EFEDEA;border-radius:3px;padding:10px 14px;margin-top:10px"><div style="font-size:.86rem;font-weight:700;margin-bottom:4px">지금까지 신청한 메뉴</div>' + groups.map(function (g) {
           return '<div style="margin-top:6px"><span style="' + SUB + '">' + esc(g.c) + '</span>' + g.r.map(function (s) {
-            return '<div style="display:flex;align-items:center;gap:8px;min-height:32px;font-size:.92rem"><span style="flex:1;min-width:0"><b>' + esc(s.dish) + '</b> · ' + esc(s.name) + (s.memo ? ' <span style="' + SUB + '">' + esc(s.memo) + '</span>' : '') + '</span>' +
+            return '<div style="display:flex;align-items:center;gap:8px;min-height:32px;font-size:.92rem"><span style="flex:1;min-width:0"><b>' + esc(s.dish) + '</b> · ' + esc(s.name) + (s.memo ? ' <span style="' + SUB + '">' + esc(s.memo) + '</span>' : '') + (s.paper && meal.admin ? ' <span style="' + SUB + '">(종이)</span>' : '') + '</span>' +
               (s.mine || meal.admin ? '<button type="button" class="btn btn-line" data-cancel="' + esc(s.id) + '" aria-label="' + esc(s.dish) + ' 신청 취소" style="' + BTN + 'padding:3px 10px;min-height:30px">취소</button>' : '') + '</div>';
           }).join('') + '</div>';
         }).join('') + '</div>';
       }
+      if (meal.admin) html += '<details class="sv-paper"' + (paperDay === d.day ? ' open' : '') + ' style="margin-top:12px;border:1px solid #EFEDEA;border-radius:3px;padding:10px 14px"><summary style="cursor:pointer;font-size:.88rem">관리자 · 종이 신청 넣기</summary>' +
+        '<form class="sv-pform" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><input name="person" maxlength="20" required autocomplete="off" aria-label="종이에 적은 분 이름" placeholder="이름" style="flex:1 1 90px;min-width:90px;padding:8px;font:inherit;font-size:.92rem">' +
+        '<input name="dish" maxlength="120" required autocomplete="off" list="svDishes" aria-label="반찬" placeholder="반찬 (여러 가지는 쉼표로)" style="flex:3 1 180px;min-width:150px;padding:8px;font:inherit;font-size:.92rem">' +
+        '<input name="memo" maxlength="100" autocomplete="off" aria-label="남길 말" placeholder="남길 말(선택)" style="flex:2 1 120px;min-width:110px;padding:8px;font:inherit;font-size:.92rem">' +
+        '<button type="submit" class="btn btn-solid" style="' + BTN + '">넣기</button></form><p class="sv-pmsg" role="status" style="margin:8px 0 0;' + SUB + '">종이에 적힌 대로 한 분씩 넣어 주세요. 주방 봉사도 설거지처럼 적으면 됩니다.</p></details>';
       if (!meal.linked) return html;
       var taken = {}; d.signups.forEach(function (s) { taken[s.dish] = (taken[s.dish] || 0) + 1; });
       function chip(x, extra) {
@@ -248,7 +253,7 @@
     function draw() {
       if (!duty && !meal) { el.innerHTML = ''; return; }
       el.innerHTML = '<div class="form-card" style="margin-bottom:22px;padding:16px 18px;"><h3 style="margin:0 0 10px;font-size:1rem;color:var(--accent,#111111);">나의 봉사</h3>' +
-        '<p id="svMsg" role="status" style="margin:0 0 6px;font-size:.88rem"></p>' + (duty ? dutyHTML() : '') + (meal ? mealHTML() : '') + '</div>';
+        '<p id="svMsg" role="status" style="margin:0 0 6px;font-size:.88rem"></p>' + (duty ? dutyHTML() : '') + (meal ? mealHTML() + '<datalist id="svDishes">' + meal.dishes.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist>' : '') + '</div>';
       each('[data-year]', function (b) { b.onclick = function () { year = b.dataset.year; draw(); }; });
       each('[data-swap]', function (b) { b.onclick = function () { swapForm(b); }; });
       each('[data-ex]', function (b) {
@@ -281,6 +286,18 @@
             a.download = '식탁교제_신청서_' + day + '_' + size + '.pdf'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
             say('신청서 PDF를 내려받았습니다');
           }).catch(function (e) { say(errText(e), true); }).then(function () { pb.disabled = false; });
+        };
+        var pf = box.querySelector('.sv-pform');
+        if (pf) pf.onsubmit = function (e) {
+          e.preventDefault();
+          var who = pf.person.value.trim(), list = pf.dish.value.split(/[,，、]/).map(function (x) { return x.trim(); }).filter(Boolean), sb = pf.querySelector('button');
+          function pmsg(t, bad) { var m = el.querySelector('.sv-day[data-day="' + day + '"] .sv-pmsg'); if (m) { m.textContent = t; m.style.color = bad ? '#A33A2A' : '#2B2A28'; } }
+          if (!who || !list.length) { pmsg('이름과 반찬을 적어 주세요', true); return; }
+          sb.disabled = true; paperDay = openDay = day;
+          rpc('fellowship_apply', { p_action: 'signup', p_input: { day: day, person: who, memo: pf.memo.value, dishes: list.map(function (x) { return { dish: x }; }) } }).then(refresh).then(function () {
+            pmsg(who + '님 ' + list.join(', ') + ' 넣었습니다. 다음 분을 적어 주세요.');
+            var n = el.querySelector('.sv-day[data-day="' + day + '"] .sv-pform'); if (n) n.person.focus({ preventScroll: true });
+          }).catch(function (x) { sb.disabled = false; pmsg(errText(x), true); });
         };
         if (!box.querySelector('.sv-apply')) return;
         each2(box, '[data-pick]', function (b) { b.onclick = function () { toggle(box, day, b.dataset.pick, b.dataset.cat); }; });
