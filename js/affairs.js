@@ -10432,6 +10432,8 @@ console.log('[affairs.js] v20261125wk1');
       return COMMITTEES;
     }).catch(function () { COMMITTEES = []; return COMMITTEES; });
   }
+  // 주차·사찰은 한 주일만 바꾼 날이 있으면 그 이름이 먼저(대시보드 「나의 봉사」 교체, 2026-12-24)
+  function parkingOn(m, d) { return m ? ((m.parkingDates && m.parkingDates[d]) || m.parking || '') : ''; }
   function committeeFor(ym) { if (!COMMITTEES) return null; for (var i = 0; i < COMMITTEES.length; i++) if (COMMITTEES[i].month === ym) return COMMITTEES[i]; return null; }
   function repCom() { return COMMITTEES ? Promise.resolve(COMMITTEES) : loadCommittees(); }
 
@@ -10867,9 +10869,11 @@ console.log('[affairs.js] v20261125wk1');
     const current=month(date),coming=month(next);
     const service=[];
     const rollover=new Date(date+'T00:00:00').getDay()===0&&date.slice(0,7)!==next.slice(0,7)
+    const duty=(m,key,d)=>key==='parking'?parkingOn(m,d):m?.[key]
     for(const [label,key] of [['헌금위원','offering'],['안내위원','guide'],['주차·사찰','parking']]){
-      if(rollover)service.push(label+'　'+(current?.[key]||'미정')+'　'+(coming?.[key]||'미정'))
-      else if(current?.[key])service.push(label+'　'+current[key])
+      const now=duty(current,key,date)
+      if(rollover)service.push(label+'　'+(now||'미정')+'　'+(duty(coming,key,next)||'미정'))
+      else if(now)service.push(label+'　'+now)
     }
     if(rollover)service.push('대표기도　'+(prayer(date)||'미정')+'　'+(prayer(next)||'미정'))
     else{
@@ -11738,7 +11742,7 @@ console.log('[affairs.js] v20261125wk1');
       function merge(a, b) { return b ? (a || '') + (a ? '  /  ' : '') + '(다음 달) ' + b : (a || ''); }
       set('헌금위원', merge(cur.offering, nextTxt && nextTxt.offering));
       set('안내위원', merge(cur.guide, nextTxt && nextTxt.guide));
-      set('주차·사찰', merge(cur.parking, nextTxt && nextTxt.parking));
+      set('주차·사찰', merge(parkingOn(cur, bd), nextTxt && parkingOn(nextTxt, addDays(bd, 7))));
       // 기도자(2부 예배 기도): 이번 주 → 예배 순서 '기도' 항목 / 다음 주 → ⑥ '다음 주 기도'
       function prayerOf(arr, n) { if (!arr) return null; for (var i = 0; i < arr.length; i++) { if ((arr[i].week || '').indexOf(n + '주') >= 0) return arr[i]; } return null; }
       var nth = Math.floor((new Date(bd + 'T00:00:00').getDate() - 1) / 7) + 1;
@@ -13952,35 +13956,48 @@ function missionLine(line){
       const tag=document.createElement('script');tag.src='pdf-lib.min.js';tag.onload=ok;tag.onerror=()=>fail(Error('PDF 모듈을 열 수 없습니다.'));document.head.append(tag)
     })
     const pdf=await PDFLib.PDFDocument.create(),mm=72/25.4
-    const page=pdf.addPage((size==='A3'?[420,297]:[297,210]).map(x=>x*mm))
-    const cv=document.createElement('canvas');cv.width=4200;cv.height=2970
+    const page=pdf.addPage((size==='A3'?[297,420]:[210,297]).map(x=>x*mm))
+    // 세로 한 장(2026-12-24 담임목사) — 헌금·안내·주차 이름은 한 줄에 한 분씩
+    const cv=document.createElement('canvas');cv.width=2970;cv.height=4200
     const g=cv.getContext('2d');g.scale(2,2)
-    const navy='#182e4a',blue='#285475',gold='#ad7937'
+    const navy='#182e4a',blue='#285475',gold='#ad7937',L=70,W=1345,T=206,H=62,R=140
     function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
     function txt(s,x,y,w,n=23,c=navy,b=false,align='center'){
       g.fillStyle=c;g.textAlign=align;g.textBaseline='middle';g.font=(b?'700 ':'400 ')+n+'px "Malgun Gothic",sans-serif'
       g.fillText(s,x,y,w)
     }
-    rect(0,0,2100,1485,'white');rect(80,78,62,6,gold)
-    txt(year+'년 예배 봉사자',78,148,1100,55,navy,true,'left')
-    txt('운평장로교회',2020,145,520,32,blue,true,'right')
-    const widths=[110,315,235,235,209,209,209,209,209]
+    rect(0,0,1485,2100,'white');rect(L,72,62,6,gold)
+    txt(year+'년 예배 봉사자',L-2,140,900,52,navy,true,'left')
+    txt('운평장로교회',L+W,138,420,30,blue,true,'right')
+    const widths=[80,145,145,170,161,161,161,161,161]
     const labels=['월','헌금위원','안내위원','주차·사찰','1주 기도','2주 기도','3주 기도','4주 기도','5주 기도']
-    rect(80,218,1940,66,navy)
-    let x=80;labels.forEach((l,i)=>{txt(l,x+widths[i]/2,251,widths[i]-10,23,'white',true);x+=widths[i]})
+    rect(L,T,W,H,navy)
+    let x=L;labels.forEach((l,i)=>{txt(l,x+widths[i]/2,T+H/2,widths[i]-10,24,'white',true);x+=widths[i]})
+    const names=v=>String(v||'').trim().split(/[\s,·]+/).filter(Boolean)
     for(let i=1;i<=12;i++){
-      const ym=year+'-'+pad2(i),m=list.find(a=>a.month===ym)||{},days=rosterSundays(ym),y=284+(i-1)*88
-      rect(80,y,1940,88,i%2?'#f1f5f8':'#ffffff');rect(80,y+87,1940,1,'#d2dde6')
-      x=80;[i+'월',m.offering,m.guide,m.parking,...Array.from({length:5},(_,j)=>rosterPrayer(m,j+1))].forEach((s,j)=>{
-        const w=widths[j],mid=x+w/2,day=days[j-4]
-        if(j>=4&&day)txt(day+'일',mid,y+24,w-10,18,blue)
-        txt(j>=4&&!day?'—':s||'미정',mid,y+(day?57:44),w-18,23,j===0?blue:navy,j===0)
-        if(j===4)rect(x,y,1,88,'#bdcdda')
+      const ym=year+'-'+pad2(i),m=list.find(a=>a.month===ym)||{},days=rosterSundays(ym),y=T+H+(i-1)*R
+      rect(L,y,W,R,i%2?'#f1f5f8':'#ffffff');rect(L,y+R-1,W,1,'#d2dde6')
+      x=L
+      widths.forEach((w,j)=>{
+        const mid=x+w/2
+        if(j===0)txt(i+'월',mid,y+R/2,w-10,27,blue,true)
+        else if(j<4){
+          const rows=names([m.offering,m.guide,m.parking][j-1]).map(n=>[n,25])
+          if(!rows.length)rows.push(['미정',25])
+          if(j===3)for(const [d,v] of Object.entries(m.parkingDates||{}).sort())if(v&&v!==m.parking)rows.push([Number(d.slice(8))+'일 '+names(v).join(' '),17])
+          const step=Math.min(34,(R-14)/rows.length)
+          rows.forEach(([t,n],k)=>txt(t,mid,y+R/2+(k-(rows.length-1)/2)*step,w-12,Math.min(n,step*.86)))
+        }else{
+          const day=days[j-4]
+          if(day)txt(day+'일',mid,y+R/2-22,w-10,20,blue)
+          txt(day?rosterPrayer(m,j-3)||'미정':'—',mid,y+R/2+(day?15:0),w-14,25)
+        }
+        if(j===4)rect(x,y,1,R,'#bdcdda')
         x+=w
       })
     }
-    txt('주일 낮 예배   /   월별 봉사 및 대표기도 순서',80,1390,1100,20,blue,false,'left')
-    txt('운평장로교회   ·   내부용',2020,1390,650,20,blue,false,'right')
+    txt('주일 낮 예배   /   월별 봉사 및 대표기도 순서',L,2005,900,20,blue,false,'left')
+    txt('운평장로교회   ·   내부용',L+W,2005,420,20,blue,false,'right')
     page.drawImage(await pdf.embedPng(cv.toDataURL()),{x:0,y:0,...page.getSize()})
     return pdf.save()
   }
@@ -14126,7 +14143,7 @@ function missionLine(line){
         d.append(title);box.append(d)
         if(/^\d{4}$/.test(year)){
           const bar=document.createElement('div');bar.style.cssText='display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap'
-          bar.innerHTML='<select aria-label="PDF 용지 크기"><option>A4</option><option>A3</option></select><button type="button" class="btn btn-line">PDF 내려받기</button><small>가로 한 장 · 화면에 입력한 명단 기준</small>'
+          bar.innerHTML='<select aria-label="PDF 용지 크기"><option>A4</option><option>A3</option></select><button type="button" class="btn btn-line">PDF 내려받기</button><small>세로 한 장 · 화면에 입력한 명단 기준</small>'
           const btn=bar.querySelector('button')
           btn.onclick=async()=>{
             const size=bar.querySelector('select').value
@@ -14149,13 +14166,15 @@ function missionLine(line){
             '<td><input type="month" class="set-month" data-i="' + i + '" value="' + esc(c.month || '') + '" style="' + ist + '"></td>' +
             '<td><input type="text" class="set-offering" data-i="' + i + '" value="' + esc(c.offering || '') + '" placeholder="이름 이름" title="' + esc(c.offering || '') + '" style="' + ist + '"></td>' +
             '<td><input type="text" class="set-guide" data-i="' + i + '" value="' + esc(c.guide || '') + '" title="' + esc(c.guide || '') + '" style="' + ist + '"></td>' +
-            '<td><input type="text" class="set-parking" data-i="' + i + '" value="' + esc(c.parking || '') + '" title="' + esc(c.parking || '') + '" style="' + ist + '"></td>' +
+            '<td><input type="text" class="set-parking" data-i="' + i + '" value="' + esc(c.parking || '') + '" title="' + esc(c.parking || '') + '" style="' + ist + '">' +
+              (c.parkingDates && Object.keys(c.parkingDates).length ? '<div style="font-size:.74rem;color:#6F6E6B;margin-top:4px;line-height:1.5">' + Object.keys(c.parkingDates).sort().map(function (d) { return esc(Number(d.slice(8)) + '일: ' + c.parkingDates[d]); }).join('<br>') + ' <button type="button" class="set-pd-clear" data-i="' + i + '" style="border:0;background:none;color:#A33A2A;cursor:pointer;font:inherit;padding:0">주일별 교체 지우기</button></div>' : '') + '</td>' +
             '<td><textarea class="set-prayer" data-i="' + i + '" rows="' + lines + '" placeholder="1주:신용화 장로&#10;2주:박경자 권사" style="' + ist + ';line-height:1.5;resize:vertical;min-height:52px">' + esc(prayerToText(c.prayer)) + '</textarea></td>' +
             '<td style="text-align:center;vertical-align:top;padding-top:8px"><button type="button" class="set-del" data-i="' + i + '" style="border:0;background:none;color:#A33A2A;cursor:pointer">✕</button></td></tr>';
         }).join('') + '</tbody></table></div>';
       }
       function bind(cls, key) { Array.prototype.forEach.call(box.querySelectorAll('.' + cls), function (inp) { inp.oninput = function () { coms[Number(inp.dataset.i)][key] = inp.value; }; }); }
       bind('set-month', 'month'); bind('set-offering', 'offering'); bind('set-guide', 'guide'); bind('set-parking', 'parking');
+      Array.prototype.forEach.call(box.querySelectorAll('.set-pd-clear'), function (b) { b.onclick = function () { delete coms[Number(b.dataset.i)].parkingDates; renderRows(); msg('저장을 눌러야 반영됩니다'); }; });
       Array.prototype.forEach.call(box.querySelectorAll('.set-prayer'), function (inp) { inp.oninput = function () { coms[Number(inp.dataset.i)].prayer = textToPrayer(inp.value); }; });
       Array.prototype.forEach.call(box.querySelectorAll('.set-del'), function (b) { b.onclick = function () { coms.splice(Number(b.dataset.i), 1); renderRows(); }; });
     }
@@ -14277,6 +14296,7 @@ function missionLine(line){
       };
       load();
     })();
+    var comsAt = '';
     const generate=panel.querySelector('#plan27')
     generate.onclick=()=>{
       try{
@@ -14290,8 +14310,13 @@ function missionLine(line){
     panel.querySelector('#set_save').onclick = function () {
       if(new Set(coms.map(m=>m.month)).size!==coms.length||coms.some(m=>!m.month)){msg('중복되거나 비어 있는 월을 확인하세요.');return}
       msg('저장 중…');
-      api('POST', 'church_settings?on_conflict=key', { key: 'committees', data: { months: coms }, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal')
-        .then(function () { COMMITTEES = structuredClone(coms);generate.textContent='2027년 자동 편성'; msg('✓ 저장되었습니다', 'green'); })
+      // 화면을 연 뒤 대시보드에서 봉사 교체가 수락됐으면 옛 명단으로 덮지 않는다(2026-12-24)
+      var stamp = new Date().toISOString(), body = { key: 'committees', data: { months: coms }, updated_at: stamp };
+      (comsAt ? api('PATCH', 'church_settings?key=eq.committees&updated_at=eq.' + encodeURIComponent(comsAt), body, 'return=representation')
+        : api('POST', 'church_settings', body, 'return=representation'))
+        .then(function (rows) {
+          if (!rows || !rows.length) throw new Error('그 사이 명단이 바뀌었습니다(봉사 교체 등). 설정을 다시 열어 고쳐 주세요.');
+          comsAt = rows[0].updated_at; COMMITTEES = structuredClone(coms);generate.textContent='2027년 자동 편성'; msg('✓ 저장되었습니다', 'green'); })
         .catch(function (e) { if (/42P01|PGRST205|does not exist|schema cache/i.test(e.message)) msg('church_settings.sql 실행 필요', '#A33A2A'); else msg('저장 실패: ' + e.message, '#A33A2A'); });
     };
     // 한글(.hwpx) 봉사자 파일 드롭 → 표 파싱 → 월별 봉사위원 자동 채움
@@ -14324,7 +14349,8 @@ function missionLine(line){
     drop.addEventListener('drop', function (e) { e.preventDefault(); drop.style.background = ''; handleFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); });
     drop.style.cursor = 'pointer';
     drop.addEventListener('click', function () { var fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.hwpx'; fi.onchange = function () { handleFile(fi.files && fi.files[0]); }; fi.click(); });
-    api('GET', 'church_settings?key=eq.committees&select=data').then(function (rows) {
+    api('GET', 'church_settings?key=eq.committees&select=data,updated_at').then(function (rows) {
+      comsAt = (rows && rows[0] && rows[0].updated_at) || '';
       coms = (rows && rows[0] && rows[0].data && rows[0].data.months) || [];
       generate.disabled=false;COMMITTEES = structuredClone(coms);
       if (!coms.length) coms.push({ month: '', offering: '', guide: '', parking: '' });

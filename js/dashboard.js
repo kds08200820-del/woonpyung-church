@@ -2,7 +2,7 @@
  * 오늘의 큐티(아멘 체크)·이번주 설교·주보·진행중인 교육·헌금·가계도·QT 진행표
  * 콘솔: [dashboard.js] v20260701da
  */
-console.log('[dashboard.js] v20261213tr1 (재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
+console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
 
 (function () {
   var root = document.getElementById('dashRoot');
@@ -178,6 +178,8 @@ console.log('[dashboard.js] v20261213tr1 (재정부장 송금 안내 카드 · �
       '<div id="myTransfers"></div>' +
       /* 나의 대표기도 — 봉사위원 '이주의 기도' 차례가 있는 분께만 (2026-11-14) */
       '<div id="myPrayer"></div>' +
+      /* 나의 봉사 — 연간 일정 · 교체 요청 · 식탁교제 신청 (2026-12-24) js/my-service.js */
+      '<div id="myService"></div>' +
       '<div id="dashQt" style="margin-bottom:22px;"></div>' +
       '<div id="bibleRead" style="margin-bottom:22px;"></div>' +
       '<div id="qtProgress" style="margin-bottom:22px;"></div>' +
@@ -210,6 +212,7 @@ console.log('[dashboard.js] v20261213tr1 (재정부장 송금 안내 카드 · �
     loadMyForms();
     loadKids(me);
     loadMyPrayer();
+    if (window.MyService) MyService.load(document.getElementById('myService'), brFetch);
     loadMyMission();
     loadMyTransfers();
   }
