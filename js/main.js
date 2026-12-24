@@ -1316,34 +1316,39 @@ if (newcomerForm) {
     const name = (fd.get("name") || "").trim();
     const phone = (fd.get("phone") || "").trim();
     if (!name || !phone) { alert("이름과 연락처를 입력해 주세요."); return; }
-    const to = window.FORMSUBMIT_EMAIL;
-    if (!to) { alert("접수 이메일이 아직 설정되지 않았습니다. 관리자에게 문의해 주세요."); return; }
+    const val = (k) => (fd.get(k) || "").trim();
     const btn = newcomerForm.querySelector('button[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = "보내는 중…"; }
-    try {
+    // 1) 교회 홈페이지에 저장(관리자만 본다, supabase/20261224_1900) → 홈 「새 신청」 숫자에 뜬다  2) 담당자에게 메일. 둘 중 하나만 되어도 접수
+    const save = async () => {
+      if (!window.SUPABASE_URL) throw new Error("준비 중입니다");
+      const res = await fetch(window.SUPABASE_URL + "/rest/v1/rpc/newcomer_submit", {
+        method: "POST", headers: { apikey: window.SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_name: name, p_phone: phone, p_visit: val("visit"), p_family: val("family"), p_message: val("message") }),
+      });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.code === "P0001" ? j.message : "전송에 실패했습니다"); }
+    };
+    const mail = async () => {
+      const to = window.FORMSUBMIT_EMAIL;
+      if (!to) throw new Error("no mail");
       const res = await fetch("https://formsubmit.co/ajax/" + encodeURIComponent(to), {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
-          _subject: "[운평장로교회] 새가족 등록 신청",
-          _template: "table",
-          _captcha: "false",
-          이름: name,
-          연락처: phone,
-          방문예정일: (fd.get("visit") || "").trim() || "-",
-          함께오는가족: (fd.get("family") || "").trim() || "-",
-          남기실말씀: (fd.get("message") || "").trim() || "-",
+          _subject: "[운평장로교회] 새가족 등록 신청", _template: "table", _captcha: "false",
+          이름: name, 연락처: phone, 방문예정일: val("visit") || "-", 함께오는가족: val("family") || "-", 남기실말씀: val("message") || "-",
         }),
       });
       const j = await res.json().catch(() => ({}));
-      if (j && (j.success === "true" || j.success === true)) {
-        newcomerForm.innerHTML = '<div style="text-align:center;padding:24px 0;"><p style="font-size:1.1rem;font-weight:600;color:var(--accent);">등록 신청이 접수되었습니다.</p><p style="color:var(--ink-soft);margin-top:8px;">새가족 담당자가 따뜻하게 연락드리겠습니다.</p></div>';
-      } else {
-        throw new Error((j && j.message) || "전송에 실패했습니다");
-      }
+      if (!(j && (j.success === "true" || j.success === true))) throw new Error("mail");
+    };
+    try {
+      const mailed = mail().then(() => true, () => false);
+      try { await save(); } catch (err) { if (!(await mailed)) throw err; }
+      newcomerForm.innerHTML = '<div style="text-align:center;padding:24px 0;"><p style="font-size:1.1rem;font-weight:600;color:var(--accent);">등록 신청이 접수되었습니다.</p><p style="color:var(--ink-soft);margin-top:8px;">새가족 담당자가 따뜻하게 연락드리겠습니다.</p></div>';
     } catch (err) {
       if (btn) { btn.disabled = false; btn.textContent = "등록 신청"; }
-      alert("전송 오류: " + err.message + "\n잠시 후 다시 시도해 주세요.");
+      alert("신청을 보내지 못했습니다: " + err.message + "\n잠시 후 다시 시도해 주세요.");
     }
   });
 }

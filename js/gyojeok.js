@@ -27,7 +27,7 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
   function tagRids(list) { list.forEach(function (m, i) { m._rid = String(m['교적ID'] != null && m['교적ID'] !== '' ? m['교적ID'] : 'i' + i); }); return list; }
   function byRid(list, rid) { for (var i = 0; i < list.length; i++) if (list[i]._rid === rid) return list[i]; return null; }
 
-  var tries = 0, tab = 'home';
+  var tries = 0, tab = location.hash === '#perm' ? 'access' : 'home';   // gyojeok.html#perm = 권한 관리로 바로
   function boot() {
     if (!window.FINANCE_API_URL) { root.innerHTML = msgCard('준비 중', '재정 API가 설정되지 않았습니다.'); return; }
     if (!(window.WPF && WPF.token())) {
@@ -56,7 +56,7 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
     Promise.all([WPF.call('listAccess'), WPF.call('listGyojeok')]).then(function (res) {
       var users = (res[0].users || []).sort(function (a, b) { return (b.isAdmin - a.isAdmin) || (b.canFinance - a.canFinance) || String(a.name).localeCompare(String(b.name), 'ko'); });
       var gj = tagRids((res[1].members || []).filter(function (m) { return m['이름']; }));
-      panel.innerHTML = '<div id="gjReq"></div><div id="gjBulk"></div><div class="fin-card"><p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">홈페이지에 가입한 회원입니다. <b>회원</b> 칸에서 정/준회원을 바꿀 수 있고, <b>정회원</b>으로 바꾸면 교적과 연결됩니다(헌금조회·가정합산 연동). <b>권한</b> 칸에서 ‘+ 권한 추가’로 하나씩 줄 수 있고 여러 개를 함께 가질 수 있습니다(뺄 때는 ×). <b>관리자</b>는 교적관리·전체 기능, <b>재정권한</b>은 재정관리, <b>방송실 관리자</b>는 첫 화면의 예배 전 카운트를 전체 화면으로 띄웁니다. <b>목회자</b>는 오늘의 예배에서 설교 매니저에 적은 기도문(목회 기도·설교 전 기도·헌금 기도·축도)을, <b>반주자</b>는 반주용 악보(기도송·헌금송·폐회송)를 함께 봅니다. 다른 성도에게는 보이지 않습니다. <b>교사</b>는 자료실의 교사자료실(주일학교 · 중고등부)과 주일학교 현황 · 달란트를 봅니다. 교적의 주일학교 직분이 교사 · 부장 · 서기인 분은 따로 주지 않아도 교사이며 <b>교사(교적)</b>으로 보입니다. <b>재정부장</b>은 재정관리에서 「지급 완료로 적기」를 누른 결의서 줄의 받는 사람 · 금액 · 계좌를 대시보드에서 받아 토스로 보내고 「송금 완료」로 적습니다.</p>' +
+      panel.innerHTML = '<div id="gjNew"></div><div id="gjReq"></div><div id="gjBulk"></div><div class="fin-card"><p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">홈페이지에 가입한 회원입니다. <b>회원</b> 칸에서 정/준회원을 바꿀 수 있고, <b>정회원</b>으로 바꾸면 교적과 연결됩니다(헌금조회·가정합산 연동). <b>권한</b> 칸에서 ‘+ 권한 추가’로 하나씩 줄 수 있고 여러 개를 함께 가질 수 있습니다(뺄 때는 ×). <b>관리자</b>는 교적관리·전체 기능, <b>재정권한</b>은 재정관리, <b>방송실 관리자</b>는 첫 화면의 예배 전 카운트를 전체 화면으로 띄웁니다. <b>목회자</b>는 오늘의 예배에서 설교 매니저에 적은 기도문(목회 기도·설교 전 기도·헌금 기도·축도)을, <b>반주자</b>는 반주용 악보(기도송·헌금송·폐회송)를 함께 봅니다. 다른 성도에게는 보이지 않습니다. <b>교사</b>는 자료실의 교사자료실(주일학교 · 중고등부)과 주일학교 현황 · 달란트를 봅니다. 교적의 주일학교 직분이 교사 · 부장 · 서기인 분은 따로 주지 않아도 교사이며 <b>교사(교적)</b>으로 보입니다. <b>재정부장</b>은 재정관리에서 「지급 완료로 적기」를 누른 결의서 줄의 받는 사람 · 금액 · 계좌를 대시보드에서 받아 토스로 보내고 「송금 완료」로 적습니다.</p>' +
         '<div style="overflow:auto"><table class="fin-table"><thead><tr><th>이름</th><th>이메일</th><th>회원</th><th>권한</th></tr></thead><tbody>' +
         users.map(function (u) {
           return '<tr data-uid="' + esc(u.uid) + '"><td><b>' + esc(u.name || '(이름없음)') + '</b></td><td style="color:var(--ink-soft)">' + esc(u.email) + '</td>' +
@@ -67,6 +67,7 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
         }).join('') + '</tbody></table></div><p class="help" id="gj_msg" style="margin-top:10px"></p></div>';
       var msg = panel.querySelector('#gj_msg');
       function flash(ok, txt) { msg.style.color = ok ? 'green' : '#A33A2A'; msg.textContent = txt; }
+      if (window.WPCNewcomers) WPCNewcomers.mount(panel.querySelector('#gjNew'));   // 새가족 등록 신청
       drawMatchRequests(panel.querySelector('#gjReq'));
       // set_access / admin_set_member 는 거부돼도 HTTP 200 + {ok:false,error} 로 돌아온다.
       // 그대로 두면 저장 실패인데도 '✓ 저장됨'이 떠서, 새로고침하면 원래 값으로 돌아간다.

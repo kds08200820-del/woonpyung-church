@@ -35,4 +35,16 @@ ok('비로그인 막힘 · 본 시각 표는 직접 못 봄', (await as('')).err
 await as(ADM, `select public.request_alert_seen('form')`); await as(ADM, `select public.request_alert_seen('form')`); await as(ADM, `select public.request_alert_seen('tax')`);
 x = await see(ADM); ok('신청서는 보면 사라지고 나머지는 그대로', x === 'tax3 env2 match1 petition1 report1 mission1 meal1', x);
 await db.exec(`insert into public.app_entries values ('${MEM}','active',now()+interval '1 second')`); x = await see(ADM); ok('새로 들어오면 다시 뜸', / form1 /.test(x), x);
+// 새가족 등록(20261224_1900)
+const S2 = fs.readFileSync(process.argv[2] + '/supabase/20261224_1900_newcomer_requests.sql', 'utf8').replace(/\r\n/g, '\n'); await db.exec(S2); await db.exec(S2);
+const sub = (u, n, p, m = '') => as(u, `select public.newcomer_submit('${n}','${p}','이번 주일','','${m}')`);
+ok('로그인 없이 신청 · 같은 연락처 되풀이는 한 번', !(await sub('', '새가', '010-1111-2222')).err && !(await sub('', '새가', '01011112222')).err && !(await sub(MEM, '새나', '010-3333-4444')).err);
+ok('빈 이름 · 이상한 연락처 막힘', (await sub('', ' ', '010-1111-2222')).err && (await sub('', '새다', '12')).err);
+ok('표 · 목록은 관리자 아니면 못 봄', (await as('', 'select * from public.newcomer_requests')).err && (await as(ADM, 'select * from public.newcomer_requests')).err && (await as('', 'select public.newcomer_list()')).err && (await as(FIN, 'select public.newcomer_list()')).err && (await as(MEM, 'select public.newcomer_handle(1,true)')).err);
+let L = (await as(ADM, 'select public.newcomer_list() r'))[0].r; ok('관리자 목록 2건', L.length === 2 && L.every((r) => !r.doneAt), L);
+x = await see(ADM); ok('알림 2건, 다른 종류는 그대로', x === 'tax3 env2 form1 newcomer2 match1 petition1 report1 mission1 meal1', x);
+x = await see(FIN); ok('재정 담당에게는 안 뜸', x === 'tax3 env2 petition1 mission1', x);
+await as(ADM, `select public.newcomer_handle(${L[0].id}, true)`); x = await see(ADM); ok('연락함이면 1건', / newcomer1 /.test(x), x);
+await as(ADM, `select public.newcomer_handle(${L[0].id}, false)`); x = await see(ADM); ok('되돌리면 다시 2건', / newcomer2 /.test(x), x);
+await db.exec(`insert into public.newcomer_requests(name,phone) select '많','0100000'||g from generate_series(1000,1027) g`); ok('한 시간 30건까지', (await sub('', '새라', '010-5555-6666')).err);
 console.log('통과 ' + pass + ' · 실패 ' + fail); await db.close(); process.exit(fail ? 1 : 0);
