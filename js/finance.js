@@ -526,6 +526,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       imgLogo: s.rcp_img_logo || '',   // 교회 로고
       imgUid: s.rcp_img_uid || '',     // 고유번호증
       imgAssoc: s.rcp_img_assoc || '', // 총회소속증명서
+      imgCorp: String(s.rcp_img_corp || '').split('\n').filter(Boolean), // 비영리법인 설립허가증(2026-12-24) — 여러 장, 한 줄에 하나
       imgSeal: s.rcp_img_seal || '',   // 직인
       imgChair: s.rcp_img_chair || ''  // 당회장 도장(지출결의서 결재란)
     };
@@ -2257,6 +2258,15 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     if (!w) { alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.'); return; }
     writePrintWin(w, receiptHTML(rec, org, rows));
   }
+  // 뒷장 붙임: 올려 둔 것만, 올린 순서가 아니라 정해진 차례로 번호를 매긴다
+  function attachHTML(org) {
+    return [['고유번호증', org.imgUid ? [org.imgUid] : []], ['총회소속증명서', org.imgAssoc ? [org.imgAssoc] : []], ['비영리법인 설립허가증', org.imgCorp || []]]
+      .filter(function (a) { return a[1].length; }).map(function (a, n) {
+        return a[1].map(function (u, k) {
+          return '<div class="attach"><div class="attach-t">[붙임 ' + (n + 1) + '] ' + a[0] + (a[1].length > 1 ? ' (' + (k + 1) + '/' + a[1].length + ')' : '') + '</div><img src="' + esc(u) + '" alt="' + a[0] + '"></div>';
+        }).join('');
+      }).join('');
+  }
   function receiptHTML(rec, org, rows, forMail) {
     var dt = rec.issuedAt ? ymdOf(new Date(rec.issuedAt)) : today(); var d = new Date(dt + 'T00:00:00');
     var dateK = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
@@ -2321,8 +2331,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<p class="dt">' + dateK + '</p>' +
       '<p class="sign">기부금 수령인 &nbsp; <span class="ul big">' + esc(org.name) + '</span>' + (org.imgSeal ? '<img class="seal" src="' + esc(org.imgSeal) + '" alt="직인">' : ' &nbsp;(직인)') + '</p>' +
       '<div class="foot">발급방식: ' + (rec.method === 'pdf' ? 'PDF 저장' : rec.method === 'mail' ? '메일 발송' : '인쇄 출력') + ' · 귀속연도: ' + esc(rec.period || (M.ry + '년')) + ' · 발급일 ' + dt + ' · 운평장로교회 회계시스템</div>' +
-      (org.imgUid ? '<div class="attach"><div class="attach-t">[붙임 1] 고유번호증</div><img src="' + esc(org.imgUid) + '" alt="고유번호증"></div>' : '') +
-      (org.imgAssoc ? '<div class="attach"><div class="attach-t">[붙임 2] 총회소속증명서</div><img src="' + esc(org.imgAssoc) + '" alt="총회소속증명서"></div>' : '') +
+      attachHTML(org) +
       (forMail ? '' : '<div class="noprint" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:9px 24px;font-size:14px;cursor:pointer;border:0;background:#272623;color:#fff;border-radius:2px">🖨 인쇄 / PDF 저장</button></div>' +
       '<scr' + 'ipt>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},500)});</scr' + 'ipt>') +
       '</div></body></html>';
@@ -2334,6 +2343,25 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     return ready() ? Promise.resolve() : new Promise(function (ok, no) {
       var t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = function () { no(new Error('PDF 만들기 도구를 불러오지 못했습니다.')); }; document.head.appendChild(t);
     });
+  }
+  // 파일 하나 → 그림 파일들(PDF 는 쪽마다 한 장)
+  function pageImages(f) {
+    if (/^image\//.test(f.type)) return Promise.resolve([f]);
+    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return Promise.reject(new Error('그림이나 PDF 만 올릴 수 있습니다.'));
+    var cdn = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    return loadLib(cdn + 'pdf.min.js', function () { return !!window.pdfjsLib; }).then(function () { pdfjsLib.GlobalWorkerOptions.workerSrc = cdn + 'pdf.worker.min.js'; return f.arrayBuffer(); })
+      .then(function (b) { return pdfjsLib.getDocument({ data: b, cMapUrl: cdn + 'cmaps/', cMapPacked: true }).promise; }).then(function (doc) {
+        if (doc.numPages > 10) throw new Error('10쪽이 넘는 PDF 입니다.');
+        var out = [], chain = Promise.resolve();
+        for (var i = 1; i <= doc.numPages; i++) (function (n) {
+          chain = chain.then(function () { return doc.getPage(n); }).then(function (pg) {
+            var v = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1600 / Math.max(v.width, v.height) }), c = document.createElement('canvas');
+            c.width = Math.round(vp.width); c.height = Math.round(vp.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+            return pg.render({ canvasContext: x, viewport: vp }).promise.then(function () { return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', .9); }); });
+          }).then(function (b) { out.push(new File([b], f.name.replace(/\.pdf$/i, '') + '_' + n + '.jpg', { type: 'image/jpeg' })); });
+        })(i);
+        return chain.then(function () { return out; });
+      });
   }
   function isEmail(s) { return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s); }
   // 메일에는 주민번호 뒷자리를 첫 숫자만 남긴다(메일은 남의 손에 들어갈 수 있다)
@@ -2607,12 +2635,20 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           var o = orgInfo();
           var slots = [
             { key: 'rcp_img_logo', label: '교회 로고', url: o.imgLogo, hint: '영수증 상단에 교회명과 함께 출력 (투명 PNG 권장)' },
-            { key: 'rcp_img_uid', label: '고유번호증', url: o.imgUid, hint: '영수증 출력 시 [붙임 1]로 첨부' },
-            { key: 'rcp_img_assoc', label: '총회소속증명서', url: o.imgAssoc, hint: '영수증 출력 시 [붙임 2]로 첨부' },
+            { key: 'rcp_img_uid', label: '고유번호증', url: o.imgUid, hint: '영수증 뒷장에 붙임으로 첨부' },
+            { key: 'rcp_img_assoc', label: '총회소속증명서', url: o.imgAssoc, hint: '영수증 뒷장에 붙임으로 첨부' },
+            { key: 'rcp_img_corp', label: '비영리법인 설립허가증', urls: o.imgCorp, hint: '영수증 뒷장에 붙임으로 첨부. PDF 한 개나 그림 여러 장(앞면 · 뒷면)을 올릴 수 있습니다' },
             { key: 'rcp_img_seal', label: '직인', url: o.imgSeal, hint: '운평장로교회 옆에 날인 (투명 PNG 권장)' },
             { key: 'rcp_img_chair', label: '당회장 도장', url: o.imgChair, hint: '지출결의서 결재란 「당회장」 칸에 찍힘 (투명 PNG 권장)' }
           ];
           function slotHTML(s) {
+            if (s.urls) return '<div class="rcp-pages" data-key="' + s.key + '" style="border:1px solid #F5F4F1;border-radius:2px;padding:12px;margin-bottom:10px">' +
+              '<div style="font-weight:700">' + s.label + (s.urls.length ? ' <span style="font-weight:400;color:var(--ink-soft)">' + s.urls.length + '장</span>' : '') + '</div><div style="font-size:.78rem;color:var(--ink-soft)">' + s.hint + '</div>' +
+              '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:9px">' + (s.urls.map(function (u, i) {
+                return '<div style="text-align:center"><div style="width:96px;height:124px;border:1px dashed #D9D8D5;border-radius:2px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#FDFCF9"><img src="' + esc(u) + '" alt="' + (i + 1) + '장" style="max-width:100%;max-height:100%"></div>' +
+                  '<button class="btn btn-line rcp-pg-del" data-i="' + i + '" style="padding:3px 10px;font-size:.76rem;margin-top:5px">' + (i + 1) + '장 삭제</button></div>';
+              }).join('') || '<div style="width:96px;height:72px;border:1px dashed #D9D8D5;border-radius:2px;display:flex;align-items:center;justify-content:center;background:#FDFCF9;font-size:.72rem;color:#A7A6A3">미등록</div>') + '</div>' +
+              '<div style="margin-top:9px;display:flex;gap:7px;align-items:center;flex-wrap:wrap"><label class="btn btn-line" style="padding:4px 12px;font-size:.8rem;cursor:pointer;margin:0">' + (s.urls.length ? '더 올리기' : '업로드') + '<input type="file" accept="image/*,application/pdf" multiple hidden></label><span class="rcp-up-msg" style="font-size:.78rem"></span></div></div>';
             return '<div class="rcp-up" data-key="' + s.key + '" style="border:1px solid #F5F4F1;border-radius:2px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center">' +
               '<div class="rcp-up-prev" style="width:96px;height:72px;flex:0 0 auto;border:1px dashed #D9D8D5;border-radius:2px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#FDFCF9;font-size:.72rem;color:#A7A6A3">' +
               (s.url ? '<img src="' + esc(s.url) + '" style="max-width:100%;max-height:100%">' : '미등록') + '</div>' +
@@ -2624,7 +2660,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           }
           return '<div class="fin-card" style="max-width:560px">' +
             '<h3 style="margin:0 0 6px;color:var(--accent,#111111)">증빙 이미지 · 도장</h3>' +
-            '<p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:14px">고유번호증·총회소속증명서·직인 이미지를 업로드하면 기부금영수증 출력 시 자동으로 반영됩니다. (고유번호증·총회소속증명서는 뒷장에 첨부, 직인은 교회명 옆에 날인)</p>' +
+            '<p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:14px">고유번호증·총회소속증명서·비영리법인 설립허가증·직인을 업로드하면 기부금영수증을 출력하거나 메일로 보낼 때 자동으로 반영됩니다. (증명서는 뒷장에 첨부, 직인은 교회명 옆에 날인)</p>' +
             slots.map(slotHTML).join('') +
             (window.ChurchUpload && ChurchUpload.isReady() ? '' : '<p style="color:#A33A2A;font-size:.8rem">⚠ 업로드 서버가 설정되지 않아 업로드를 사용할 수 없습니다.</p>') +
             '</div>';
@@ -2705,6 +2741,31 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         Promise.all(jobs).then(function () { omsg.style.color = 'green'; omsg.textContent = '✓ 저장됨'; })
           .catch(function (e) { omsg.style.color = '#A33A2A'; omsg.textContent = '저장 실패: ' + e.message; });
       };
+      // 여러 장짜리 증빙(비영리법인 설립허가증): 그림 여러 장 또는 PDF → 한 장씩 그림으로 올려 줄로 이어 저장
+      Array.prototype.forEach.call(panel.querySelectorAll('.rcp-pages'), function (slot) {
+        var key = slot.dataset.key, msg = slot.querySelector('.rcp-up-msg'), file = slot.querySelector('input[type="file"]');
+        function say(t, bad) { msg.style.color = bad ? '#A33A2A' : '#898885'; msg.textContent = t; }
+        function now() { return String(M.settings[key] || '').split('\n').filter(Boolean); }
+        function save(list) { var v = list.join('\n'); return WPF.call('setSetting', { key: key, value: v }).then(function () { M.settings[key] = v; renderSettings(panel); }); }
+        file.addEventListener('change', function () {
+          var fs = Array.prototype.slice.call(file.files || []); file.value = ''; if (!fs.length) return;
+          if (!(window.ChurchUpload && ChurchUpload.isReady())) { say('업로드 서버 미설정', true); return; }
+          fs.sort(function (a, b) { return a.name.localeCompare(b.name, 'ko', { numeric: true }); });
+          say('읽는 중…');
+          fs.reduce(function (p, f) { return p.then(function (all) { return pageImages(f).then(function (x) { return all.concat(x); }); }); }, Promise.resolve([])).then(function (pages) {
+            if (now().length + pages.length > 10) throw new Error('모두 10장까지 올릴 수 있습니다.');
+            return pages.reduce(function (p, f, i) {
+              return p.then(function (urls) { say('업로드 중… ' + (i + 1) + '/' + pages.length); return ChurchUpload.upload(f, { folder: 'finance/receipt', compress: true }).then(function (r) { return urls.concat(r.url); }); });
+            }, Promise.resolve([]));
+          }).then(function (urls) { return save(now().concat(urls)); }).catch(function (e) { say('실패: ' + e.message, true); });
+        });
+        Array.prototype.forEach.call(slot.querySelectorAll('.rcp-pg-del'), function (b) {
+          b.onclick = function () {
+            if (!confirm((Number(b.dataset.i) + 1) + '장을 삭제할까요?')) return;
+            save(now().filter(function (u, i) { return i !== Number(b.dataset.i); })).catch(function (e) { say('실패: ' + e.message, true); });
+          };
+        });
+      });
       // 증빙 이미지 업로드/삭제
       Array.prototype.forEach.call(panel.querySelectorAll('.rcp-up'), function (slot) {
         var key = slot.dataset.key;
