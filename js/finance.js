@@ -2004,6 +2004,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   /* ── 기부금영수증 발급 ── */
   function birthFromKey(k) { var bd = (k || '').split('|')[1] || ''; return bd ? bd.slice(0, 4) + '-' + bd.slice(4, 6) + '-' + bd.slice(6, 8) : ''; }
   function birthDigits(k) { return (k || '').split('|')[1] || ''; }
+  function methodK(r) { return r.method === 'pdf' ? 'PDF' : r.method === 'mail' ? '메일' : '출력'; }
   function memByKey(k) { for (var i = 0; i < M.members.length; i++) if (M.members[i].key === k) return M.members[i]; return null; }
   // 키 집합의 회계연도 헌금 전표
   function receiptVouchers(keys) { return vouchersTaxYear().filter(function (x) { return String(x['종류']) === '헌금' && keys.indexOf(x['매칭키']) >= 0; }); }
@@ -2055,13 +2056,14 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           var st;
           if (rc) {
             var byOther = (rc.key && rc.key !== r.key);
-            st = '<span class="rcp-badge ok">✓ 발급완료 · ' + (rc.method === 'pdf' ? 'PDF' : '출력') + (rc.spouse ? (byOther ? ' · 배우자합산' : ' · 부부합산') : '') + '</span>' +
+            st = '<span class="rcp-badge ok">✓ 발급완료 · ' + methodK(rc) + (rc.spouse ? (byOther ? ' · 배우자합산' : ' · 부부합산') : '') + '</span>' +
               (byOther ? '' : ' <button class="btn btn-line rcp-cancel" data-cancel="' + rc.id + '" style="padding:3px 9px;font-size:.76rem">발급취소</button>');
           } else {
             st = '<button class="btn btn-solid rcp-issue" data-idx="' + i + '" style="padding:4px 12px;font-size:.8rem">발급</button>';
           }
           return '<tr><td><b>' + esc(r.name) + '</b></td><td>' + esc(birthFromKey(r.key)) + '</td><td class="num">' + r.count + '</td><td class="num"><b>' + won(r.total) + '</b></td><td style="white-space:nowrap">' + st + '</td></tr>';
         }).join('') + '</tbody></table></div></div>';
+      bindMail(panel, function () { renderReceipt(panel); });
       panel.querySelector('#rcp_year').onchange = function () { M.ry = Number(this.value); renderReceipt(panel); };
       Array.prototype.forEach.call(panel.querySelectorAll('[data-req]'), function (b) {
         b.onclick = function () {
@@ -2073,7 +2075,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       panel.querySelector('#rcp_xls').onclick = function () {
         downloadCSV('교인별_헌금누계_' + M.ry + '_' + today() + '.csv',
           [['교인별 헌금 누계 · ' + M.ry + '년도'], [], ['이름', '생년월일', '건수', '헌금누계', '발급상태']].concat(
-            rows.map(function (r) { var rc = cov[r.key]; var stat = rc ? ('발급완료(' + (rc.method === 'pdf' ? 'PDF' : '출력') + (rc.spouse ? (rc.key && rc.key !== r.key ? '·배우자합산' : '·부부합산') : '') + ')') : '미발급'; return [r.name, birthFromKey(r.key), r.count, r.total, stat]; })
+            rows.map(function (r) { var rc = cov[r.key]; var stat = rc ? ('발급완료(' + methodK(rc) + (rc.spouse ? (rc.key && rc.key !== r.key ? '·배우자합산' : '·부부합산') : '') + ')') : '미발급'; return [r.name, birthFromKey(r.key), r.count, r.total, stat]; })
           ));
       };
       Array.prototype.forEach.call(panel.querySelectorAll('.rcp-issue'), function (b) {
@@ -2107,6 +2109,15 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     });
     return out;
   }
+  function mailBtn(rc, email) {
+    return ' <button class="btn btn-line" data-mail="' + rc.id + '" data-to="' + esc(email || '') + '" style="padding:3px 9px;font-size:.76rem">' + (rc.mailedAt ? '다시 보내기' : '메일 보내기') + '</button>' +
+      (rc.mailedAt ? '<div style="font-size:.76rem;color:#898885">' + esc(ymdOf(new Date(rc.mailedAt))) + ' ' + esc(rc.mailedTo) + ' 로 보냄</div>' : '');
+  }
+  function bindMail(panel, after) {
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-mail]'), function (b) {
+      b.onclick = function () { var rc = (M.receipts || []).filter(function (r) { return String(r.id) === b.dataset.mail; })[0]; if (rc) mailIssued(rc, b.dataset.to, b, after); };
+    });
+  }
   function taxReqHTML(reqs) {
     if (!reqs.length) return '';
     var rows = reqs.map(function (q) {
@@ -2120,7 +2131,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           : q.scope === 'family' && !x.t.spouse ? '교적에 배우자가 연결되어 있지 않아 합산할 수 없습니다' : '';
         return '<tr><td>' + esc(fmtD(q.at)) + '</td><td><b>' + esc(q.name) + '</b>' + (warn ? '<div style="font-size:.78rem;color:#A33A2A;white-space:normal;max-width:260px">' + warn + '</div>' : '') + '</td><td>' + esc(q.birth) + '</td><td>' + q.fy + '년</td>' +
           '<td>' + (q.scope === 'family' ? '가족 합산' + (q.spouseName ? ' (' + esc(q.spouseName) + ')' : '') : q.scope === 'self' ? '나' : '고르지 않음') + '</td><td class="num"><b>' + won(x.t.total) + '</b> <span style="color:#898885">' + x.t.count + '건</span></td>' +
-          '<td style="white-space:nowrap">' + (x.rc ? '<span class="rcp-badge ok">✓ 발급완료 · ' + esc(x.rc.no) + '</span>' : x.t.total ? '<button class="btn btn-solid" data-req="' + q.id + '" style="padding:4px 12px;font-size:.8rem">영수증 출력</button>' : '<span style="color:#898885;font-size:.84rem">' + (q.key ? q.fy + '년 헌금 내역 없음' : '-') + '</span>') + '</td></tr>';
+          '<td style="white-space:nowrap">' + (x.rc ? '<span class="rcp-badge ok">✓ 발급완료 · ' + esc(x.rc.no) + '</span>' + (x.rc.key === q.key ? mailBtn(x.rc, q.email) : '') : x.t.total ? '<button class="btn btn-solid" data-req="' + q.id + '" style="padding:4px 12px;font-size:.8rem">출력 · 메일</button>' : '<span style="color:#898885;font-size:.84rem">' + (q.key ? q.fy + '년 헌금 내역 없음' : '-') + '</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
 
@@ -2148,9 +2159,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<div class="form-field" style="margin:0"><label>주민등록번호 <span style="color:#A4A3A0;font-weight:400">(선택)</span></label><input type="text" id="rc_rrn" value="' + esc(rrn0) + '" placeholder="앞 6자리 또는 전체" autocomplete="off"></div>' +
       '<div class="form-field" style="margin:0"><label>주소</label><input type="text" id="rc_addr" value="' + esc(addr) + '" placeholder="기부자 주소"></div>' +
       '</div>' +
+      '<div class="form-field" style="margin:0 0 12px"><label>받는 메일 <span style="color:#A4A3A0;font-weight:400">(메일로 보낼 때만)</span></label><input type="email" id="rc_to" value="' + esc((req && req.email) || '') + '" placeholder="name@example.com" autocomplete="off"></div>' +
       '<div id="rc_prev" style="border:1px solid #F5F4F1;border-radius:2px;padding:12px;background:#fafbfd;margin-bottom:14px;max-height:230px;overflow:auto"></div>' +
       '<div style="display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;align-items:center"><span id="rc_msg" style="font-size:.82rem;color:#A33A2A;margin-right:auto"></span>' +
-      '<button class="btn btn-line" id="rc_print">🖨 인쇄(출력)</button><button class="btn btn-solid" id="rc_pdf">📄 PDF로 저장</button></div>' +
+      '<button class="btn btn-line" id="rc_print">🖨 인쇄(출력)</button><button class="btn btn-solid" id="rc_pdf">📄 PDF로 저장</button><button class="btn btn-solid" id="rc_mail">메일로 보내기</button></div>' +
       '</div>';
     document.body.appendChild(ov);
     document.body.style.overflow = 'hidden';
@@ -2200,17 +2212,35 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         rrn: rrn, addr: addrV, includedKeys: g.keys, detail: g.mode, spouse: g.spouse,
         period: M.ry + '년 귀속(' + r.from + '~' + r.to + ')', amount: g.total, cnt: g.vs.length, method: method
       };
-      var btnP = ov.querySelector('#rc_print'), btnD = ov.querySelector('#rc_pdf');
-      btnP.disabled = btnD.disabled = true; ov.querySelector('#rc_msg').style.color = '#898885'; ov.querySelector('#rc_msg').textContent = '발급 기록 중…';
+      var btnP = ov.querySelector('#rc_print'), btnD = ov.querySelector('#rc_pdf'), btnM = ov.querySelector('#rc_mail');
+      function lock(on) { btnP.disabled = btnD.disabled = btnM.disabled = on; }
+      if (method === 'mail') { issueMail(rec, g, lock); return; }
+      lock(true); ov.querySelector('#rc_msg').style.color = '#898885'; ov.querySelector('#rc_msg').textContent = '발급 기록 중…';
       WPF.call('addReceipt', { receipt: rec }).then(function (res) {
         if (res && res.receipt && res.receipt.no) rec.no = res.receipt.no;   // 번호는 DB 가 매긴 것으로(2026-11-25 — 동시에 발급해도 겹치지 않게)
         printReceipt(rec, orgInfo(), g.rows);
         M._rc = false;
         ensureReceipts().then(function () { close(); if (after) after(); });
-      }).catch(function (e) { btnP.disabled = btnD.disabled = false; ov.querySelector('#rc_msg').style.color = '#A33A2A'; ov.querySelector('#rc_msg').textContent = '발급 실패: ' + e.message; });
+      }).catch(function (e) { lock(false); ov.querySelector('#rc_msg').style.color = '#A33A2A'; ov.querySelector('#rc_msg').textContent = '발급 실패: ' + e.message; });
     }
     ov.querySelector('#rc_print').onclick = function () { issue('print'); };
     ov.querySelector('#rc_pdf').onclick = function () { issue('pdf'); };
+    ov.querySelector('#rc_mail').onclick = function () { issue('mail'); };
+    // 메일: 보낼 수 있는지 먼저 확인 → 발급 기록 → PDF 를 만들어 보낸다
+    function issueMail(rec, g, lock) {
+      var to = ov.querySelector('#rc_to').value.trim(), msg = ov.querySelector('#rc_msg'), done = false;
+      function say(t, bad) { msg.style.color = bad ? '#A33A2A' : '#898885'; msg.textContent = t; }
+      if (!isEmail(to)) { say('받는 메일 주소를 적어 주세요.', true); return; }
+      if (!confirm(rec.name + ' 님의 ' + rec.fy + '년 기부금영수증(' + won(rec.amount) + '원)을\n' + to + ' 로 보낼까요?')) return;
+      lock(true); say('메일을 보낼 수 있는지 확인하는 중…');
+      WPF.call('mailReady').then(function () { say('발급 기록 중…'); return WPF.call('addReceipt', { receipt: rec }); }).then(function (res) {
+        done = true; rec = Object.assign(rec, { id: res.receipt.id, no: res.receipt.no || rec.no, issuedAt: res.receipt.issuedAt }); M._rc = false;
+        say('영수증을 만들어 보내는 중…'); return mailReceipt(rec, g.rows, to);
+      }).then(function () { alert(to + ' 로 보냈습니다.'); }).catch(function (e) {
+        if (!done) { lock(false); say('보내지 못했습니다: ' + e.message, true); throw 0; }
+        alert('영수증은 발급되었지만 메일은 보내지 못했습니다: ' + e.message + '\n신청 목록이나 발급대장의 「메일 보내기」로 다시 보내 주세요.');
+      }).then(function () { return ensureReceipts().then(function () { close(); if (after) after(); }); }).catch(function () { });
+    }
   }
 
   // 다음 일련번호 (회계연도-순번4자리) — 화면에 미리 보이는 값. 실제 번호는 DB 가 발급할 때 매긴다(donation_receipts_no_trg)
@@ -2225,7 +2255,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   function printReceipt(rec, org, rows) {
     var w = window.open('', '_blank', 'width=900,height=940');
     if (!w) { alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.'); return; }
-    var dt = today(); var d = new Date(dt + 'T00:00:00');
+    writePrintWin(w, receiptHTML(rec, org, rows));
+  }
+  function receiptHTML(rec, org, rows, forMail) {
+    var dt = rec.issuedAt ? ymdOf(new Date(rec.issuedAt)) : today(); var d = new Date(dt + 'T00:00:00');
     var dateK = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
     var rrn = rec.rrn ? esc(rec.rrn) : (birthDigits(rec.key) ? birthDigits(rec.key).slice(2) + '-*******' : '');
     var bodyRows = rows.map(function (r) {
@@ -2287,19 +2320,79 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<p class="stmt">위와 같이 기부금을 기부받았음을 증명합니다.</p>' +
       '<p class="dt">' + dateK + '</p>' +
       '<p class="sign">기부금 수령인 &nbsp; <span class="ul big">' + esc(org.name) + '</span>' + (org.imgSeal ? '<img class="seal" src="' + esc(org.imgSeal) + '" alt="직인">' : ' &nbsp;(직인)') + '</p>' +
-      '<div class="foot">발급방식: ' + (rec.method === 'pdf' ? 'PDF 저장' : '인쇄 출력') + ' · 귀속연도: ' + esc(rec.period || (M.ry + '년')) + ' · 발급일 ' + dt + ' · 운평장로교회 회계시스템</div>' +
+      '<div class="foot">발급방식: ' + (rec.method === 'pdf' ? 'PDF 저장' : rec.method === 'mail' ? '메일 발송' : '인쇄 출력') + ' · 귀속연도: ' + esc(rec.period || (M.ry + '년')) + ' · 발급일 ' + dt + ' · 운평장로교회 회계시스템</div>' +
       (org.imgUid ? '<div class="attach"><div class="attach-t">[붙임 1] 고유번호증</div><img src="' + esc(org.imgUid) + '" alt="고유번호증"></div>' : '') +
       (org.imgAssoc ? '<div class="attach"><div class="attach-t">[붙임 2] 총회소속증명서</div><img src="' + esc(org.imgAssoc) + '" alt="총회소속증명서"></div>' : '') +
-      '<div class="noprint" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:9px 24px;font-size:14px;cursor:pointer;border:0;background:#272623;color:#fff;border-radius:2px">🖨 인쇄 / PDF 저장</button></div>' +
-      '<scr' + 'ipt>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},500)});</scr' + 'ipt>' +
+      (forMail ? '' : '<div class="noprint" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:9px 24px;font-size:14px;cursor:pointer;border:0;background:#272623;color:#fff;border-radius:2px">🖨 인쇄 / PDF 저장</button></div>' +
+      '<scr' + 'ipt>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},500)});</scr' + 'ipt>') +
       '</div></body></html>';
-    writePrintWin(w, html);
+    return html;
+  }
+
+  /* ── 영수증 메일(2026-12-24 담임목사): PDF 로 만들어 붙여 보낸다. 보내는 일은 재정 Apps Script(sendReceipt) ── */
+  function loadLib(src, ready) {
+    return ready() ? Promise.resolve() : new Promise(function (ok, no) {
+      var t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = function () { no(new Error('PDF 만들기 도구를 불러오지 못했습니다.')); }; document.head.appendChild(t);
+    });
+  }
+  function isEmail(s) { return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s); }
+  // 메일에는 주민번호 뒷자리를 첫 숫자만 남긴다(메일은 남의 손에 들어갈 수 있다)
+  function maskRrn(v) { var n = String(v || '').replace(/[^\d*]/g, ''); return n.length > 7 ? n.slice(0, 6) + '-' + n.slice(6, 7) + '******' : String(v || ''); }
+  function receiptPdf(rec, rows) {   // → base64
+    var html = receiptHTML(Object.assign({}, rec, { rrn: maskRrn(rec.rrn) }), orgInfo(), rows, true), fr;
+    return Promise.all([loadLib('html2canvas.min.js', function () { return !!window.html2canvas; }), loadLib('pdf-lib.min.js', function () { return !!window.PDFLib; }),
+      window.ChurchUpload && ChurchUpload.signHtml ? ChurchUpload.signHtml(html).catch(function () { return html; }) : html]).then(function (a) {
+      fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-3000px;top:0;width:794px;height:1123px;border:0';
+      // 그림은 글자로 바꿔 넣은 뒤 그린다 — 직인이 빠진 영수증이 나가지 않게, 하나라도 못 읽으면 멈춘다
+      var doc = new DOMParser().parseFromString(a[2], 'text/html');
+      return Promise.all(Array.prototype.map.call(doc.querySelectorAll('img'), function (im) {
+        var src = im.getAttribute('src') || ''; if (/^data:/.test(src)) return null;
+        return fetch(new URL(src, location.href).href).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) {
+          return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { im.setAttribute('src', f.result); ok(); }; f.onerror = no; f.readAsDataURL(b); });
+        }).catch(function () { throw new Error((im.alt || '그림') + ' 그림을 읽지 못했습니다.'); });
+      })).then(function () {
+        document.body.appendChild(fr);
+        return new Promise(function (ok) { fr.onload = ok; fr.srcdoc = '<!DOCTYPE html>' + doc.documentElement.outerHTML; });
+      });
+    }).then(function () { return Promise.race([fr.contentDocument.fonts.ready, new Promise(function (r) { setTimeout(r, 8000); })]); }).then(function () {
+      var box = fr.contentDocument.querySelector('.doc'), att = Array.prototype.slice.call(box.querySelectorAll('.attach'));
+      att.forEach(function (x) { x.remove(); });
+      return window.PDFLib.PDFDocument.create().then(function (pdf) {
+        pdf.setTitle('기부금영수증 ' + rec.no);
+        return [null].concat(att).reduce(function (p, x) {
+          return p.then(function () {
+            if (x) { box.innerHTML = ''; box.appendChild(x); }
+            return window.html2canvas(box, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: 794 });
+          }).then(function (c) { return pdf.embedJpg(c.toDataURL('image/jpeg', .92)); }).then(function (im) {
+            var W = 595.28, H = 841.89, m = 40, k = Math.min((W - m * 2) / im.width, (H - m * 2) / im.height);
+            pdf.addPage([W, H]).drawImage(im, { x: (W - im.width * k) / 2, y: H - m - im.height * k, width: im.width * k, height: im.height * k });
+          });
+        }, Promise.resolve()).then(function () { return pdf.saveAsBase64(); });
+      });
+    }).then(function (b) { fr.remove(); return b; }, function (e) { if (fr) fr.remove(); throw e; });
+  }
+  function mailReceipt(rec, rows, to) {
+    return receiptPdf(rec, rows).then(function (pdf) { return WPF.call('sendReceipt', { to: to, no: rec.no, fy: rec.fy, name: rec.name, pdf: pdf }); })
+      .then(function () { return WPF.call('receiptMailed', { id: rec.id, to: to }).catch(function () { }); });   // 보낸 뒤 표시만 못 남긴 것은 실패로 보지 않는다
+  }
+  // 이미 발급한 영수증을 메일로(다시) 보내기 — 새로 발급하지 않는다. 발급 뒤 헌금이 바뀌었으면 보내지 않는다
+  function mailIssued(rc, email, btn, after) {
+    var to = prompt(rc.name + ' 님의 ' + rc.fy + '년 기부금영수증(' + won(rc.amount) + '원)을 보낼 메일 주소입니다.\n확인을 누르면 바로 보냅니다.', rc.mailedTo || email || '');
+    if (to === null) return;
+    to = to.trim(); if (!isEmail(to)) { alert('메일 주소를 다시 확인해 주세요.'); return; }
+    M.ry = rc.fy;
+    var vs = receiptVouchers(rc.includedKeys.length ? rc.includedKeys : [rc.key]), rows = detailRowsFor(vs, rc.detail), t = btn.textContent;
+    if (rows.reduce(function (s, r) { return s + r.amount; }, 0) !== Number(rc.amount)) { alert('발급한 뒤에 헌금 내역이 바뀌어 금액이 다릅니다. 발급을 취소하고 다시 발급해 주세요.'); return; }
+    btn.disabled = true; btn.textContent = '보내는 중…';
+    WPF.call('mailReady').then(function () { return mailReceipt(rc, rows, to); }).then(function () {
+      M._rc = false; return ensureReceipts().then(function () { alert(to + ' 로 보냈습니다.'); after(); });
+    }).catch(function (e) { alert('보내지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = t; });
   }
 
   /* ── 기부금영수증 발급대장 ── */
   function renderReceiptLog(panel) {
     loading(panel);
-    Promise.all([ensureReceipts(), ensureSettings()]).then(function () {
+    Promise.all([ensureReceipts(), ensureSettings(), ensureVouchers()]).then(function () {
       var list = (M.receipts || []).slice().sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); });
       var issued = list.filter(function (r) { return r.status === 'issued'; });
       var totAmt = issued.reduce(function (s, r) { return s + (Number(r.amount) || 0); }, 0);
@@ -2310,7 +2403,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         '<div style="overflow:auto;max-height:640px"><table class="fin-table"><thead><tr><th>일련번호</th><th>발급일</th><th>기부자</th><th>생년월일</th><th>귀속연도</th><th>명세</th><th>합산</th><th class="num">금액</th><th>방식</th><th>상태</th><th>관리</th></tr></thead><tbody>' +
         (list.length ? list.map(function (r) {
           var cancelled = r.status === 'cancelled';
-          return '<tr' + (cancelled ? ' style="color:#B4B3B0;text-decoration:line-through"' : '') + '><td>' + esc(r.no) + '</td><td>' + esc(fmtD(r.issuedAt)) + '</td><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.birth ? (r.birth.slice(0, 4) + '-' + r.birth.slice(4, 6) + '-' + r.birth.slice(6, 8)) : '') + '</td><td>' + esc(String(r.fy)) + '년</td><td>' + esc(detailK[r.detail] || r.detail) + '</td><td>' + (r.spouse ? '부부' : '-') + '</td><td class="num"><b>' + won(r.amount) + '</b></td><td>' + (r.method === 'pdf' ? 'PDF' : '출력') + '</td><td>' + (cancelled ? '취소됨' : '<span style="color:#111111">유효</span>') + '</td><td>' + (cancelled ? '' : '<button class="btn btn-line" data-cancel="' + r.id + '" style="padding:3px 9px;font-size:.76rem">발급취소</button>') + '</td></tr>';
+          return '<tr' + (cancelled ? ' style="color:#B4B3B0;text-decoration:line-through"' : '') + '><td>' + esc(r.no) + '</td><td>' + esc(fmtD(r.issuedAt)) + '</td><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.birth ? (r.birth.slice(0, 4) + '-' + r.birth.slice(4, 6) + '-' + r.birth.slice(6, 8)) : '') + '</td><td>' + esc(String(r.fy)) + '년</td><td>' + esc(detailK[r.detail] || r.detail) + '</td><td>' + (r.spouse ? '부부' : '-') + '</td><td class="num"><b>' + won(r.amount) + '</b></td><td>' + methodK(r) + '</td><td>' + (cancelled ? '취소됨' : '<span style="color:#111111">유효</span>') + '</td><td>' + (cancelled ? '' : '<button class="btn btn-line" data-cancel="' + r.id + '" style="padding:3px 9px;font-size:.76rem">발급취소</button>' + mailBtn(r)) + '</td></tr>';
         }).join('') : '<tr><td colspan="11" style="text-align:center;color:#A7A6A3;padding:24px">발급된 영수증이 없습니다.</td></tr>') +
         '</tbody></table></div></div>';
       Array.prototype.forEach.call(panel.querySelectorAll('[data-cancel]'), function (b) {
@@ -2321,6 +2414,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
             .catch(function (e) { alert('취소 실패: ' + e.message); b.disabled = false; b.textContent = '발급취소'; });
         };
       });
+      bindMail(panel, function () { renderReceiptLog(panel); });
       panel.querySelector('#rcl_xls').onclick = function () { exportReceiptCSV(list, detailK); };
     }).catch(function (e) { panel.innerHTML = msgCard('조회 실패', e.message); });
   }
@@ -2330,7 +2424,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     function q(v) { v = String(v == null ? '' : v); return '"' + v.replace(/"/g, '""') + '"'; }
     var lines = [head.map(q).join(',')];
     list.forEach(function (r) {
-      lines.push([r.no, fmtD(r.issuedAt), r.name, r.birth || '', r.rrn || '', r.addr || '', r.fy + '년', (detailK[r.detail] || r.detail), (r.spouse ? '부부합산' : ''), r.cnt, r.amount, (r.method === 'pdf' ? 'PDF' : '출력'), (r.status === 'cancelled' ? '취소' : '유효')].map(q).join(','));
+      lines.push([r.no, fmtD(r.issuedAt), r.name, r.birth || '', r.rrn || '', r.addr || '', r.fy + '년', (detailK[r.detail] || r.detail), (r.spouse ? '부부합산' : ''), r.cnt, r.amount, methodK(r), (r.status === 'cancelled' ? '취소' : '유효')].map(q).join(','));
     });
     var csv = '﻿' + lines.join('\r\n');
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

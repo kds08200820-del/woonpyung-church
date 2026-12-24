@@ -97,7 +97,7 @@ window.WPF = (function () {
     return rest('GET', 'gyojeok_qr?select=gj_id,code&limit=20000').then(function (rows) { var m = {}; (rows || []).forEach(function (r) { m[r.gj_id] = r.code; }); return m; }, function () { return {}; });
   }
   function memOut(r) { return { id: r.id, belong: r.belong_groups, sex: r.sex, grade: r.grade, status: r.status, name: r.name, key: r.member_key, birth: r.birth, group: r.groups, role: r.role, ss: r.ss_role, type: r.member_type, spouse: r.spouse, spouseKey: r.spouse_key, head: r.head, rel: r.relation, address: r.address || '' }; }
-  function recOut(r) { return { id: r.id, no: r.receipt_no, fy: r.fy, key: r.member_key, name: r.donor_name, birth: r.donor_birth, rrn: r.donor_rrn, addr: r.donor_addr, includedKeys: r.included_keys || [], detail: r.detail, spouse: r.spouse, period: r.period_label, amount: r.amount, cnt: r.cnt, method: r.method, status: r.status, issuedBy: r.issued_by, issuedAt: r.issued_at, cancelledAt: r.cancelled_at }; }
+  function recOut(r) { return { id: r.id, no: r.receipt_no, fy: r.fy, key: r.member_key, name: r.donor_name, birth: r.donor_birth, rrn: r.donor_rrn, addr: r.donor_addr, includedKeys: r.included_keys || [], detail: r.detail, spouse: r.spouse, period: r.period_label, amount: r.amount, cnt: r.cnt, method: r.method, status: r.status, issuedBy: r.issued_by, issuedAt: r.issued_at, mailedTo: r.mailed_to || '', mailedAt: r.mailed_at || '', cancelledAt: r.cancelled_at }; }
   function accOut(r) { return { '구분': r.atype, '분류': (r.atype === '수입' ? '헌금' : (r.category || '')), '계정명': r.name, '계정코드': r.code, '상위': r.category }; }
   function offOut(r) { return { '전표ID': 'O' + r.id, '일자': r.offer_date, '구분': '수입', '종류': '헌금', '계정': r.category || '', '예배': r.service || '', '헌금자': r.giver || '', '매칭키': r.member_key || '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '', '출처': r.source || '' }; }
   function expOut(r) { return { '전표ID': 'E' + r.id, '일자': r.exp_date, '구분': '지출', '종류': '일반', '계정': r.account || '', '예배': '', '헌금자': r.payee || '', '매칭키': '', '금액': r.amount, '수단': r.method || '', '적요': r.memo || '', '입력자': r.created_by || '', '입력일': r.created_at || '', '수정자': r.updated_by || '', '수정일': r.updated_at || '', '연결': r.category || '' }; }
@@ -331,6 +331,14 @@ window.WPF = (function () {
         };
         return rest('POST', 'donation_receipts', body, 'return=representation').then(function (rows) { return { ok: true, receipt: recOut((rows || [])[0] || body) }; });
       }
+      // 영수증 메일(2026-12-24) — 재정 Apps Script 가 보낸다. 아직 새 판을 배포하지 않았으면 unknown action
+      case 'mailReady':
+      case 'sendReceipt':
+        return appsScript(action, params).catch(function (e) {
+          throw new Error(/unknown action|해석할 수 없|Failed to fetch/i.test(e.message) ? '메일 보내기가 아직 준비되지 않았습니다(재정 Apps Script 새 버전 배포 필요). 인쇄나 PDF 저장을 이용해 주세요.' : e.message);
+        });
+      case 'receiptMailed':
+        return rest('PATCH', 'donation_receipts?id=eq.' + encodeURIComponent(params.id), { mailed_to: params.to, mailed_at: new Date().toISOString() }, 'return=minimal').then(function () { return { ok: true }; });
       case 'cancelReceipt':
         return rest('PATCH', 'donation_receipts?id=eq.' + encodeURIComponent(params.id), { status: 'cancelled', cancelled_at: new Date().toISOString() }, 'return=minimal').then(function () { return { ok: true }; });
       // ── 부서 부장 온라인 청원 (supabase/20261124_0800_fin_petitions.sql) ──

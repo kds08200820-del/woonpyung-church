@@ -92,7 +92,7 @@ function setup() {
  *   - body = JSON 문자열 { action, token, ... }
  * ============================================================ */
 // 배포 판 번호 — 고쳐 배포할 때마다 올린다. 웹앱 주소를 그냥 열면(GET) 보인다(2026-11-25)
-var API_VERSION = '20261125sv2';
+var API_VERSION = '20261224ml1';
 
 function doGet() {
   return json_({ ok: true, service: '운평재정 API', version: API_VERSION, time: new Date().toISOString() });
@@ -132,6 +132,8 @@ function doPost(e) {
     if (action === 'clearVouchers') return json_(actionClearVouchers_(req));
     if (action === 'exportSermonPdf') return json_(actionExportSermonPdf_(req));
     if (action === 'saveSermonPdf') return json_(actionSaveSermonPdf_(req));
+    if (action === 'mailReady') return json_(actionMailReady_(req));
+    if (action === 'sendReceipt') return json_(actionSendReceipt_(req));
     return json_({ ok: false, error: 'unknown action: ' + action });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -748,6 +750,34 @@ function htmlToPlainText_(html) {
 /* ============================================================
  * 보안/유틸
  * ============================================================ */
+
+// ── 기부금영수증 메일(2026-12-24) — 재정 권한자만. 이 스크립트 주인의 Gmail 로 나간다(개인 계정은 하루 약 100통) ──
+//   처음 한 번: 편집기에서 함수 mailSetup 실행 → 메일 보내기 권한 허용 → 그다음 「배포 관리 → 새 버전」.
+//   권한을 허용하기 전에 새 버전을 배포하면 웹앱의 다른 기능까지 멈출 수 있으니 순서를 지킨다.
+function mailSetup() {
+  var n = MailApp.getRemainingDailyQuota();
+  Logger.log('메일 준비 완료 · 오늘 더 보낼 수 있는 통수: ' + n);
+  return n;
+}
+function actionMailReady_(req) {
+  var u = verifyUser_(req.token); requireFinance_(u.id);
+  return { ok: true, left: MailApp.getRemainingDailyQuota() };
+}
+function actionSendReceipt_(req) {
+  var u = verifyUser_(req.token); requireFinance_(u.id);
+  var to = String(req.to || '').trim(), no = String(req.no || '').replace(/[^0-9-]/g, ''), fy = String(req.fy || '').replace(/\D/g, '');
+  var name = String(req.name || '').replace(/[\r\n<>]/g, '').slice(0, 40);
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) throw new Error('받는 메일 주소가 올바르지 않습니다.');
+  if (!no || !fy || !name) throw new Error('영수증 정보가 빠졌습니다.');
+  var bytes = Utilities.base64Decode(String(req.pdf || ''));
+  if (bytes.length < 1000 || bytes[0] !== 37 || bytes[1] !== 80) throw new Error('영수증 PDF 가 올바르지 않습니다.');
+  MailApp.sendEmail({
+    to: to, name: '운평장로교회', subject: '[운평장로교회] ' + fy + '년 기부금영수증',
+    body: name + ' 님께\n\n' + fy + '년 기부금영수증을 보내드립니다. 첨부한 PDF 파일을 내려받아 연말정산에 사용하시기 바랍니다.\n\n일련번호: ' + no + '\n\n내용이 다르거나 궁금하신 점이 있으면 교회로 알려 주시기 바랍니다.\n\n운평장로교회',
+    attachments: [Utilities.newBlob(bytes, 'application/pdf', '기부금영수증_' + fy + '_' + name + '.pdf')]
+  });
+  return { ok: true, left: MailApp.getRemainingDailyQuota() };
+}
 
 // Supabase 토큰 검증 → { id, email }  (위조 불가: Supabase 서버가 검증)
 function verifyUser_(token) {

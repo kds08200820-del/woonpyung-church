@@ -1,10 +1,11 @@
 // 재정 화면의 기부금영수증 신청자(20261224_1400) 시험. 가짜 자료만(PGlite).  node tools/sqltest/run-all.mjs finance_tax
 import { PGlite } from '@electric-sql/pglite'; import fs from 'fs';
-const S = fs.readFileSync(process.argv[2] + '/supabase/20261224_1400_finance_tax_requests.sql', 'utf8').replace(/\r\n/g, '\n'), db = new PGlite();
+const rd = (f) => fs.readFileSync(process.argv[2] + '/' + f, 'utf8').replace(/\r\n/g, '\n');
+const S = rd('supabase/20261224_1400_finance_tax_requests.sql'), S2 = rd('supabase/20261224_1500_receipt_mail.sql'), db = new PGlite();
 let pass = 0, fail = 0, last; const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('FAIL', n, JSON.stringify(x === undefined ? last : x)); } };
 const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
 await db.exec(`create role anon nologin; create role authenticated nologin; create schema auth;
-  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$; grant usage on schema auth, public to anon, authenticated;
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$; create table auth.users(id uuid primary key, email text); create table public.donation_receipts(id bigint, fy int); insert into public.donation_receipts values (1, 2025); insert into auth.users values ('${id(1)}','a@example.test'),('${id(2)}',null); grant usage on schema auth, public to anon, authenticated;
   create table public.admins(uid uuid); create table public.member_links(user_id uuid primary key, member_key text, member_name text, can_finance boolean default false);
   create table public.gyojeok(name text, member_key text, spouse text, spouse_key text); create table public.schema_log(file text primary key, applied_at timestamptz);
   create table public.tax_requests(id bigint generated always as identity, user_id uuid, name text, phone text, address text, birth text, rrn_front text, fy int, scope text, spouse_name text, created_at timestamptz default now());
@@ -24,4 +25,20 @@ ok('연결된 교적', by('가').key === '가|19800101' && by('가').linked && b
 ok('받는 분이 배우자면 배우자의 교적', by('나').key === '나|19820202' && by('나').same);
 ok('이름이 다르면 표시', by('마').linked && by('마').same === false);
 ok('연결 없는 계정: 이름 · 생년월일이 맞을 때만', by('다').key === '다|19700303' && !by('다').linked && by('라').key === null);
+await db.exec(S2); await db.exec(S2);
+ok('메일판: 일반 성도 막힘', (await as(id(1))).err);
+const M2 = await as(id(8)); ok('메일판: 주소를 붙이고 나머지는 같다', JSON.stringify(M2.map(({ email, ...r }) => r)) === JSON.stringify(L) && M2.find((x) => x.name === '가').email === 'a@example.test' && M2.find((x) => x.name === '다').email === '');
+ok('발급대장 새 칸은 비어 있음', (await db.query('select mailed_to, mailed_at, fy from public.donation_receipts')).rows.every((r) => r.mailed_to === null && r.mailed_at === null && r.fy === 2025));
+// Apps Script 발송 함수 — 가짜 MailApp 으로 돌린다(실제 메일은 나가지 않는다)
+const sent = []; let canFin = true;
+const G = new Function('PropertiesService', 'UrlFetchApp', 'MailApp', 'Utilities', 'ContentService', 'Logger', rd('apps-script/finance-api.gs') + ';return doPost;')(
+  { getScriptProperties: () => ({ getProperty: () => 'k' }) },
+  { fetch: (u, o) => { const r = (c, b) => ({ getResponseCode: () => c, getContentText: () => JSON.stringify(b) }); return /auth.v1.user/.test(u) ? (/good/.test(o.headers.Authorization) ? r(200, { id: 'u', email: 'x' }) : r(401, {})) : /admins/.test(u) ? r(200, []) : r(200, [{ can_finance: canFin }]); } },
+  { sendEmail: (m) => sent.push(m), getRemainingDailyQuota: () => 99 }, { base64Decode: (s) => [...Buffer.from(s, 'base64')], newBlob: (b, t, n) => ({ b, t, n }) },
+  { createTextOutput: (t) => ({ t, setMimeType() { return this; } }), MimeType: { JSON: 1 } }, { log() { } });
+const post = (o) => JSON.parse(G({ postData: { contents: JSON.stringify(o) } }).t), pdf = Buffer.from('%PDF-1.7' + ' '.repeat(2000)).toString('base64');
+const m = { action: 'sendReceipt', token: 'good', to: 'a@example.test', no: '2026-0001', fy: 2026, name: '가', pdf };
+ok('로그인 · 재정 권한 없으면 안 보냄', !post({ ...m, token: 'bad' }).ok && (canFin = false, !post(m).ok) && (canFin = true) && sent.length === 0);
+ok('주소 여러 개 · 줄바꿈 · PDF 아닌 것은 안 보냄', ['a@b.co,c@d.co', 'a@b.co\nBcc: c@d.co', ''].every((to) => !post({ ...m, to }).ok) && !post({ ...m, pdf: 'AAAA' }).ok && sent.length === 0);
+ok('보내기', post(m).ok && sent.length === 1 && sent[0].to === m.to && sent[0].attachments[0].n === '기부금영수증_2026_가.pdf' && post({ action: 'mailReady', token: 'good' }).left === 99, sent.map((x) => x.subject));
 console.log('통과 ' + pass + ' · 실패 ' + fail); await db.close(); process.exit(fail ? 1 : 0);
