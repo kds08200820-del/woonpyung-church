@@ -6147,6 +6147,7 @@ console.log('[affairs.js] v20261125wk1');
         var f = ov.querySelector('#bd_sun_field'), box = ov.querySelector('#bd_sun'); if (!f || !box) return;
         var on = sunOn(); f.style.display = on ? '' : 'none'; if (!on) return;
         var spB = sunSpecial(), dfB = ov.querySelector('#bd_sun_def'); if (dfB) dfB.textContent = spB ? '성탄 주보 순서로' : '기본 순서로';
+        var acB = ov.querySelector('#bd_sun_accprev'); if (acB) acB.style.display = sunXmas() ? '' : 'none';
         var sf = ov.querySelector('#bd_songs_field'); if (sf) sf.style.display = 'none';   /* 주일은 곡도 블록에서 고른다 */
         var warn = sunReady ? '' : '<div style="font-size:.74rem;color:#A33A2A;border:1px solid #f0c9c4;background:#fdf3f2;border-radius:2px;padding:6px 8px;margin-bottom:6px">목회자·반주자 블록을 넣으려면 먼저 SQL Editor 에서 supabase/20261009_1900_worship_roles.sql 을 실행해 주세요.</div>';
         if (order.filter(sunToPastor).length) setTimeout(sunDirty, 0);   /* 예전 순서의 모두 목회 기도·축도를 바꿨으면 저장되게 */
@@ -6332,7 +6333,7 @@ console.log('[affairs.js] v20261125wk1');
       function sunAuto() {
         if (!sunOn() || sunAutoDone) return;
         sunAutoDone = true;
-        if (sunHasSermon()) return;
+        if (sunHasSermon()) { if (!order.some(function (it) { return audOf(it) === 'accomp'; })) sunAccPull(); return; }
         Promise.all([sunPrev(), repCom()]).then(function (res) {
           var p = res[0];
           if (!sunOn() || sunHasSermon()) return;
@@ -6340,8 +6341,49 @@ console.log('[affairs.js] v20261125wk1');
           sunBuild(sp ? sunSpTpl(sp) : p ? p.order : sunDefault());
           var b = sunBulletin(); if (b) sunFill(b);
           repFill(true);   /* 지난 주일에서 옮겨 온 기도자 → 이 주일 명단의 기도자 (2026-11-14) */
-          sunBuilt = true; renderOrder();
+          sunBuilt = true; renderOrder(); sunAccPull();
         });
+      }
+      // 성탄절예배: 반주자 악보(기도송·헌금송·폐회송·반주 악보)는 가장 최근 주일 낮 예배에서 쓴 것을 가져온다 (2026-12-25 담임목사 지시)
+      //   반주자가 「나의 봉사」에서 바꾼 곡까지 담긴 worship_role_order 를 먼저, 거기 없으면 저장된 순서에서. 이미 내용이 있는 악보 블록은 그대로 둔다.
+      function sunXmas() { var sv = (ov.querySelector('#se_service') || {}).value || ''; return sunOn() && sv !== '주일 낮 예배'; }
+      function sunAccSrc() {
+        function has(o) { return Array.isArray(o) && o.some(function (it) { return it && audOf(it) === 'accomp' && sunHas(it); }); }
+        var d = (ov.querySelector('#se_date') || {}).value || ''; if (!d) return Promise.resolve(null);
+        return api('GET', 'sermons?select=worship_order,sermon_date&service=eq.' + encodeURIComponent('주일 낮 예배') + '&sermon_date=lt.' + d + '&worship_order=like.*' + encodeURIComponent('"aud"') + '*&order=sermon_date.desc&limit=6').then(function (rows) {
+          rows = rows || []; if (!rows.length) return null;
+          var d0 = fmtD(rows[0].sermon_date);
+          return api('POST', 'rpc/worship_role_order', { p_date: d0 }).catch(function () { return null; }).then(function (r) {
+            if (r && r.date && fmtD(r.date) === d0 && has(r.order)) return { date: d0, order: r.order };
+            for (var i = 0; i < rows.length; i++) { var wo = null; try { wo = JSON.parse(rows[i].worship_order || '[]'); } catch (e) { } if (has(wo)) return { date: fmtD(rows[i].sermon_date), order: wo }; }
+            return null;
+          });
+        });
+      }
+      function sunAccPull(ask) {   // ask: 단추로 눌렀을 때 — 결과를 늘 알린다
+        if (!sunXmas()) return Promise.resolve();
+        return sunAccSrc().then(function (p) {
+          if (!sunXmas() || !document.body.contains(ov)) return;
+          if (!p) { if (ask) flMsg('지난 주일 낮 예배에 반주자 악보가 없습니다.', false); return; }
+          var src = p.order.filter(function (it) { return it && it.label && !ordCommunion(it.label); }), seen = {}, add = [], n = 0;
+          src.forEach(function (it) {
+            if (audOf(it) !== 'accomp') return;
+            var s = seen[it.label] = (seen[it.label] || 0) + 1; if (!sunHas(it)) return;
+            var c = JSON.parse(JSON.stringify(it)); c.aud = 'accomp'; c.detail = c.detail || ''; c.url = c.url || ''; delete c._up; delete c._openBody; delete c._ai;
+            var have = order.filter(function (x) { return audOf(x) === 'accomp' && x.label === it.label; })[s - 1];
+            if (have) { if (!sunHas(have)) { Object.assign(have, c); n++; } return; }
+            add.push({ from: it, it: c }); n++;
+          });
+          var free = add.filter(function (a) { return !sunSpot(a.it.label); });
+          if (free.length) {   /* 이름이 정해지지 않은 반주 악보는 지난 주일의 이웃 순서 옆에 */
+            var an = ordAnchors(src, function (it) { return audOf(it) !== 'all'; }).filter(function (x) { return free.some(function (a) { return a.from === x.it; }); });
+            an.forEach(function (x) { x.it = free.filter(function (a) { return a.from === x.it; })[0].it; });
+            var m = ordPlace(order.slice(), an); order.length = 0; Array.prototype.push.apply(order, m);
+          }
+          add.forEach(function (a) { if (sunSpot(a.it.label)) order.splice(sunAddAt(a.it.label), 0, a.it); });
+          if (n) { renderOrder(); sunDirty(); flMsg(p.date + ' 주일 낮 예배의 반주자 악보 ' + n + '칸을 가져왔습니다. 저장하면 반영됩니다.'); }
+          else if (ask) flMsg('반주자 악보가 이미 들어 있습니다.');
+        }).catch(function () { if (ask) flMsg('반주자 악보를 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.', false); });
       }
       (function () {
         var ap = ov.querySelector('#bd_sun_add_p'), aa = ov.querySelector('#bd_sun_add_a'); if (!ap || !aa) return;
@@ -6353,7 +6395,8 @@ console.log('[affairs.js] v20261125wk1');
           Array.prototype.forEach.call(al.querySelectorAll('.sun-add'), function (b) { b.onclick = function () { sunAdd(b.dataset.l, 'all'); }; });
         }
         ap.innerHTML = SUN_ADD_P.map(function (l) { return btn(l, 'pastor'); }).join('');
-        aa.innerHTML = SUN_ADD_A.map(function (l) { return btn(l, 'accomp'); }).join('');
+        aa.innerHTML = SUN_ADD_A.map(function (l) { return btn(l, 'accomp'); }).join('') + '<button type="button" class="btn btn-line" id="bd_sun_accprev" style="display:none;padding:3px 8px;font-size:.72rem">지난 주일 악보 가져오기</button>';
+        ov.querySelector('#bd_sun_accprev').onclick = function () { sunAccPull(true); };
         Array.prototype.forEach.call(ap.querySelectorAll('.sun-add'), function (b) { b.onclick = function () { sunAdd(b.dataset.l, 'pastor'); }; });
         Array.prototype.forEach.call(aa.querySelectorAll('.sun-add'), function (b) { b.onclick = function () { sunAdd(b.dataset.l, 'accomp'); }; });
         // 블록이 아닌 곳(반주자 악보 줄 등)에 악보 파일을 놓으면 새 '반주 악보' 블록을 끝에 만든다 — 끌어서 자리를 옮기면 된다
@@ -6380,8 +6423,11 @@ console.log('[affairs.js] v20261125wk1');
           /* 성탄절예배: 곡·교독문까지 그날 주보대로 새로 짠다. 목회자·반주자 블록(기도문·악보)은 그대로 */
           if (order.some(sunHas) && !confirm(sp.name + ' 주보 순서로 바꿀까요?\n곡과 교독문도 주보대로 바뀝니다. 기도문과 반주 악보는 그대로 둡니다.')) return;
           order.forEach(sunToPastor);
-          var keep = order.filter(sunPriv); order.length = 0; Array.prototype.push.apply(order, keep);
-          sunBuild(sunSpTpl(sp)); sunFill(sp); sunBuilt = true; renderOrder(); sunDirty();
+          order.forEach(function (it) { if (!sunPriv(it)) { sunBlank(it); delete it.fixed; } });   /* 모두 블록은 비워 두고 — 목회자·반주자 블록이 제 이웃 옆자리를 기억하게 */
+          var tpl = sunSpTpl(sp), lb = {}; tpl.forEach(function (t) { if (!sunPriv(t)) (lb[ordKey(t.label)] = lb[ordKey(t.label)] || []).push(t.label); });
+          sunBuild(tpl);
+          order.forEach(function (it) { if (!sunPriv(it)) it.label = (lb[ordKey(it.label)] || []).shift() || it.label; });   /* 이름도 주보대로 (예배 전 찬양 → 경배와 찬양) */
+          sunFill(sp); sunBuilt = true; renderOrder(); sunDirty(); sunAccPull();
         };
         ov.querySelector('#bd_sun_fill').onclick = function () {
           var b = sunBulletin(), d = (ov.querySelector('#se_date') || {}).value || '';
