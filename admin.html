@@ -89,11 +89,11 @@
         <div id="offeringBody"><p class="qt-loading">확인 중입니다…</p></div>
       </div>
 
-      <!-- 연말정산 신청 (로그인 시에만 표시) -->
+      <!-- 기부금영수증 신청 (로그인 시에만 표시) -->
       <div class="form-card" id="taxBox" hidden style="max-width:640px;margin-bottom:34px;background:var(--paper-alt);">
-        <h3 class="sub-title" style="text-align:left;margin-bottom:6px;">연말정산(기부금 영수증) 신청</h3>
+        <h3 class="sub-title" style="text-align:left;margin-bottom:6px;">기부금영수증 신청</h3>
         <p style="color:var(--ink-soft);font-size:.9rem;margin-bottom:16px;">아래 정보로 신청하시면 교회에서 기부금 영수증 발급을 도와드립니다.</p>
-        <button type="button" class="btn btn-line" id="taxOpenBtn">연말정산 신청하기</button>
+        <button type="button" class="btn btn-line" id="taxOpenBtn">기부금영수증 신청하기</button>
         <form id="taxForm" hidden style="margin-top:18px;">
           <div class="form-grid">
             <div class="form-field"><label>누구의 헌금</label><select name="scope" required><option value="">골라 주세요</option><option value="self">나</option><option value="family">가족 합산 (배우자)</option></select></div>
@@ -107,7 +107,7 @@
             <div class="form-field full"><label>주소</label><input type="text" name="address" required maxlength="160" placeholder="클릭하여 도로명 주소 검색" readonly style="cursor:pointer;background:#fff;" /></div>
             <div class="form-field full"><label>상세주소</label><input type="text" name="address_detail" maxlength="80" placeholder="동·호수 등 상세주소를 입력하세요" /></div>
           </div>
-          <p style="color:var(--accent-soft);font-size:.8rem;margin-top:10px;">🔒 주민번호 등 민감정보는 영수증 발급 목적에만 사용되며, 본인과 관리자만 열람할 수 있습니다.</p>
+          <p style="color:var(--accent-soft);font-size:.8rem;margin-top:10px;">🔒 주민번호 등 민감정보는 영수증 발급 목적에만 사용되며, 본인과 관리자 · 재정 담당자만 열람할 수 있습니다.</p>
           <div class="form-actions" style="margin-top:14px;display:flex;gap:10px;align-items:center;">
             <button type="submit" class="btn btn-solid">신청 제출</button>
             <button type="button" class="btn btn-line" id="taxCancelBtn">취소</button>
@@ -118,9 +118,9 @@
 
       <div id="memberList"><p class="qt-loading">확인 중입니다…</p></div>
 
-      <!-- 관리자: 연말정산 신청 목록 -->
+      <!-- 관리자: 기부금영수증 신청 목록 -->
       <div id="taxAdmin" hidden style="margin-top:40px;">
-        <h3 class="sub-title" style="text-align:left;margin-bottom:14px;">연말정산 신청 내역 <span id="taxCount"></span></h3>
+        <h3 class="sub-title" style="text-align:left;margin-bottom:14px;">기부금영수증 신청 <span id="taxCount"></span></h3>
         <div id="taxList"></div>
       </div>
     </div>
@@ -132,9 +132,9 @@
   <script src="js/layout.js?v=20261211tr1"></script>
   <script src="js/counsel.js?v=20260906fix"></script>
   <script src="js/main.js?v=20261220fix1"></script>
-  <script src="js/admin.js?v=20261224tx1"></script>
+  <script src="js/admin.js?v=20261224tx2"></script>
   <script src="js/account.js?v=20261023lib1"></script>
-  <script src="js/finance-api.js?v=20261125sv1"></script>
+  <script src="js/finance-api.js?v=20261224tx2"></script>
   <script src="js/finance-member.js?v=20261124mm2"></script>
 </body>
 </html>

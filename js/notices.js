@@ -55,6 +55,8 @@ window.ChurchNotices = (function () {
     if (!ready()) { notices = []; return; }
     try { notices = await api("GET", "notices?select=*&order=pinned.desc,created_at.desc&limit=100") || []; loaded = true; }
     catch (e) { notices = []; loaded = true; }  // 테이블 미생성 등 → 빈 목록
+    const auto = window.WPCTaxSeason && WPCTaxSeason.notice(notices);   // 12월 셋째 주일부터 한 달: 기부금영수증 신청 안내(js/tax-season.js)
+    if (auto) notices.unshift(auto);
   }
 
   function renderInto(m, admin) {
@@ -99,6 +101,8 @@ window.ChurchNotices = (function () {
 
   function noticeHtml(n, compact, admin) {
     const pin = n.pinned ? `<span class="nt-pin">고정</span>` : "";
+    const link = n.auto && n.link ? `<p style="margin:10px 0 0"><a class="btn btn-line" href="${esc(n.link)}">${esc(n.linkText)}</a></p>` : "";
+    if (n.auto) admin = false;   // 저절로 뜨는 안내는 고치거나 지우는 단추가 없다
     const del = admin ? `<button type="button" class="nt-del" data-id="${n.id}" aria-label="삭제">삭제</button>` : "";
     const edit = admin ? `<button type="button" class="nt-edit" data-id="${n.id}" aria-label="수정">수정</button>` : "";
     const hasBody = n.body && n.body.trim();
@@ -108,7 +112,7 @@ window.ChurchNotices = (function () {
           <span class="nt-t">${pin}${esc(n.title)}</span>
           <span class="nt-d">${esc(fmtDate(n.created_at))}${hasBody ? ` <span class="nt-caret" aria-hidden="true">▾</span>` : ""}</span>
         </button>
-        ${hasBody ? `<div class="nt-body" hidden>${nl2br(n.body)}</div>` : ""}
+        ${hasBody ? `<div class="nt-body" hidden>${nl2br(n.body)}${link}</div>` : ""}
         ${admin ? `<div class="nt-adminrow">${edit}${del}</div>` : ""}
       </div>`;
     }
@@ -117,7 +121,7 @@ window.ChurchNotices = (function () {
         <h4 class="nt-t">${pin}${esc(n.title)}</h4>
         <div class="nt-meta"><span>${esc(n.author_name || "관리자")}</span><span>${esc(fmtDate(n.created_at))}</span>${edit}${del}</div>
       </header>
-      ${hasBody ? `<div class="nt-body">${nl2br(n.body)}</div>` : ""}
+      ${hasBody ? `<div class="nt-body">${nl2br(n.body)}${link}</div>` : ""}
     </article>`;
   }
 

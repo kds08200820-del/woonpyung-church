@@ -1,6 +1,6 @@
-/* tax-request.js — 대시보드 「헌금」 칸의 기부금 영수증 신청 (2026-12-24 담임목사 지시)
- *  · 나 / 가족 합산(배우자)과 귀속연도를 골라 신청한다. 내 정보의 연말정산 신청과 같은 tax_requests 에 쌓이고,
- *    관리자는 내 정보 · 회원 관리의 「연말정산 신청 내역」에서 본다. (supabase/20261224_1300)
+/* tax-request.js — 대시보드 「헌금」 칸의 기부금영수증 신청 (2026-12-24 담임목사 지시)
+ *  · 나 / 가족 합산(배우자)과 귀속연도를 골라 신청한다. 내 정보의 기부금영수증 신청과 같은 tax_requests 에 쌓이고,
+ *    관리자는 내 정보 · 회원 관리의 「기부금영수증 신청」, 재정은 장부관리 ▸ 기부금영수증에서 본다. (supabase/20261224_1300 · 1400)
  *  · 주민번호는 뒤 첫자리 하나만 받는다. 알림 메일에는 이름 · 연락처를 넣지 않는다.
  *  WPCTax.mount(칸, me)   me = {memberName, spouse}
  */
@@ -17,7 +17,7 @@
     if (!window.FORMSUBMIT_EMAIL) return;
     fetch('https://formsubmit.co/ajax/' + encodeURIComponent(window.FORMSUBMIT_EMAIL), {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ _subject: '[운평장로교회] 새 기부금 영수증 신청 접수', _template: 'table', _captcha: 'false', 안내: "홈페이지 '내 정보 · 회원 관리'의 [연말정산 신청 내역]에서 확인해 주세요." })
+      body: JSON.stringify({ _subject: '[운평장로교회] 새 기부금영수증 신청 접수', _template: 'table', _captcha: 'false', 안내: "홈페이지 재정관리 ▸ 장부관리 ▸ 기부금영수증에서 확인해 주세요." })
     }).catch(function () { });
   }
   function mount(el, me) {
@@ -33,8 +33,8 @@
     function draw() {
       var name = me.memberName || prof.name || '';
       el.innerHTML = '<div style="border:1px solid #E1E0DD;border-radius:2px;padding:12px 14px;margin-bottom:14px">' +
-        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:170px"><b style="font-size:.94rem">기부금 영수증</b><div style="font-size:.82rem;color:#6F6E6B">연말정산에 쓰는 영수증을 교회에 신청합니다</div></div>' +
-        '<button type="button" class="btn ' + (open ? 'btn-line' : 'btn-solid') + ' tx-open" aria-expanded="' + open + '" style="padding:8px 16px;font-size:.88rem">' + (open ? '닫기' : '기부금 영수증 신청하기') + '</button></div>' +
+        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:170px"><b style="font-size:.94rem">기부금영수증</b><div style="font-size:.82rem;color:#6F6E6B">연말정산에 쓰는 영수증을 교회에 신청합니다</div></div>' +
+        '<button type="button" class="btn ' + (open ? 'btn-line' : 'btn-solid') + ' tx-open" aria-expanded="' + open + '" style="padding:8px 16px;font-size:.88rem">' + (open ? '닫기' : '기부금영수증 신청하기') + '</button></div>' +
         mine.map(function (r) {
           var d = new Date(r.created_at);
           return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #F4F3F0;margin-top:10px;padding-top:10px;font-size:.88rem"><span style="flex:1;min-width:170px">' + (r.fy ? r.fy + '년 · ' : '') + esc(scopeName(r)) +
@@ -52,12 +52,12 @@
           '<label style="' + L + '">생년월일<input name="birth" maxlength="10" placeholder="1981-08-19" value="' + esc(prof.birth) + '" style="' + F + '"></label>' +
           '<label style="' + L + '">주민번호 뒤 첫자리 (숫자 하나)<input name="rrn" maxlength="1" inputmode="numeric" autocomplete="off" style="' + F + '"></label>' +
           '<label style="' + L + 'grid-column:1/-1">주소<input name="address" maxlength="200" value="' + esc(prof.address) + '" style="' + F + '"></label></div>' +
-          '<p style="font-size:.8rem;color:#6F6E6B;margin:10px 0">적으신 내용은 영수증 발급에만 쓰며 본인과 관리자만 볼 수 있습니다.</p>' +
+          '<p style="font-size:.8rem;color:#6F6E6B;margin:10px 0">적으신 내용은 영수증 발급에만 쓰며 본인과 관리자 · 재정 담당자만 볼 수 있습니다.</p>' +
           '<button type="submit" class="btn btn-solid tx-send" style="padding:8px 18px;font-size:.88rem">신청하기</button> <span class="tx-err" role="alert" style="font-size:.86rem;color:#A33A2A"></span></form>' : '') + '</div>';
       el.querySelector('.tx-open').onclick = function () { open = !open; note = ''; draw(); };
       Array.prototype.forEach.call(el.querySelectorAll('[data-cancel]'), function (b) {
         b.onclick = function () {
-          if (!confirm('이 기부금 영수증 신청을 취소할까요?')) return;
+          if (!confirm('이 기부금영수증 신청을 취소할까요?')) return;
           b.disabled = true;
           api('DELETE', 'tax_requests?id=eq.' + b.dataset.cancel + '&user_id=eq.' + uid).then(load).then(function () { note = '신청을 취소했습니다.'; draw(); }).catch(function () { note = '취소하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; draw(); });
         };

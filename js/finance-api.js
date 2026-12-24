@@ -318,6 +318,8 @@ window.WPF = (function () {
         return rpc('decide_match_request', { p_id: params.id, p_approve: !!params.approve });
       case 'listReceipts':
         return restAll('donation_receipts?select=*&order=id').then(function (rows) { return { ok: true, receipts: (rows || []).map(recOut) }; });
+      case 'listTaxRequests':   // 기부금영수증 신청 (supabase/20261224_1400_finance_tax_requests.sql)
+        return rpc('finance_tax_requests').then(function (rows) { return { ok: true, requests: rows || [] }; });
       case 'addReceipt': {
         var rc = params.receipt || {};
         var body = {

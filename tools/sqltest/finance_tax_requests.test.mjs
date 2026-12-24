@@ -1,0 +1,27 @@
+// 재정 화면의 기부금영수증 신청자(20261224_1400) 시험. 가짜 자료만(PGlite).  node tools/sqltest/run-all.mjs finance_tax
+import { PGlite } from '@electric-sql/pglite'; import fs from 'fs';
+const S = fs.readFileSync(process.argv[2] + '/supabase/20261224_1400_finance_tax_requests.sql', 'utf8').replace(/\r\n/g, '\n'), db = new PGlite();
+let pass = 0, fail = 0, last; const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('FAIL', n, JSON.stringify(x === undefined ? last : x)); } };
+const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
+await db.exec(`create role anon nologin; create role authenticated nologin; create schema auth;
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$; grant usage on schema auth, public to anon, authenticated;
+  create table public.admins(uid uuid); create table public.member_links(user_id uuid primary key, member_key text, member_name text, can_finance boolean default false);
+  create table public.gyojeok(name text, member_key text, spouse text, spouse_key text); create table public.schema_log(file text primary key, applied_at timestamptz);
+  create table public.tax_requests(id bigint generated always as identity, user_id uuid, name text, phone text, address text, birth text, rrn_front text, fy int, scope text, spouse_name text, created_at timestamptz default now());
+  create function public.is_finance() returns boolean language sql security definer stable as $$ select exists(select 1 from public.admins where uid=auth.uid()) or exists(select 1 from public.member_links where user_id=auth.uid() and can_finance) $$;
+  insert into public.member_links values ('${id(1)}','가|19800101','가',false),('${id(2)}',null,null,false),('${id(8)}',null,null,true);
+  insert into public.gyojeok values ('가','가|19800101','나','나|19820202'),('나','나|19820202','가','가|19800101'),('다','다|19700303',null,null);`);
+const req = (u, n, b, fy, at) => db.query(`insert into public.tax_requests(user_id,name,phone,address,birth,rrn_front,fy,created_at) values ($1,$2,'0','주소',$3,'2******',$4,$5)`, [u, n, b, fy, at]);
+await req(id(1), '가', '19800101', null, '2026-12-18T08:42:00Z'); await req(id(1), '나', '1982-02-02', null, '2027-01-05T00:00:00Z'); await req(id(1), '마', '19800101', 2025, '2027-01-06T00:00:00Z');
+await req(id(2), '다', '1970-03-03', 2026, '2027-01-07T00:00:00Z'); await req(id(2), '라', '19990909', 2026, '2027-01-08T00:00:00Z');
+await db.exec(S); await db.exec(S);
+const as = async (u, r = 'authenticated') => { await db.exec(`select set_config('test.uid','${u}',false); set role ${r}`); try { return last = (await db.query('select public.finance_tax_requests() r')).rows[0].r; } catch (e) { last = e.message; return { err: e.message }; } finally { await db.exec('reset role'); } };
+ok('일반 성도 · 비로그인 막힘', (await as(id(1))).err && (await as('', 'anon')).err);
+const L = await as(id(8)), by = (n) => L.find((x) => x.name === n);
+ok('재정 권한자에게 다섯 건, 새 신청부터', L.length === 5 && L[0].name === '라');
+ok('옛 신청 연도: 12월은 그해, 1월은 지난해', by('가').fy === 2026 && by('나').fy === 2026 && by('마').fy === 2025);
+ok('연결된 교적', by('가').key === '가|19800101' && by('가').linked && by('가').same);
+ok('받는 분이 배우자면 배우자의 교적', by('나').key === '나|19820202' && by('나').same);
+ok('이름이 다르면 표시', by('마').linked && by('마').same === false);
+ok('연결 없는 계정: 이름 · 생년월일이 맞을 때만', by('다').key === '다|19700303' && !by('다').linked && by('라').key === null);
+console.log('통과 ' + pass + ' · 실패 ' + fail); await db.close(); process.exit(fail ? 1 : 0);

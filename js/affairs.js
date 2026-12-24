@@ -10855,7 +10855,7 @@ console.log('[affairs.js] v20261125wk1');
     else{
       const prev=list.filter(b=>b.date<date&&b.date>=addDays(date,-14)&&b.news&&b.news.length).sort((x,y)=>x.date<y.date?1:-1)[0];
       if(prev){
-        lines=prev.news.map(text).filter(t=>t&&!/식탁\s*교제|\d+\s*일|\d+\s*월|\d+\s*[./]\s*\d+|드리지 않|없습니다/.test(t));
+        lines=prev.news.map(text).filter(t=>t&&!/식탁\s*교제|기부금\s*영수증|\d+\s*일|\d+\s*월|\d+\s*[./]\s*\d+|드리지 않|없습니다/.test(t));
         if(lines.length)source='지난 주보('+prev.date+') 가운데 날짜 없는 안내';
       }
     }
@@ -10907,6 +10907,12 @@ console.log('[affairs.js] v20261125wk1');
     const add=fellowshipNews(date,days);
     if(!add.length||news.lines.some(t=>/식탁\s*교제/.test(t)))return news;
     return {lines:news.lines.concat(add),source:[news.source,'식탁교제 광고'].filter(Boolean).join(' · ')};
+  }
+  // 기부금영수증 신청 광고 — 해마다 12월 셋째 주일부터 네 주(js/tax-season.js). 그 주보에 이미 적혀 있으면 넣지 않는다
+  function addTaxNews(news,date){
+    const t=typeof WPCTaxSeason!=='undefined'?WPCTaxSeason.news(date):'';
+    if(!t||news.lines.some(x=>/기부금\s*영수증/.test(x)))return news;
+    return {lines:news.lines.concat(t),source:[news.source,'기부금영수증 광고'].filter(Boolean).join(' · ')};
   }
   async function readBulletinSermons(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(new Date(date+'T00:00:00').getDay()!==0&&!/-(12-25|12-31)$/.test(date)))throw Error('주일이나 성탄절, 송구영신예배 날짜를 선택하세요.');
@@ -10960,7 +10966,7 @@ console.log('[affairs.js] v20261125wk1');
     const infoHp=homepageFixed(date,['info'],addDays(date,-365));
     const infoDb=sched.value?.[0];
     const info=infoHp&&(!infoDb||infoDb.bdate<=infoHp.date)?infoHp.fixed.info:infoFromSchedule(infoDb?.schedule)||infoHp?.fixed.info||'';
-    return {rows,names,news:addFellowshipNews(bulletinNewsFor(date),date,meal.value?.days),wed:bulletinWedFor(date),info,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',meal.status==='rejected'?'식탁교제 날짜 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':rollover&&!coming?'다음 달 명단 없음':rollover?'이번 주와 다음 주 반영':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
+    return {rows,names,news:addTaxNews(addFellowshipNews(bulletinNewsFor(date),date,meal.value?.days),date),wed:bulletinWedFor(date),info,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',meal.status==='rejected'?'식탁교제 날짜 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':rollover&&!coming?'다음 달 명단 없음':rollover?'이번 주와 다음 주 반영':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
   // 기존 주보 및 게시 내역 — 편집실 위쪽 메뉴 「기존 주보 내역」 (2026-12-20, 예전에는 편집실 밑 화면의 접이식 목록)
   function bulletinHistoryModal(frame) {

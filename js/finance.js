@@ -46,8 +46,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   function inFY(x) { var r = fyRange(M.fy), d = String(x['일자']).slice(0, 10); return d >= r.from && d <= r.to; }
   function vouchersFY() { return M.vouchers.filter(inFY); }
   // 기부금영수증(연말정산)은 회계연도가 아니라 귀속연도(달력 1/1 ~ 12/31)로 센다 — 오직 재정·세법과 같다.
-  function vouchersTaxYear() { var y = String(M.fy); return M.vouchers.filter(function (x) { return String(x['일자']).slice(0, 4) === y; }); }
+  function vouchersTaxYear() { var y = String(M.ry); return M.vouchers.filter(function (x) { return String(x['일자']).slice(0, 4) === y; }); }
   M.fy = curFY();
+  // 영수증의 귀속연도는 회계 기수와 따로 고른다(2026-12-24): 상반기에는 지난해, 하반기에는 올해가 먼저 나온다
+  M.ry = (function () { var d = new Date(); return d.getFullYear() - (d.getMonth() < 6 ? 1 : 0); })();
   // 지출 계정 표시: 항-목 (예: 전도비-선물비). 저장·집계는 목(계정명) 그대로.
   function expHang(name) { for (var i = 0; i < M.accounts.length; i++) { var a = M.accounts[i]; if (String(a['구분']) === '지출' && a['계정명'] === name) return a['분류'] || a['상위'] || ''; } return ''; }
   function accLabelExp(name) { var h = expHang(name); return (h && h !== '(미분류)') ? (h + '-' + name) : name; }
@@ -2017,17 +2019,17 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       var byA = {}, oa = [];
       vs.forEach(function (v) { var a = v['계정'] || '헌금'; if (!byA[a]) { byA[a] = 0; oa.push(a); } byA[a] += Number(v['금액']) || 0; });
       oa.sort(function (a, b) { return byA[b] - byA[a]; });
-      oa.forEach(function (a) { rows.push({ date: String(M.fy), content: a, amount: byA[a] }); });
+      oa.forEach(function (a) { rows.push({ date: String(M.ry), content: a, amount: byA[a] }); });
     } else {
       var t = vs.reduce(function (s, v) { return s + (Number(v['금액']) || 0); }, 0);
-      rows.push({ date: String(M.fy), content: '헌금(종교단체)', amount: t });
+      rows.push({ date: String(M.ry), content: '헌금(종교단체)', amount: t });
     }
     return rows;
   }
   // 활성 영수증으로 커버된 매칭키 → 영수증
   function coveredMap() {
     var map = {};
-    (M.receipts || []).filter(function (r) { return r.status === 'issued' && r.fy === M.fy; }).forEach(function (r) {
+    (M.receipts || []).filter(function (r) { return r.status === 'issued' && r.fy === M.ry; }).forEach(function (r) {
       var ks = (r.includedKeys && r.includedKeys.length) ? r.includedKeys : [r.key];
       ks.forEach(function (k) { if (k) map[k] = r; });
     });
@@ -2035,8 +2037,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
   function renderReceipt(panel) {
     loading(panel);
-    Promise.all([ensureVouchers(), ensureSettings(), ensureReceipts()]).then(function () {
-      var map = {};
+    Promise.all([ensureVouchers(), ensureSettings(), ensureReceipts(), WPF.call('listTaxRequests').then(function (r) { return r.requests || []; }, function () { return []; })]).then(function (got) {
+      var reqs = got[3], map = {};
       vouchersTaxYear().filter(function (x) { return String(x['종류']) === '헌금' && x['매칭키']; }).forEach(function (v) { var k = v['매칭키']; if (!map[k]) map[k] = { name: v['헌금자'], key: k, total: 0, count: 0 }; map[k].total += Number(v['금액']) || 0; map[k].count++; });
       var rows = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.total - a.total; });
       var tot = rows.reduce(function (s, r) { return s + r.total; }, 0);
@@ -2044,8 +2046,9 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       var org = orgInfo();
       panel.innerHTML =
         (org.bizno ? '' : '<div style="background:#FBEDEA;border:1px solid #f5b7b1;color:#922b21;padding:9px 13px;border-radius:2px;font-size:.83rem;margin-bottom:10px">⚠ 발급기관 <b>고유번호(사업자등록번호)</b>가 비어 있습니다. <b>설정 → 기부금영수증 발급기관</b>에서 먼저 입력하세요. (영수증 효력에 필요)</div>') +
-        '<div class="fin-card"><div style="background:#fff8e8;border:1px solid #BFBEBB;color:#4F4E4B;padding:10px 14px;border-radius:2px;font-size:.85rem;margin-bottom:12px">연말정산 기부금영수증 — 교적 매칭된 교인의 <b>' + M.fy + '년 귀속(' + M.fy + '-01-01 ~ ' + M.fy + '-12-31)</b> 헌금 누계입니다. 회계연도가 아니라 달력 1년으로 셉니다(오직 재정과 같음). <b>발급</b> 버튼으로 공식 양식(소득세법 시행규칙 별지 제45호의2서식) 영수증을 출력/PDF 저장합니다. (미등록 헌금자 제외)</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px"><b>교인별 헌금 누계 (' + rows.length + '명) · ' + M.fy + '년 귀속</b><span><b style="color:#111111;margin-right:12px">' + won(tot) + '원</b><button class="btn btn-line" id="rcp_xls">⬇ 엑셀</button></span></div>' +
+        taxReqHTML(reqs) +
+        '<div class="fin-card"><div style="background:#fff8e8;border:1px solid #BFBEBB;color:#4F4E4B;padding:10px 14px;border-radius:2px;font-size:.85rem;margin-bottom:12px">연말정산 기부금영수증 — 교적 매칭된 교인의 <b>' + M.ry + '년 귀속(' + M.ry + '-01-01 ~ ' + M.ry + '-12-31)</b> 헌금 누계입니다. 회계연도가 아니라 달력 1년으로 셉니다(오직 재정과 같음). <b>발급</b> 버튼으로 공식 양식(소득세법 시행규칙 별지 제45호의2서식) 영수증을 출력/PDF 저장합니다. (미등록 헌금자 제외)</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px"><b>교인별 헌금 누계 (' + rows.length + '명)</b> <label style="margin-left:8px;font-size:.88rem">귀속연도 <select id="rcp_year" style="padding:5px 8px;border:1px solid #D9D8D5;border-radius:2px;font:inherit;background:#fff">' + taxYears(reqs).map(function (y) { return '<option value="' + y + '"' + (y === M.ry ? ' selected' : '') + '>' + y + '년</option>'; }).join('') + '</select></label><span><b style="color:#111111;margin-right:12px">' + won(tot) + '원</b><button class="btn btn-line" id="rcp_xls">⬇ 엑셀</button></span></div>' +
         '<div style="overflow:auto;max-height:640px"><table class="fin-table"><thead><tr><th>이름</th><th>생년월일</th><th class="num">건수</th><th class="num">헌금 누계</th><th>발급</th></tr></thead><tbody>' +
         rows.map(function (r, i) {
           var rc = cov[r.key];
@@ -2059,9 +2062,17 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           }
           return '<tr><td><b>' + esc(r.name) + '</b></td><td>' + esc(birthFromKey(r.key)) + '</td><td class="num">' + r.count + '</td><td class="num"><b>' + won(r.total) + '</b></td><td style="white-space:nowrap">' + st + '</td></tr>';
         }).join('') + '</tbody></table></div></div>';
+      panel.querySelector('#rcp_year').onchange = function () { M.ry = Number(this.value); renderReceipt(panel); };
+      Array.prototype.forEach.call(panel.querySelectorAll('[data-req]'), function (b) {
+        b.onclick = function () {
+          var q = reqs.filter(function (x) { return String(x.id) === b.dataset.req; })[0], t = taxReqSum(q), m = memByKey(q.key) || {};
+          M.ry = q.fy;
+          openReceiptModal({ key: q.key, name: m.name || q.name, total: t.self, count: t.selfCount }, function () { renderReceipt(panel); }, q);
+        };
+      });
       panel.querySelector('#rcp_xls').onclick = function () {
-        downloadCSV('교인별_헌금누계_' + M.fy + '_' + today() + '.csv',
-          [['교인별 헌금 누계 · ' + M.fy + '년도'], [], ['이름', '생년월일', '건수', '헌금누계', '발급상태']].concat(
+        downloadCSV('교인별_헌금누계_' + M.ry + '_' + today() + '.csv',
+          [['교인별 헌금 누계 · ' + M.ry + '년도'], [], ['이름', '생년월일', '건수', '헌금누계', '발급상태']].concat(
             rows.map(function (r) { var rc = cov[r.key]; var stat = rc ? ('발급완료(' + (rc.method === 'pdf' ? 'PDF' : '출력') + (rc.spouse ? (rc.key && rc.key !== r.key ? '·배우자합산' : '·부부합산') : '') + ')') : '미발급'; return [r.name, birthFromKey(r.key), r.count, r.total, stat]; })
           ));
       };
@@ -2079,27 +2090,62 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     }).catch(function (e) { panel.innerHTML = msgCard('조회 실패', e.message); });
   }
 
-  // 발급 팝업
-  function openReceiptModal(member, after) {
+  /* ── 기부금영수증 신청(2026-12-24 담임목사): 신청자를 이 화면 위에 보이고, 신청한 해의 내역으로 바로 발급한다 ── */
+  function taxYears(reqs) {
+    var now = new Date().getFullYear(), ys = {}; ys[now] = ys[now - 1] = ys[M.ry] = 1;
+    (M.vouchers || []).forEach(function (v) { var y = Number(String(v['일자']).slice(0, 4)); if (y > 2000 && y <= now) ys[y] = 1; });
+    reqs.forEach(function (q) { ys[q.fy] = 1; });
+    return Object.keys(ys).map(Number).sort(function (a, b) { return b - a; });
+  }
+  function taxReqSum(q) {   // 신청한 해의 헌금 — self 본인 것 · total 고른 범위
+    var sk = (memByKey(q.key) || {}).spouseKey || '', out = { self: 0, selfCount: 0, total: 0, count: 0, spouse: !!sk };
+    if (q.key) (M.vouchers || []).forEach(function (v) {
+      if (String(v['종류']) !== '헌금' || String(v['일자']).slice(0, 4) !== String(q.fy)) return;
+      var me = v['매칭키'] === q.key, n = Number(v['금액']) || 0;
+      if (me) { out.self += n; out.selfCount++; }
+      if (me || (q.scope === 'family' && sk && v['매칭키'] === sk)) { out.total += n; out.count++; }
+    });
+    return out;
+  }
+  function taxReqHTML(reqs) {
+    if (!reqs.length) return '';
+    var rows = reqs.map(function (q) {
+      return { q: q, t: taxReqSum(q), rc: (M.receipts || []).filter(function (r) { return r.status === 'issued' && r.fy === q.fy && q.key && ((r.includedKeys && r.includedKeys.length) ? r.includedKeys : [r.key]).indexOf(q.key) >= 0; })[0] };
+    }).sort(function (a, b) { return (a.rc ? 1 : 0) - (b.rc ? 1 : 0); });
+    var wait = rows.filter(function (x) { return !x.rc; }).length;
+    return '<div class="fin-card" id="rcp_reqs" style="margin-bottom:14px"><b>기부금영수증 신청 (' + reqs.length + '건 · 발급할 신청 ' + wait + '건)</b>' +
+      '<div style="overflow:auto;margin-top:8px"><table class="fin-table"><thead><tr><th>신청일</th><th>이름</th><th>생년월일</th><th>귀속연도</th><th>범위</th><th class="num">헌금 누계</th><th>발급</th></tr></thead><tbody>' +
+      rows.map(function (x) {
+        var q = x.q, warn = !q.key ? '교적에서 찾지 못했습니다. 아래 표에서 이름을 찾아 발급해 주세요' : !q.linked ? '교적과 연결되지 않은 계정입니다. 본인이 맞는지 확인해 주세요' : !q.same ? '신청서 이름이 연결된 교적 이름과 다릅니다. 확인해 주세요'
+          : q.scope === 'family' && !x.t.spouse ? '교적에 배우자가 연결되어 있지 않아 합산할 수 없습니다' : '';
+        return '<tr><td>' + esc(fmtD(q.at)) + '</td><td><b>' + esc(q.name) + '</b>' + (warn ? '<div style="font-size:.78rem;color:#A33A2A;white-space:normal;max-width:260px">' + warn + '</div>' : '') + '</td><td>' + esc(q.birth) + '</td><td>' + q.fy + '년</td>' +
+          '<td>' + (q.scope === 'family' ? '가족 합산' + (q.spouseName ? ' (' + esc(q.spouseName) + ')' : '') : q.scope === 'self' ? '나' : '고르지 않음') + '</td><td class="num"><b>' + won(x.t.total) + '</b> <span style="color:#898885">' + x.t.count + '건</span></td>' +
+          '<td style="white-space:nowrap">' + (x.rc ? '<span class="rcp-badge ok">✓ 발급완료 · ' + esc(x.rc.no) + '</span>' : x.t.total ? '<button class="btn btn-solid" data-req="' + q.id + '" style="padding:4px 12px;font-size:.8rem">영수증 출력</button>' : '<span style="color:#898885;font-size:.84rem">' + (q.key ? q.fy + '년 헌금 내역 없음' : '-') + '</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  }
+
+  // 발급 팝업. req = 신청에서 열었을 때 그 신청(주소 · 주민번호 · 가족 합산을 미리 채운다)
+  function openReceiptModal(member, after, req) {
     var me = memByKey(member.key) || {};
     var spouseKey = me.spouseKey || '';
     var spouseMem = spouseKey ? memByKey(spouseKey) : null;
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(23,17,12,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 14px';
-    var addr = me.address || '';
+    var addr = (req && req.addr) || me.address || '';
+    var bd6 = birthDigits(member.key).slice(2), rrn0 = req && req.same && /^\d\*{6}$/.test(req.rrn || '') && bd6.length === 6 && String(req.birth || '').replace(/\D/g, '') === birthDigits(member.key) ? bd6 + '-' + req.rrn : '';
     ov.innerHTML =
       '<div style="background:#fff;border-radius:2px;max-width:680px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:22px 24px 26px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h3 style="margin:0;color:var(--accent,#111111)">기부금영수증 발급 — ' + esc(member.name) + '</h3><button id="rc_x" style="border:0;background:none;font-size:1.5rem;cursor:pointer;color:#A4A3A0">&times;</button></div>' +
-      '<p style="color:var(--ink-soft);font-size:.84rem;margin:0 0 14px">' + M.fy + '년 귀속 헌금 누계 <b>' + won(member.total) + '원</b> · ' + member.count + '건. 발급 옵션을 선택하면 미리보기가 갱신됩니다.</p>' +
+      '<p style="color:var(--ink-soft);font-size:.84rem;margin:0 0 14px">' + M.ry + '년 귀속 헌금 누계 <b>' + won(member.total) + '원</b> · ' + member.count + '건. 발급 옵션을 선택하면 미리보기가 갱신됩니다.' + (M.ry === new Date().getFullYear() ? ' <b style="color:#A33A2A">' + M.ry + '년이 아직 끝나지 않아 오늘까지 입력된 헌금만 들어갑니다.</b>' : '') + '</p>' +
       '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px">' +
       '<div><div style="font-size:.78rem;color:var(--ink-soft);margin-bottom:4px">명세 방식</div>' +
       '<label class="rc-r"><input type="radio" name="rc_detail" value="sum" checked> 합계(1줄)</label> ' +
       '<label class="rc-r"><input type="radio" name="rc_detail" value="month"> 월별</label> ' +
       '<label class="rc-r"><input type="radio" name="rc_detail" value="account"> 항목별</label></div>' +
-      (spouseKey ? '<div><div style="font-size:.78rem;color:var(--ink-soft);margin-bottom:4px">부부합산</div><label class="rc-r"><input type="checkbox" id="rc_spouse"> 배우자(' + esc(spouseMem ? spouseMem.name : (me.spouse || '')) + ') 헌금 합산</label></div>' : '') +
+      (spouseKey ? '<div><div style="font-size:.78rem;color:var(--ink-soft);margin-bottom:4px">부부합산</div><label class="rc-r"><input type="checkbox" id="rc_spouse"' + (req && req.scope === 'family' ? ' checked' : '') + '> 배우자(' + esc(spouseMem ? spouseMem.name : (me.spouse || '')) + ') 헌금 합산</label></div>' : '') +
       '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
-      '<div class="form-field" style="margin:0"><label>주민등록번호 <span style="color:#A4A3A0;font-weight:400">(선택)</span></label><input type="text" id="rc_rrn" placeholder="앞 6자리 또는 전체" autocomplete="off"></div>' +
+      '<div class="form-field" style="margin:0"><label>주민등록번호 <span style="color:#A4A3A0;font-weight:400">(선택)</span></label><input type="text" id="rc_rrn" value="' + esc(rrn0) + '" placeholder="앞 6자리 또는 전체" autocomplete="off"></div>' +
       '<div class="form-field" style="margin:0"><label>주소</label><input type="text" id="rc_addr" value="' + esc(addr) + '" placeholder="기부자 주소"></div>' +
       '</div>' +
       '<div id="rc_prev" style="border:1px solid #F5F4F1;border-radius:2px;padding:12px;background:#fafbfd;margin-bottom:14px;max-height:230px;overflow:auto"></div>' +
@@ -2147,12 +2193,12 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       if (!g.total) { ov.querySelector('#rc_msg').textContent = '발급할 헌금 내역이 없습니다.'; return; }
       var rrn = ov.querySelector('#rc_rrn').value.trim();
       var addrV = ov.querySelector('#rc_addr').value.trim();
-      var r = { from: M.fy + '-01-01', to: M.fy + '-12-31' };   // 귀속연도
+      var r = { from: M.ry + '-01-01', to: M.ry + '-12-31' };   // 귀속연도
       var no = nextReceiptNo();
       var rec = {
-        no: no, fy: M.fy, key: member.key, name: member.name, birth: birthDigits(member.key),
+        no: no, fy: M.ry, key: member.key, name: member.name, birth: birthDigits(member.key),
         rrn: rrn, addr: addrV, includedKeys: g.keys, detail: g.mode, spouse: g.spouse,
-        period: M.fy + '년 귀속(' + r.from + '~' + r.to + ')', amount: g.total, cnt: g.vs.length, method: method
+        period: M.ry + '년 귀속(' + r.from + '~' + r.to + ')', amount: g.total, cnt: g.vs.length, method: method
       };
       var btnP = ov.querySelector('#rc_print'), btnD = ov.querySelector('#rc_pdf');
       btnP.disabled = btnD.disabled = true; ov.querySelector('#rc_msg').style.color = '#898885'; ov.querySelector('#rc_msg').textContent = '발급 기록 중…';
@@ -2169,7 +2215,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
 
   // 다음 일련번호 (회계연도-순번4자리) — 화면에 미리 보이는 값. 실제 번호는 DB 가 발급할 때 매긴다(donation_receipts_no_trg)
   function nextReceiptNo() {
-    var pre = M.fy + '-';
+    var pre = M.ry + '-';
     var max = 0;
     (M.receipts || []).forEach(function (r) { if (String(r.no || '').indexOf(pre) === 0) { var n = parseInt(String(r.no).slice(pre.length), 10) || 0; if (n > max) max = n; } });
     return pre + ('000' + (max + 1)).slice(-4);
@@ -2241,7 +2287,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<p class="stmt">위와 같이 기부금을 기부받았음을 증명합니다.</p>' +
       '<p class="dt">' + dateK + '</p>' +
       '<p class="sign">기부금 수령인 &nbsp; <span class="ul big">' + esc(org.name) + '</span>' + (org.imgSeal ? '<img class="seal" src="' + esc(org.imgSeal) + '" alt="직인">' : ' &nbsp;(직인)') + '</p>' +
-      '<div class="foot">발급방식: ' + (rec.method === 'pdf' ? 'PDF 저장' : '인쇄 출력') + ' · 귀속연도: ' + esc(rec.period || (M.fy + '년')) + ' · 발급일 ' + dt + ' · 운평장로교회 회계시스템</div>' +
+      '<div class="foot">발급방식: ' + (rec.method === 'pdf' ? 'PDF 저장' : '인쇄 출력') + ' · 귀속연도: ' + esc(rec.period || (M.ry + '년')) + ' · 발급일 ' + dt + ' · 운평장로교회 회계시스템</div>' +
       (org.imgUid ? '<div class="attach"><div class="attach-t">[붙임 1] 고유번호증</div><img src="' + esc(org.imgUid) + '" alt="고유번호증"></div>' : '') +
       (org.imgAssoc ? '<div class="attach"><div class="attach-t">[붙임 2] 총회소속증명서</div><img src="' + esc(org.imgAssoc) + '" alt="총회소속증명서"></div>' : '') +
       '<div class="noprint" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:9px 24px;font-size:14px;cursor:pointer;border:0;background:#272623;color:#fff;border-radius:2px">🖨 인쇄 / PDF 저장</button></div>' +

@@ -1,5 +1,5 @@
 /* ============================================================
-   운평장로교회 — 회원 관리(관리자) + 내 정보 + 연말정산
+   운평장로교회 — 회원 관리(관리자) + 내 정보 + 기부금영수증 신청
    ※ supabase-js SDK의 getSession() 잠금(navigator lock)으로 인한
      "확인 중" 무한 대기를 피하기 위해, localStorage의 로그인 토큰으로
      Supabase REST API를 직접 호출합니다. (모든 요청에 타임아웃 적용)
@@ -243,7 +243,7 @@
     const adminRows = await api("GET", `admins?uid=eq.${me.id}&select=uid`);
     const isAdmin = Array.isArray(adminRows) && adminRows.length > 0;
 
-    // ===== 연말정산 신청 폼 =====
+    // ===== 기부금영수증 신청 폼 =====
     setupTaxForm(me, mineRow);
 
     // RLS: 관리자는 전체, 일반 회원은 본인 행만 반환됩니다.
@@ -441,7 +441,7 @@
     });
   }
 
-  // ===== 연말정산 신청 폼 =====
+  // ===== 기부금영수증 신청 폼 =====
   function setupTaxForm(me, mineRow) {
     const taxBox = document.getElementById("taxBox");
     const openBtn = document.getElementById("taxOpenBtn");
@@ -467,14 +467,14 @@
 
     openBtn.onclick = () => {
       taxForm.hidden = !taxForm.hidden;
-      openBtn.textContent = taxForm.hidden ? "연말정산 신청하기" : "신청서 닫기";
+      openBtn.textContent = taxForm.hidden ? "기부금영수증 신청하기" : "신청서 닫기";
     };
     if (cancelBtn) cancelBtn.onclick = () => {
       taxForm.hidden = true;
-      openBtn.textContent = "연말정산 신청하기";
+      openBtn.textContent = "기부금영수증 신청하기";
     };
 
-    // 상단 메뉴 '연말정산'(admin.html#tax)으로 들어오면 신청서 자동 열기
+    // 상단 메뉴 '기부금영수증 신청'(admin.html#tax)으로 들어오면 신청서 자동 열기
     if (location.hash === "#tax") {
       taxForm.hidden = false;
       openBtn.textContent = "신청서 닫기";
@@ -520,7 +520,7 @@
       taxForm.reset();
       setTimeout(() => {
         taxForm.hidden = true;
-        openBtn.textContent = "연말정산 신청하기";
+        openBtn.textContent = "기부금영수증 신청하기";
         taxMsg.textContent = "";
       }, 2500);
     };
@@ -532,12 +532,12 @@
     if (!to) return;
     const when = fmtT(new Date().toISOString());
     const body = {
-      _subject: "[운평장로교회] 새 연말정산 신청 접수",
+      _subject: "[운평장로교회] 새 기부금영수증 신청 접수",
       _template: "table",
       _captcha: "false",
       신청자: name || "(이름 미상)",
       접수시각: when,
-      안내: "전화·주소·주민번호 등 자세한 내용은 홈페이지 '내 정보 · 회원 관리' 페이지의 [연말정산 신청 내역]에서 확인해 주세요. (민감정보 보호를 위해 이메일에는 포함하지 않습니다.)",
+      안내: "전화·주소·주민번호 등 자세한 내용은 홈페이지 '내 정보 · 회원 관리' 페이지의 [기부금영수증 신청]에서 확인해 주세요. (민감정보 보호를 위해 이메일에는 포함하지 않습니다.)",
     };
     try {
       fetch("https://formsubmit.co/ajax/" + encodeURIComponent(to), {
@@ -548,7 +548,7 @@
     } catch (e) {}
   }
 
-  // ===== 관리자: 연말정산 신청 내역 =====
+  // ===== 관리자: 기부금영수증 신청 =====
   async function loadTaxAdmin() {
     const wrap = document.getElementById("taxAdmin");
     const listEl = document.getElementById("taxList");
@@ -560,7 +560,7 @@
       reqs = (await api("GET", "tax_requests?select=*&order=created_at.desc")) || [];
     } catch (err) {
       listEl.innerHTML = /tax_requests|does not exist|relation|schema cache/i.test(err.message)
-        ? `<p class="member-role-note">연말정산 테이블(tax_requests)이 아직 생성되지 않았습니다.</p>`
+        ? `<p class="member-role-note">기부금영수증 신청 테이블(tax_requests)이 아직 생성되지 않았습니다.</p>`
         : `<p class="qt-loading">불러오기 오류: ${esc(err.message)}</p>`;
       return;
     }
