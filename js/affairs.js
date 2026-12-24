@@ -14438,7 +14438,7 @@ function missionLine(line){
       var pq = presentQuery(); if (pq) { presentFromUrl(pq); return; }   /* 히어로 '설교하기' → 발표자 모드로 바로 */
       try {   // 정원 첫 화면 '입금 확인 하기' → affairs.html?tab=forms&f=번호&filter=claimed|due : 그 신청서의 신청 목록을 바로 연다
         var fq = new URLSearchParams(location.search);
-        if (fq.get('tab') === 'ax') tab = 'ax';   // affairs.html?tab=ax — AX 관제실로 바로
+        if (NAV_GROUPS.some(function (g) { return g[1].some(function (t) { return t[0] === fq.get('tab'); }); })) tab = fq.get('tab');   // affairs.html?tab=sermon — 홈 첫 화면의 메뉴에서 그 화면으로 바로
         if (fq.get('tab') === 'forms') { tab = 'forms'; if (/^\d+$/.test(fq.get('f') || '')) window.__faOpen = { id: fq.get('f'), filter: /^(claimed|due|conf|all)$/.test(fq.get('filter') || '') ? fq.get('filter') : 'claimed' }; }
       } catch (e) { /* noop */ }
       loadMembers();

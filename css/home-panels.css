@@ -1,0 +1,79 @@
+/* 홈 첫 화면 여덟 칸 — 위 1 : 아래 2 (2026-12-24 담임목사). 화면은 home.html, 자료는 js/home-panels.js */
+.h8 { display: flex; height: calc(100vh - 56px); min-height: 640px; margin-top: 56px; border-bottom: 1px solid var(--line); font-weight: 300; color: var(--ink); }
+@supports (height: 100dvh) { .h8 { height: calc(100dvh - 56px); } }
+.h8-col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); border-right: 1px solid var(--line); }
+.h8-col:last-child { border-right: 0; }
+.h8-col[hidden] { display: none; }
+.h8-top, .h8-bot { position: relative; min-width: 0; overflow: hidden; color: inherit; text-decoration: none; }
+.h8-top { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 22px 24px; }
+.h8 h2 { font-size: clamp(1.25rem, 1.8vw, 1.8rem); font-weight: 300; line-height: 1.35; letter-spacing: -.01em; margin: 0; white-space: nowrap; }
+.h8 .hp-h { margin-top: 0; }
+.h8 a:focus-visible, .h8 button:focus-visible, .h8 [data-go]:focus-visible { outline: 2px solid #111; outline-offset: -4px; }
+.h8 .h8-photo:focus-visible { outline-color: #fff; }
+.h8-cream { background: #EFECE6; }
+.h8-cream:hover h2, .h8-photo:hover h2 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.h8-photo { isolation: isolate; color: #fff; background-size: cover; background-position: center; }
+.h8-photo::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(20,18,15,.46), rgba(20,18,15,.62)); }
+.h8-photo .hp-cap { color: rgba(255,255,255,.86); }
+.h8-photo em { font-style: normal; font-variant-numeric: tabular-nums; margin-left: 6px; }
+/* 오늘 할 일 */
+.h8-today { background: #F7F5F1; border-top: 1px solid var(--line); padding: 14px 20px 20px; overflow-y: auto; }
+.h8-today .hp-today { margin-top: 0; max-width: none; }
+.h8-today .hp-staff { max-width: none; }
+/* 신앙 나무 */
+.h8-tree { --p: min(17vw, 36vh); --q: calc(var(--p) * .475); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; isolation: isolate; background: linear-gradient(#EFECE6 68%, #E3DFD6 68%); }
+.h8-tree .hp-plant { width: var(--p); margin-bottom: calc(var(--p) * -.10 - var(--q) * .17); }
+.h8-tree .hp-plinth { width: var(--q); margin-bottom: 14px; }
+.h8-label { padding: 0 12px 20px; text-align: center; }
+.h8-label b { display: block; font-weight: 400; font-size: .92rem; }
+.h8-label span { font-size: .8rem; color: #5F5C56; }
+.h8-tree:hover .h8-label b { text-decoration: underline; text-underline-offset: 4px; }
+/* 최근 사진 */
+.h8-shots { background: #26231F; }
+.h8-shots > a { position: absolute; inset: 0; color: #fff; }
+.h8-shots img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s; }
+.h8-shots img.on { opacity: 1; }
+.h8-shots img:not([src]) { display: none; }
+.h8-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 48px 92px 18px 22px; background: linear-gradient(transparent, rgba(20,18,15,.78)); }
+.h8-cap b { display: block; font-weight: 400; font-size: .98rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h8-cap small { font-size: .8rem; }
+.h8-shots button { position: absolute; right: 14px; bottom: 14px; min-width: 60px; min-height: 40px; border: 1px solid rgba(255,255,255,.7); background: rgba(20,18,15,.5); color: #fff; font: inherit; font-size: .82rem; cursor: pointer; }
+.h8-shots button[hidden] { display: none; }
+/* 대시보드 요약 */
+.h8-sum { background: #fff; border-top: 1px solid var(--line); padding: 10px 24px 18px; overflow-y: auto; }
+.h8-sum a { display: block; padding: 13px 0; border-bottom: 1px solid #E8E6E1; color: inherit; text-decoration: none; }
+.h8-sum a > span { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+.h8-sum i { font-style: normal; font-size: .84rem; color: #5F5C56; }
+.h8-sum b { font-weight: 500; font-size: 1.02rem; }
+.h8-sum a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.h8-bar { display: block; height: 4px; margin-top: 9px; background: #E8E6E1; }
+.h8-bar u { display: block; height: 100%; background: #111; }
+.h8-wait { font-size: .92rem; line-height: 1.7; margin: 12px 0; }
+.h8-login { min-height: 44px; padding: 0 20px; border: 1px solid #111; background: #111; color: #fff; font: inherit; font-size: .9rem; cursor: pointer; }
+/* 목회행정 메뉴 */
+.h8-menu { background: #F7F5F1; border-top: 1px solid var(--line); padding: 6px 20px 10px; overflow-y: auto; display: flex; flex-direction: column; justify-content: space-between; }
+.h8-grp > b { display: block; font-size: .78rem; font-weight: 400; color: #5F5C56; padding: 6px 0 2px; }
+.h8-grp > div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+.h8-grp a { display: flex; align-items: center; min-height: clamp(29px, 4vh, 46px); border-bottom: 1px solid #DEDAD2; color: #111; font-size: .95rem; font-weight: 400; text-decoration: none; white-space: nowrap; }
+.h8-grp a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 1280px) { .h8-top { padding: 18px 16px; } .h8-today, .h8-sum, .h8-menu { padding-left: 14px; padding-right: 14px; } .h8-grp > div { column-gap: 10px; } .h8-grp a { font-size: .88rem; } .h8 .hp-num .hp-cap + .hp-cap { letter-spacing: .1em; } }
+@media (min-width: 1001px) and (max-width: 1280px) { .h8-today .hp-qbox i { letter-spacing: 0; white-space: nowrap; } .h8-today .hp-qbox .hp-qgo { padding: 7px 8px; font-size: .74rem; } }
+/* 손가락으로 누르는 화면: 메뉴 줄을 넉넉히(칸 안에서 밀어 본다) */
+@media (hover: none) and (pointer: coarse) { .h8-grp a { min-height: 44px; } }
+/* 태블릿 세로: 두 줄씩 */
+@media (max-width: 1000px) {
+  .h8 { display: grid; grid-template-columns: 1fr 1fr; height: auto; min-height: 0; }
+  .h8-col { grid-template-rows: 190px minmax(380px, auto); border-bottom: 1px solid var(--line); }
+  .h8-tree { --p: min(34vw, 270px); }
+  .h8-grp a { min-height: 44px; }
+}
+/* 휴대폰: 한 줄로 */
+@media (max-width: 640px) {
+  .h8 { display: block; }
+  .h8-col { display: block; border-right: 0; }
+  .h8-top { min-height: 150px; padding: 18px 20px; }
+  .h8-today, .h8-sum, .h8-menu { padding-left: 20px; padding-right: 20px; }
+  .h8-tree { --p: min(62vw, 270px); padding-top: 18px; }
+  .h8-shots { height: 88vw; max-height: 460px; }
+}
+@media (prefers-reduced-motion: reduce) { .h8-shots img { transition: none; } }

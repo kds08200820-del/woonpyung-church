@@ -1,0 +1,88 @@
+/* home-panels.js — 홈 첫 화면 아래 칸: 최근 사진(3초마다 한 장) · 나의 대시보드 요약 (2026-12-24 담임목사)
+ *  · 사진: album_feed 에서 최근에 올라온 사진 12장(영상 · 링크 글은 뺀다). 마우스를 올리거나 「멈춤」을 누르면 선다.
+ *  · 요약: 로그인한 본인 것만 읽는다(관리자는 남의 것도 읽을 수 있어 user_id 로 꼭 거른다). 헌금은 첫 화면에 내보이지 않는다.
+ */
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function sess() {
+    try {
+      var s = JSON.parse(localStorage.getItem('sb-' + new URL(window.SUPABASE_URL).hostname.split('.')[0] + '-auth-token') || 'null');
+      return s && s.currentSession ? s.currentSession : s;
+    } catch (e) { return null; }
+  }
+  function api(path, body) {
+    var s = sess(), h = { apikey: window.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
+    if (s && s.access_token) h.Authorization = 'Bearer ' + s.access_token;
+    return fetch(window.SUPABASE_URL + '/rest/v1/' + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  if (!window.SUPABASE_URL) return;
+
+  /* ── 최근 사진 ── */
+  (function () {
+    var box = $('h8Shots'); if (!box) return;
+    var im = box.querySelectorAll('img'), btn = $('h8Pause'), list = [], at = -1, front = 0, stop = false, over = false, busy = false;
+    function show(n) {
+      if (busy || !list.length) return;
+      busy = true;
+      var p = list[n], next = im[1 - front], pre = new Image();
+      function skip() { list.splice(n, 1); at = n - 1; busy = false; }   // 열리지 않는 사진은 뺀다
+      pre.onload = function () {
+        next.src = p.url; next.classList.add('on'); im[front].classList.remove('on'); front = 1 - front; at = n; busy = false;
+        $('h8ShotT').textContent = (p.title || p.caption || p.category || '우리들 소식').trim();
+        var d = String(p.event_date || p.created_at || '').slice(0, 10).split('-');
+        $('h8ShotD').textContent = d.length === 3 ? d[0] + '년 ' + Number(d[1]) + '월 ' + Number(d[2]) + '일' : '';
+      };
+      pre.onerror = skip; pre.src = p.url;
+    }
+    api('album_feed?select=*&order=created_at.desc&limit=40').then(function (rows) {
+      list = (rows || []).filter(function (p) { return /^https?:/.test(p.url || '') && !p.link_url && !/\.(mp4|m4v|webm|mov|ogv)(\?|#|$)/i.test(String(p.key || p.url)); }).slice(0, 12);
+      if (!list.length) return;
+      show(0); btn.hidden = list.length < 2;
+      setInterval(function () { if (!stop && !over && !document.hidden && list.length > 1) show((at + 1) % list.length); }, 3000);
+    }).catch(function () { /* 처음 사진 그대로 */ });
+    btn.onclick = function () { stop = !stop; btn.textContent = stop ? '재생' : '멈춤'; };
+    if (window.matchMedia && matchMedia('(hover: hover)').matches) { box.onmouseenter = function () { over = true; }; box.onmouseleave = function () { over = false; }; }
+  })();
+
+  /* ── 나의 요약 ── */
+  var KIND = { offering: '헌금위원', guide: '안내위원', parking: '주차 · 사찰', prayer: '대표기도' };
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function sum() {
+    var el = $('h8Sum'); if (!el) return;
+    var s = sess(), uid = s && s.user && s.user.id;
+    if (!uid) {
+      el.innerHTML = '<p class="h8-wait">로그인하시면 오늘의 묵상, 성경읽기, 예배 출석, 다음 봉사를 여기서 한눈에 봅니다.</p><button type="button" class="h8-login">로그인</button>';
+      el.querySelector('button').onclick = function () { var m = $('authModal'); if (m) { m.hidden = false; document.body.style.overflow = 'hidden'; } else location.href = 'dashboard.html'; };
+      return;
+    }
+    var n = new Date(), y = n.getFullYear(), ym = y + '-' + p2(n.getMonth() + 1), today = ym + '-' + p2(n.getDate()), none = function () { return null; };
+    Promise.all([
+      api('qt_checks?select=check_date&user_id=eq.' + uid + '&check_date=gte.' + ym + '-01').catch(none),
+      api('bible_reading?select=day_no&user_id=eq.' + uid + '&limit=400').catch(none),
+      api('member_links?select=member_key&user_id=eq.' + uid).then(function (m) {
+        var k = m && m[0] && m[0].member_key; if (!k) return null;
+        return api('attendance?select=att_date,service&member_key=eq.' + encodeURIComponent(k) + '&att_date=gte.' + y + '-01-01&limit=1000');
+      }).catch(none),
+      api('rpc/my_worship_duties', {}).catch(none)
+    ]).then(function (r) {
+      var out = [];
+      function row(label, val, bar) { out.push('<a href="dashboard.html"><span><i>' + label + '</i><b>' + esc(val) + '</b></span>' + (bar == null ? '' : '<span class="h8-bar"><u style="width:' + bar + '%"></u></span>') + '</a>'); }
+      if (r[0]) {
+        var ds = r[0].map(function (x) { return x.check_date; });
+        row('오늘의 묵상', ds.indexOf(today) >= 0 ? '아멘 했습니다' : '아직 안 했습니다');
+        row('이번 달 묵상', ds.filter(function (d, i) { return ds.indexOf(d) === i && d <= today; }).length + '일');
+      }
+      if (r[1]) row('성경읽기 365', r[1].length + '일째', Math.min(100, Math.round(r[1].length / 365 * 100)));
+      if (r[2]) row('올해 주일예배', Object.keys(r[2].reduce(function (o, a) { if (/^주일/.test(a.service || '') && a.service !== '주일학교') o[a.att_date] = 1; return o; }, {})).length + '번');
+      var next = r[3] && (r[3].annual || []).filter(function (x) { return x.kind === 'offering' || x.kind === 'guide' ? x.date.slice(0, 7) >= ym : x.date >= today; })[0];
+      if (next) row('다음 봉사', (/offering|guide/.test(next.kind) ? Number(next.date.slice(5, 7)) + '월' : Number(next.date.slice(5, 7)) + '월 ' + Number(next.date.slice(8, 10)) + '일') + ' ' + (KIND[next.kind] || '봉사'));
+      el.innerHTML = out.length ? out.join('') : '<p class="h8-wait">요약을 불러오지 못했습니다. <a href="dashboard.html" style="display:inline;border:0;text-decoration:underline">대시보드 열기</a></p>';
+    });
+  }
+  sum();
+  var was = !!sess();
+  setInterval(function () { var now = !!sess(); if (now !== was) { was = now; sum(); } }, 2000);   // 이 화면에서 로그인 · 로그아웃하면 다시 그린다
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) sum(); });
+})();

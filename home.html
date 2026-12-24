@@ -64,6 +64,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=20261224ra1" />
+  <link rel="stylesheet" href="css/home-panels.css?v=20261224h8a" />
   <link rel="stylesheet" href="css/issues-feed.css?v=20261127bk3" />
   <link rel="stylesheet" href="css/worship.css?v=20261111m18" />
   <!-- 구조화 데이터(교회 정보) — 구글 검색 이해도 향상 -->
@@ -109,111 +110,83 @@
 </head>
 <body>
 
-  <!-- ===== 첫 화면: 세로 네 칸 (2026-11-11 모던 테마) — 나의 신앙정원 · 오늘의 예배 · 갤러리 · 대시보드 ===== -->
-  <div class="hp" id="homePanels">
-    <a class="hp-panel hp-garden" href="garden.html" id="hpGarden">
-      <div class="hp-stage">
-        <div class="hp-plant" id="hpPlant"><img src="images/garden/default/plants/olive-4.webp" alt="신앙정원의 올리브나무" /></div>
-        <div class="hp-plinth"><div class="hp-label"><b>올리브나무</b><span>말씀과 기도로 자라는 나무</span></div></div>
-      </div>
-      <div>
+  <!-- ===== 첫 화면: 네 줄(관리자는 다섯 줄)을 위 1 : 아래 2 로 나눈 여덟 칸 (2026-12-24 담임목사) — css/home-panels.css · js/home-panels.js =====
+       위: 이름과 안내 / 아래: 오늘 할 일 · 신앙 나무 · 최근 사진 · 나의 요약 · 목회행정 메뉴 -->
+  <div class="h8" id="homePanels">
+    <div class="h8-col" id="hpGarden">
+      <a class="h8-top h8-cream" href="garden.html">
         <div class="hp-num"><span class="hp-cap">01</span><span class="hp-cap">My Garden</span></div>
-        <div class="hp-h"><h2>나의 신앙정원</h2><span class="hp-alert" id="hpAlert" role="button" tabindex="0" hidden></span></div>
-        <p class="hp-sub" style="color:#555">내가 가꾸는 믿음의 정원</p>
+        <div>
+          <div class="hp-h"><h2>나의 신앙정원</h2><span class="hp-alert" id="hpAlert" role="button" tabindex="0" hidden></span></div>
+          <p class="hp-sub" style="color:#555">내가 가꾸는 믿음의 정원</p>
+        </div>
+      </a>
+      <div class="h8-bot h8-today">
         <div class="hp-today">
-          <span data-go="worship" class="hp-wbox" id="hpGWB" hidden><i id="hpGWL">오늘의 예배</i><b id="hpGW">예배 안내</b><em id="hpGC" aria-live="off"></em><small id="hpGL"></small></span>
-          <span data-go="qt" class="hp-qbox"><i>오늘의 QT</i><b id="hpGQ">오늘의 말씀 묵상</b><span class="hp-qgo" aria-hidden="true">묵상하기 →</span></span>
-          <span data-go="qtvideo" class="hp-qbox" id="hpGV" hidden><i>오늘의 말씀 영상</i><b>오늘의 QT 를 영상으로</b><span class="hp-qgo" aria-hidden="true">영상 보기 →</span></span>
+          <span role="button" tabindex="0" data-go="worship" class="hp-wbox" id="hpGWB" hidden><i id="hpGWL">오늘의 예배</i><b id="hpGW">예배 안내</b><em id="hpGC" aria-live="off"></em><small id="hpGL"></small></span>
+          <span role="button" tabindex="0" data-go="qt" class="hp-qbox"><i>오늘의 QT</i><b id="hpGQ">오늘의 말씀 묵상</b><span class="hp-qgo" aria-hidden="true">묵상하기 →</span></span>
+          <span role="button" tabindex="0" data-go="qtvideo" class="hp-qbox" id="hpGV" hidden><i>오늘의 말씀 영상</i><b>오늘의 QT 를 영상으로</b><span class="hp-qgo" aria-hidden="true">영상 보기 →</span></span>
           <!-- 한 주간의 이슈 고민(2026-11-27 담임목사 "이곳에 '한 주간의 이슈 고민' 박스를"): 이번 주 이슈 제목 — js/issues-feed.js 가 채우고 보인다 -->
-          <span data-go="issue" class="hp-qbox" id="hpGI" hidden><i>한 주간의 이슈 고민</i><b id="hpGIT">이번 주 이슈</b><span class="hp-qgo" aria-hidden="true">고민하기 →</span></span>
+          <span role="button" tabindex="0" data-go="issue" class="hp-qbox" id="hpGI" hidden><i>한 주간의 이슈 고민</i><b id="hpGIT">이번 주 이슈</b><span class="hp-qgo" aria-hidden="true">고민하기 →</span></span>
         </div>
         <!-- 목회자·방송실에게만: 아래 예배 판에 '설교하기'(관리자)·'전체 보기'(방송실 담당) 단추가 떠 있을 때 여기에도 같은 단추를 보여 준다 -->
         <div class="hp-staff" id="hpStaff" hidden>
-          <span data-go="preach" class="hp-sbtn" id="hpPreach" hidden>설교하기</span>
-          <span data-go="fs" class="hp-sbtn hp-sbtn-line" id="hpFs" hidden>방송실 전체화면</span>
+          <span role="button" tabindex="0" data-go="preach" class="hp-sbtn" id="hpPreach" hidden>설교하기</span>
+          <span role="button" tabindex="0" data-go="fs" class="hp-sbtn hp-sbtn-line" id="hpFs" hidden>방송실 전체화면</span>
         </div>
-        <div class="hp-reveal"><div><div class="hp-in">
-          <div class="hp-rows">
-            <div><span>오늘의 묵상</span><span>물 주기</span></div>
-            <div><span>예배와 기도</span><span>달란트</span></div>
-          </div>
-          <span class="hp-go">정원으로 들어가기 →</span>
-        </div></div></div>
       </div>
-      <span></span>
-    </a>
-    <a class="hp-panel hp-photo" href="worship.html" id="hpWorship">
-      <div class="hp-bg" style="background-image:url('images/home/bible-tall.webp?v=20261111m1')"></div><div class="hp-veil"></div>
-      <div class="hp-num"><span class="hp-cap">02</span><span class="hp-cap">Today's Worship</span></div>
-      <div>
-        <div class="hp-wshade">
+    </div>
+    <div class="h8-col">
+      <a class="h8-top h8-photo" href="worship.html" id="hpWorship" style="background-image:url('images/home/bible-tall.webp?v=20261111m1')">
+        <div class="hp-num"><span class="hp-cap">02</span><span class="hp-cap">Today's Worship</span></div>
+        <div>
           <p class="hp-cap" id="hpNow">다음 예배</p>
           <h2 id="hpTitle">오늘의 예배</h2>
-          <p class="hp-sub" id="hpSub"></p>
-          <em id="hpWC"></em>
+          <p class="hp-sub"><span id="hpSub"></span> <em id="hpWC"></em></p>
         </div>
-        <div class="hp-reveal"><div><div class="hp-in">
-          <div class="hp-rows" id="hpRows"></div>
-          <span class="hp-go">오늘의 예배 보기 →</span>
-        </div></div></div>
+      </a>
+      <a class="h8-bot h8-tree" href="garden.html" aria-label="나의 신앙정원으로 들어가기">
+        <div class="hp-plant" id="hpPlant"><img src="images/garden/default/plants/olive-4.webp" alt="" /></div>
+        <div class="hp-plinth"></div>
+        <div class="h8-label"><b>올리브나무</b><span>말씀과 기도로 자라는 나무</span></div>
+      </a>
+    </div>
+    <div class="h8-col">
+      <a class="h8-top h8-photo" href="story.html#album" style="background-image:url('images/home/gallery1.webp?v=20261111m1')">
+        <div class="hp-num"><span class="hp-cap">03</span><span class="hp-cap">Gallery</span></div>
+        <div><p class="hp-cap">우리들 소식</p><h2>갤러리</h2><p class="hp-sub">말씀 안에서 자라는 아이들</p></div>
+      </a>
+      <div class="h8-bot h8-shots" id="h8Shots">
+        <a href="story.html#album" aria-label="최근 올라온 사진 모두 보기">
+          <img class="on" src="images/home/gallery2.webp?v=20261111m1" alt="" /><img alt="" />
+          <span class="h8-cap"><b id="h8ShotT">최근 사진</b><small id="h8ShotD"></small></span>
+        </a>
+        <button type="button" id="h8Pause" hidden>멈춤</button>
       </div>
-    </a>
-    <a class="hp-panel hp-photo hp-gallery" href="story.html#album" id="hpGallery">
-      <div class="hp-bg on" style="background-image:url('images/home/gallery1.webp?v=20261111m1')"></div>
-      <div class="hp-bg" style="background-image:url('images/home/gallery2.webp?v=20261111m1')"></div>
-      <div class="hp-bg" style="background-image:url('images/home/gallery3.webp?v=20261111m1')"></div>
-      <div class="hp-veil"></div>
-      <div class="hp-num"><span class="hp-cap">03</span><span class="hp-cap">Gallery</span></div>
-      <div>
-        <p class="hp-cap">우리들 소식</p>
-        <h2>갤러리</h2>
-        <p class="hp-sub">말씀 안에서 자라는 아이들</p>
-        <div class="hp-reveal"><div><div class="hp-in">
-          <div class="hp-rows">
-            <div><span>우리들 소식</span><span>사진·영상</span></div>
-            <div><span>주일학교 성장기</span><span>QT·필사</span></div>
-          </div>
-          <span class="hp-go">사진 모두 보기 →</span>
-        </div></div></div>
-      </div>
-    </a>
-    <a class="hp-panel hp-dash" href="dashboard.html">
-      <div class="hp-bg" style="background-image:url('images/home/desk.webp?v=20261111m7')"></div><div class="hp-veil"></div>
-      <div class="hp-num"><span class="hp-cap">04</span><span class="hp-cap">Dashboard</span></div>
-      <div>
-        <p class="hp-cap">나의 신앙 여정</p>
-        <h2>대시보드</h2>
-        <p class="hp-sub">오늘의 묵상과 필사, 나의 신앙 기록</p>
-        <div class="hp-reveal"><div><div class="hp-in">
-          <div class="hp-rows">
-            <div><span>오늘의 큐티</span><span>묵상·필사</span></div>
-            <div><span>나 · 자녀 · 맡은 일</span><span>한눈에</span></div>
-            <div><span>신청서 · 공지</span><span>확인</span></div>
-          </div>
-          <span class="hp-go">대시보드 열기 →</span>
-        </div></div></div>
-      </div>
-    </a>
-    <a class="hp-panel hp-photo hp-affairs" href="affairs.html" id="hpAffairs" hidden>
-      <div class="hp-bg" style="background-image:url('images/home/bible.webp?v=20261111m1')"></div><div class="hp-veil"></div>
-      <div class="hp-num"><span class="hp-cap">05</span><span class="hp-cap">Pastoral Office</span></div>
-      <div>
-        <p class="hp-cap">목회자 · 관리자</p>
-        <h2>목회행정 매니저</h2>
-        <p class="hp-sub">설교와 예배, 심방과 교육</p>
-        <div class="hp-reveal"><div><div class="hp-in">
-          <div class="hp-rows">
-            <div><span>설교 · 예배</span><span>설교관리 · 주보</span></div>
-            <div><span>목양</span><span>심방 · 상담 · 교육</span></div>
-            <div><span>행정</span><span>신청서 · 자료 · 설정</span></div>
-          </div>
-          <span class="hp-go">목회행정 매니저 열기 →</span>
-        </div></div></div>
-      </div>
-    </a>
+    </div>
+    <div class="h8-col">
+      <a class="h8-top h8-photo" href="dashboard.html" style="background-image:url('images/home/desk.webp?v=20261111m7')">
+        <div class="hp-num"><span class="hp-cap">04</span><span class="hp-cap">Dashboard</span></div>
+        <div><p class="hp-cap">나의 신앙 여정</p><h2>대시보드</h2><p class="hp-sub">오늘의 묵상과 필사, 나의 신앙 기록</p></div>
+      </a>
+      <div class="h8-bot h8-sum" id="h8Sum"><p class="h8-wait">불러오는 중…</p></div>
+    </div>
+    <div class="h8-col" id="hpAffairs" hidden>
+      <a class="h8-top h8-photo" href="affairs.html" style="background-image:url('images/home/bible.webp?v=20261111m1')">
+        <div class="hp-num"><span class="hp-cap">05</span><span class="hp-cap">Pastoral Office</span></div>
+        <div><p class="hp-cap">목회자 · 관리자</p><h2>목회행정 매니저</h2><p class="hp-sub">설교와 예배, 심방과 교육</p></div>
+      </a>
+      <nav class="h8-bot h8-menu" aria-label="목회행정 매니저 메뉴">
+        <div class="h8-grp"><b>오늘</b><div><a href="affairs.html?tab=dashboard">대시보드</a><a href="affairs.html?tab=ax">AX 관제실</a></div></div>
+        <div class="h8-grp"><b>설교 · 예배</b><div><a href="affairs.html?tab=sermon">설교관리</a><a href="affairs.html?tab=worship">예배매니저</a><a href="affairs.html?tab=song">찬양관리</a><a href="affairs.html?tab=illus">예화 클립</a><a href="affairs.html?tab=bulletin">주보제작</a></div></div>
+        <div class="h8-grp"><b>목양</b><div><a href="affairs.html?tab=visit">심방관리</a><a href="affairs.html?tab=counsel">상담관리</a><a href="affairs.html?tab=edu">교육관리</a></div></div>
+        <div class="h8-grp"><b>행정</b><div><a href="affairs.html?tab=forms">신청서</a><a href="affairs.html?tab=doc">자료실</a><a href="finance.html">재정관리</a><a href="gyojeok.html">교적관리</a></div></div>
+        <div class="h8-grp"><b>서재</b><div><a href="affairs.html?tab=library">나의 도서관</a><a href="affairs.html?tab=bible">성경 보기</a><a href="affairs.html?tab=settings">설정</a></div></div>
+      </nav>
+    </div>
   </div>
   <script>
-  /* 첫 화면 네 칸: 정원 식물은 마우스를 따라 움직이고, 갤러리 사진은 차례로 바뀌고, 예배 칸은 시각에 맞춰 '지금·다음 예배'를 보여 준다 */
+  /* 첫 화면: 정원 줄의 단추와, 예배 칸의 '지금 · 다음 예배'. 사진 · 요약은 js/home-panels.js */
   (function () {
     /* 정원 칸의 '오늘' 줄: 누르면 그 자리로 간다(칸 전체는 정원으로 가는 고리라 따로 받는다) */
     var pg = document.getElementById("hpGarden");
@@ -228,6 +201,7 @@
       if (go.getAttribute("data-go") === "fs") { var fb = document.querySelector("#home .hw-fsbtn"), hero = document.getElementById("home"); if (fb) { hero.scrollIntoView(); fb.click(); } return; }
       var t = document.querySelector(go.getAttribute("data-go")); if (t) t.scrollIntoView({ behavior: "smooth" });
     });
+    pg.addEventListener("keydown", function (e) { var go = e.target.closest("[data-go]"); if (go && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go.click(); } });
     /* 오늘의 예배로 바로: 아래로 내려가지 않고 예배 순서 화면을 연다 (2026-11-11 담임목사).
        예배 시간이라 예배 판에 '오늘의 예배 보기' 단추(.hw-btn)가 떠 있으면 그 단추를 누른 것과 같게(출석도 그 단추가 남긴다), 아니면 예배순서 화면으로 */
     function openWorship() {
@@ -272,22 +246,6 @@
         if (++n > 60) clearInterval(t);
       }, 500);
     })();
-    /* 아이패드 등 터치 화면(마우스 올리기가 없는 기기)에서 칸이 옆으로 나란할 때: 첫 번째로 누르면 그 칸이 넓어지며 안의 줄이 펼쳐지고,
-       한 번 더 누르면 들어간다. 늘 보이는 줄(오늘의 예배·QT·설교하기 등)은 한 번에 동작한다 (2026-11-11 담임목사: 아이패드 점검) */
-    (function () {
-      var hp = document.getElementById("homePanels");
-      if (!(window.matchMedia && matchMedia("(hover: none)").matches)) return;
-      hp.addEventListener("click", function (e) {
-        if (getComputedStyle(hp).flexDirection !== "row") return;
-        var p = e.target.closest(".hp-panel"); if (!p || p.classList.contains("is-open")) return;
-        if (e.target.closest(".hp-today, .hp-staff")) return;
-        e.preventDefault(); e.stopPropagation();
-        [].forEach.call(hp.querySelectorAll(".hp-panel.is-open"), function (x) { x.classList.remove("is-open"); });
-        p.classList.add("is-open");
-      }, true);
-    })();
-    var shots = [].slice.call(document.querySelectorAll("#hpGallery .hp-bg")), gi = 0;
-    /* 2026-12-06 담임목사: 움직임 최소화 → 갤러리 사진은 저절로 바뀌지 않는다 */
     /* 예배 시간표(welcome.html 과 같게): 요일 0=주일. 새벽기도회는 화~금 */
     var WEEK = [[0, 9, 20, "주일 1부 예배"], [0, 11, 0, "주일 2부 예배"], [2, 5, 0, "새벽기도회"], [3, 5, 0, "새벽기도회"], [3, 11, 0, "수요기도회"], [4, 5, 0, "새벽기도회"], [5, 5, 0, "새벽기도회"]];
     var DAY = ["주일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
@@ -319,7 +277,6 @@
       hpNext = Date.now() + (c.diff * 60 - now.getSeconds()) * 1000; hpLive = live; hpLead = (c.name === "새벽기도회" ? 30 : 60) * 60;
       document.getElementById("hpGW").textContent = (live ? "지금 · " : when + " ") + c.name.replace(/^주일 /, "") + " " + hm(c.h, c.m);
       document.getElementById("hpSub").textContent = hm(c.h, c.m) + (live ? " 시작" : c.diff < 60 ? " · " + c.diff + "분 뒤" : c.diff < 1440 ? " · " + Math.round(c.diff / 60) + "시간 뒤" : "");
-      document.getElementById("hpRows").innerHTML = list.slice(0, 4).map(function (x, i) { return '<div class="' + (i === 0 ? "now" : "") + '"><span>' + DAY[x.wd] + " " + x.name.replace(/^주일 /, "") + "</span><span>" + hm(x.h, x.m) + "</span></div>"; }).join("");
     }
     /* 카운터: 다음 예배까지 남은 시간을 1초마다 — 예배가 가까울 때만 센다 (2026-11-11 담임목사):
        새벽기도회는 30분 전(오전 4:30)부터, 다른 예배는 1시간 전부터. 그 전에는 예배 이름·시각만 보인다 */
@@ -625,6 +582,7 @@
   <script src="js/worship.js?v=20261220att1"></script>
   <script src="js/layout.js?v=20261211tr1"></script>
   <script src="js/request-alerts.js?v=20261224nc1"></script>
+  <script src="js/home-panels.js?v=20261224h8a"></script>
   <script src="js/issues-feed.js?v=20261127bk3"></script>
   <script src="js/counsel.js?v=20261217del1"></script>
   <script src="js/main.js?v=20261220fix1"></script>
