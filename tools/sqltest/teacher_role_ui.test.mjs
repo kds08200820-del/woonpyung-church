@@ -62,6 +62,22 @@ const pills = (tr) => Array.from(tr.querySelectorAll('.fin-pill.role')).map(p =>
   ok(c && c[1].role === 'fellowship' && c[1].on === true && pills(r1).includes('식탁교제 담당'), '식탁교제 담당을 고르면 role fellowship · 배지가 생김');
   ok(!opts(row(await open(NEW_USERS), 'u1')).includes('식탁교제 담당'), 'SQL 실행 전에는 목록에 없음');
 }
+{ // (가-3) 명단으로 권한 주기(2026-12-24, 성가대원)
+  const U = NEW_USERS.map(u => ({ ...u, canChoir: u.uid === 'u2' })); U.push({ ...U[4], uid: 'u6' });
+  const w = await open(U), $ = s => w.document.querySelector(s), names = $('#gbNames');
+  ok($('#gbRole').value === 'canChoir' && $('#gbGo').disabled, '명단 상자: 성가대원이 골라져 있고 단추는 꺼짐');
+  ok(!Array.from($('#gbRole').options).some(o => /관리자|재정권한/.test(o.textContent)), '관리자 · 재정권한은 명단으로 못 줌');
+  names.value = '성도갑, 교사을,\n부장병, 어린이무, 없는이, 성도갑,'; names.oninput(); const t = $('#gbList').textContent;
+  ok(/줄 분 2명: 성도갑, 부장병/.test(t) && /이미 있는 분 1명: 교사을/.test(t) && /직접 주실 분 1명: 어린이무/.test(t) && /없는 이름.*1명: 없는이/.test(t), '맞춰 보기: ' + t);
+  ok(!w.__calls.some(x => x[0] === 'setWorshipRole'), '누르기 전에는 저장하지 않음');
+  $('#gbGo').click(); await wait(6);
+  const c = w.__calls.filter(x => x[0] === 'setWorshipRole').map(x => x[1]);
+  ok(c.length === 2 && c.every(x => x.role === 'choir' && x.on === true) && c.map(x => x.targetUid).join() === 'u1,u3', '맞는 두 분에게만 role choir');
+  ok(pills(row(w, 'u1')).includes('성가대원') && /2명에게 주었습니다/.test($('#gbMsg').textContent) && $('#gbGo').disabled, '배지가 생기고 결과 안내');
+  const w2 = await open(U, { setWorshipRole: p => p.targetUid === 'u1' ? { ok: false, error: '거부' } : { ok: true } });
+  w2.document.querySelector('#gbNames').value = '성도갑 부장병'; w2.document.querySelector('#gbNames').oninput(); w2.document.querySelector('#gbGo').click(); await wait(6);
+  ok(/1명에게 주었습니다. 저장하지 못한 분: 성도갑/.test(w2.document.querySelector('#gbMsg').textContent) && !pills(row(w2, 'u1')).includes('성가대원'), '거부된 분은 이름을 알려 줌');
+}
 { // (나) 이미 교사 권한이 있는 분: 배지의 × 로 뺀다
   const w = await open(NEW_USERS);
   const r2 = row(w, 'u2');

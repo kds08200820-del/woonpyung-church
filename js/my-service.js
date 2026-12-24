@@ -2,6 +2,7 @@
  *  · 연간 봉사 일정 · 한 주 전 알림 · 봉사 교체 요청과 수락: rpc my_worship_duties · worship_choices · worship_exchange (supabase/20261224_0800)
  *  · 주일 식탁교제 봉사 신청: rpc fellowship_board · fellowship_apply (supabase/20261224_0830 · 종이 신청 대신 넣기 0930)
  *  · 성가곡 선정(can_anthem) · 반주곡 변경(반주자): rpc worship_music_board · worship_music_set (supabase/20261224_1100)
+ *  · 성가대원(can_choir): 그 주 성가곡 악보 · 듣기 링크 · 이전 곡 — rpc worship_choir_board (supabase/20261224_1200)
  *  · 명단은 설정 → 연간 봉사위원 하나. 수락되면 서버가 그 명단을 고치고 주보가 그대로 따른다.
  *  · 함수가 없으면(SQL 실행 전) 조용히 숨긴다.
  */
@@ -109,14 +110,15 @@
   function load(el, rpcFetch) {
     if (!el) return;
     function rpc(name, body) { return rpcFetch('rpc/' + name, { method: 'POST', body: JSON.stringify(body || {}) }); }
-    var duty = null, meal = null, year = '', picks = {}, openDay = '', paperDay = '', music = null, musicOpen = {};
+    var duty = null, meal = null, year = '', picks = {}, openDay = '', paperDay = '', music = null, musicOpen = {}, choir = null;
     function refresh() {
       return Promise.all([
         rpc('my_worship_duties').catch(function () { return null; }),
         rpc('fellowship_board').catch(function () { return null; }),
-        rpc('worship_music_board').catch(function () { return null; }).then(function (m) { return m && (m.anthem || m.accomp) ? songBooks().then(function () { return m; }) : null; })
+        rpc('worship_music_board').catch(function () { return null; }).then(function (m) { return m && (m.anthem || m.accomp) ? songBooks().then(function () { return m; }) : null; }),
+        rpc('worship_choir_board').catch(function () { return null; }).then(function (c) { return c && c.choir ? songBooks().then(function () { return c; }) : null; })
       ]).then(function (r) {
-        music = r[2];
+        music = r[2]; choir = r[3];
         duty = r[0] && r[0].linked ? r[0] : null;
         meal = r[1] && (r[1].linked || r[1].admin) ? r[1] : null;
         draw();
@@ -249,6 +251,7 @@
         '<div class="mf-list" style="max-height:230px;overflow:auto;background:#fff;border:1px solid #EFEDEA;border-radius:3px;margin-top:8px"></div>' +
         '<div style="margin-top:12px;font-size:.86rem;font-weight:700">책에 없는 곡은 악보 올리기</div><label style="display:block;margin-top:6px;font-size:.84rem">악보 파일 (사진 · PDF, 여러 장)<input type="file" class="mf-file" multiple accept="image/*,application/pdf" style="display:block;margin-top:4px;font:inherit;font-size:.86rem;max-width:100%"></label>' +
         '<div class="mf-files" style="font-size:.86rem;margin-top:6px"></div><label class="mf-tl" style="display:block;margin-top:8px;font-size:.84rem">올린 악보의 곡명 (꼭 적어 주세요)<input type="text" class="mf-title" maxlength="80" value="' + esc(o.cur && o.cur.title || '') + '" style="' + FIELD + 'display:block;width:100%;margin-top:4px"></label>' +
+        (o.listen ? '<label style="display:block;margin-top:10px;font-size:.84rem">듣기 링크 (선택, 유튜브 주소 등 — 성가대원이 눌러 듣습니다)<input type="url" class="mf-listen" maxlength="500" placeholder="https://" value="' + esc(o.cur && o.cur.listen || '') + '" style="' + FIELD + 'display:block;width:100%;margin-top:4px"></label>' : '') +
         (o.memo ? '<label style="display:block;margin-top:10px;font-size:.84rem">메모 (선택)<input type="text" class="mf-memo" maxlength="100" placeholder="예: 전주 4마디, 2절까지" value="' + esc(o.cur ? (o.cur.memo != null ? o.cur.memo : o.cur.detail || '') : '') + '" style="' + FIELD + 'display:block;width:100%;margin-top:4px"></label>' : '') +
         (o.days ? '<label style="display:block;margin-top:10px;font-size:.84rem">언제부터<select class="mf-day" style="' + FIELD + 'display:block;margin-top:4px">' + o.days.map(function (d) { return '<option value="' + d + '">' + md(d) + ' 주일부터</option>'; }).join('') + '</select></label>' : '') +
         '<div style="margin-top:12px"><button type="button" class="btn btn-solid mf-save" style="' + BTN + '">저장</button> <span class="mf-err" role="status" style="font-size:.84rem;color:#A33A2A"></span></div></div>';
@@ -297,9 +300,11 @@
         if (!F.items.length && !F.images.length) { err('곡을 고르거나 악보를 올려 주세요.'); return; }
         if (F.images.length && !title) { err('올린 악보의 곡명을 적어 주세요.'); $('.mf-title').focus(); return; }
         var names = F.items.map(function (x) { return '«' + songTitle(x) + '»'; }); if (F.images.length) names.push('«' + title + '»');
+        var listen = o.listen ? $('.mf-listen').value.trim() : '';
+        if (listen && !/^https?:\/\/\S+$/.test(listen)) { err('듣기 링크는 https:// 로 시작하는 주소를 넣어 주세요.'); $('.mf-listen').focus(); return; }
         var day = o.days ? $('.mf-day').value : o.day;
         btn.disabled = true; err('');
-        rpc('worship_music_set', { p_kind: o.kind, p_input: { day: day, label: o.label, slot: o.slot, items: F.items, images: F.images, title: title, names: names.join(', '), memo: o.memo ? $('.mf-memo').value : '' } })
+        rpc('worship_music_set', { p_kind: o.kind, p_input: { day: day, label: o.label, slot: o.slot, items: F.items, images: F.images, title: title, names: names.join(', '), memo: o.memo ? $('.mf-memo').value : '', listen: listen } })
           .then(refresh).then(function () { say(o.kind === 'accomp' ? o.label + ' 곡을 ' + md(day) + ' 주일부터 바꿨습니다' : md(day) + ' 성가곡을 정했습니다: ' + names.join(', ')); })
           .catch(function (e) { btn.disabled = false; err(errText(e)); });
       };
@@ -309,12 +314,58 @@
       ['svAnthem', 'svAccomp'].forEach(function (id) { var d = el.querySelector('#' + id); if (d && d.tagName === 'DETAILS') d.ontoggle = function () { musicOpen[id] = d.open; }; });
       function formOf(b) { return b.parentNode.parentNode.querySelector('.sv-mform'); }
       var sundaysAhead = []; for (var i = 0; i < 12; i++) { var d = at(music.sunday || music.today); d.setDate(d.getDate() + i * 7); sundaysAhead.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)); }
-      each('[data-an]', function (b) { b.onclick = function () { var d = music.days.filter(function (x) { return x.day === b.dataset.an; })[0]; musicForm(formOf(b), { kind: 'anthem', day: d.day, cur: d.song, max: 2 }); }; });
+      each('[data-an]', function (b) { b.onclick = function () { var d = music.days.filter(function (x) { return x.day === b.dataset.an; })[0]; musicForm(formOf(b), { kind: 'anthem', day: d.day, cur: d.song, max: 2, listen: true }); }; });
       each('[data-anclear]', function (b) { b.onclick = function () { if (confirm(md(b.dataset.anclear) + ' 성가곡을 비울까요? 이미 예배 순서에 들어간 곡은 그대로 남습니다.')) act(b, function () { return rpc('worship_music_set', { p_kind: 'anthem', p_input: { day: b.dataset.anclear, clear: true } }); }, '성가곡을 비웠습니다'); }; });
       each('[data-ac]', function (b) { b.onclick = function () { var x = music.now[+b.dataset.ac]; musicForm(formOf(b), { kind: 'accomp', label: x.label, slot: x.slot, cur: x, max: 4, memo: true, days: sundaysAhead }); }; });
       each('[data-acnew]', function (b) { b.onclick = function () { var box = el.querySelector('#svAcNew'); box.innerHTML = ''; musicForm(box, { kind: 'accomp', label: b.dataset.acnew, slot: 1, max: 4, memo: true, days: sundaysAhead }); box.firstChild.insertAdjacentHTML('afterbegin', '<div style="font-weight:700;margin-bottom:8px">' + b.dataset.acnew + '</div>'); }; });
     }
 
+    /* ── 성가대 (2026-12-24 담임목사) — 그 주 악보 · 듣기 · 이전 곡 ── */
+    function choirItems(s) {   /* 예전 순서의 곡 기록(j · w 번호, hno)도 지금 번호로 */
+      var old = function (b, n) { var h = (window.CCMS || []).filter(function (c) { return c[b] === Number(n); })[0]; return h ? { b: 'c', n: h.no } : null; };
+      var a = (s.items && s.items.length ? s.items : s.jnos || []).map(function (x) {
+        return typeof x !== 'object' ? old('j', x) : x.b === 'j' || x.b === 'w' ? old(x.b, x.n) : { b: x.b === 'h' ? 'h' : 'c', n: Number(x.n || x.no) };
+      }).filter(function (x) { return x && x.n; });
+      return a.length || !s.hno ? a : [{ b: 'h', n: Number(s.hno) }];
+    }
+    function choirFiles(s) { return (s.images || []).concat(s.url ? [s.url] : []).filter(function (u, i, a) { return /^https:\/\//.test(u) && a.indexOf(u) === i; }); }
+    function choirTitle(s) {
+      var t = choirItems(s).map(songLabel); if (choirFiles(s).length && (s.title || !t.length)) t.push(s.title || s.detail || '올린 악보');
+      return t.join(' · ') || s.detail;
+    }
+    function choirRow(s, big) {
+      var has = choirItems(s).length || choirFiles(s).length;
+      return '<div style="' + LINE + '"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:180px">' + (big ? '<div style="' + SUB + '">' + big + '</div>' : '') +
+        '<b>' + (s.day < choir.sunday ? s.day.slice(0, 4) + '년 ' : '') + md(s.day) + '</b> ' + esc(choirTitle(s)) + (has ? '' : '<div style="' + SUB + '">저장된 악보가 없습니다</div>') + '</div>' +
+        (/^https?:\/\//.test(s.listen || '') ? '<a class="btn btn-line" href="' + esc(s.listen) + '" target="_blank" rel="noopener" style="' + BTN + '">듣기</a>' : '') +
+        (has ? '<button type="button" class="btn btn-line" data-chs="' + s.day + '" aria-expanded="false" style="' + BTN + '">악보 보기</button>' : '') + '</div><div class="sv-sheet"></div></div>';
+    }
+    function choirHTML() {
+      var now = choir.songs.filter(function (s) { return s.day === choir.sunday; })[0], next = choir.songs.filter(function (s) { return s.day > choir.sunday; }), past = choir.songs.filter(function (s) { return s.day < choir.sunday; }).reverse();
+      var body = (now ? choirRow(now, '이번 주일') : '<div style="' + LINE + '"><div style="' + SUB + '">이번 주일</div><b>' + md(choir.sunday) + '</b> 성가곡이 아직 정해지지 않았습니다</div>') +
+        next.map(function (s) { return choirRow(s, '다음 곡'); }).join('') +
+        (past.length ? '<details id="svChoirPast"' + (musicOpen.svChoirPast ? ' open' : '') + ' style="' + LINE + '"><summary style="cursor:pointer;font-size:.92rem">이전 곡 ' + past.length + '곡</summary><input type="search" id="svChoirQ" aria-label="이전 곡 찾기" placeholder="곡 이름으로 찾기" style="' + FIELD + 'width:100%;margin:10px 0 6px"><div id="svChoirList">' + past.map(function (s) { return choirRow(s); }).join('') + '</div></details>' : '');
+      return '<div style="border-top:1px solid #E3E2DF;margin-top:16px;padding-top:14px">' + (choir.admin
+        ? '<details id="svChoir"' + (musicOpen.svChoir ? ' open' : '') + '><summary style="cursor:pointer;font-size:.94rem;font-weight:700">성가대</summary>' + body + '</details>'
+        : '<div id="svChoir"><h4 style="margin:0 0 6px;font-size:.94rem">성가대</h4>' + body + '</div>') + '</div>';
+    }
+    function choirWire() {
+      ['svChoir', 'svChoirPast'].forEach(function (id) { var d = el.querySelector('#' + id); if (d && d.tagName === 'DETAILS') d.ontoggle = function () { musicOpen[id] = d.open; }; });
+      each('[data-chs]', function (b) {
+        b.onclick = function () {
+          var box = b.parentNode.parentNode.querySelector('.sv-sheet'), s = choir.songs.filter(function (x) { return x.day === b.dataset.chs; })[0], open = !box.innerHTML;
+          b.textContent = open ? '악보 닫기' : '악보 보기'; b.setAttribute('aria-expanded', open);
+          if (!open) { box.innerHTML = ''; return; }
+          var one = function (src, name) { return '<figure style="margin:10px 0 0"><figcaption style="' + SUB + '">' + esc(name) + ' <a href="' + esc(src) + '" target="_blank" rel="noopener">크게 보기</a></figcaption>' + '<img src="' + esc(src) + '" alt="' + esc(name) + ' 악보" style="display:block;width:100%;height:auto;margin-top:4px;border:1px solid #EFEDEA;background:#fff"></figure>'; };
+          box.innerHTML = choirItems(s).map(function (x) { return one('modu/data/' + (x.b === 'h' ? 'hymn' : 'ccm') + '/' + ('00' + x.n).slice(-3) + '.webp', songLabel(x)); }).join('') +
+            choirFiles(s).map(function (u, i, a) { var n = (s.title || s.detail || '올린 악보') + (a.length > 1 ? ' ' + (i + 1) : ''); return /\.pdf([?#]|$)/i.test(u) ? '<p style="margin:10px 0 0"><a class="btn btn-line" href="' + esc(u) + '" target="_blank" rel="noopener" style="' + BTN + '">' + esc(n) + ' PDF 열기</a></p>' : one(u, n); }).join('');
+        };
+      });
+      var q = el.querySelector('#svChoirQ'); if (q) q.oninput = function () {
+        var t = q.value.replace(/\s+/g, '').toLowerCase();
+        Array.prototype.forEach.call(el.querySelector('#svChoirList').children, function (r) { r.hidden = !!t && r.textContent.replace(/\s+/g, '').toLowerCase().indexOf(t) < 0; r.style.display = r.hidden ? 'none' : ''; });
+      };
+    }
     /* ── 주일 식탁교제 ── */
     function mealHTML() {
       var html = '<div style="border-top:1px solid #E3E2DF;margin-top:16px;padding-top:14px"><h4 style="margin:0 0 6px;font-size:.94rem">주일 식탁교제 봉사 신청</h4>';
@@ -381,9 +432,10 @@
 
     function each(sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); }
     function draw() {
-      if (!duty && !meal && !music) { el.innerHTML = ''; return; }
+      if (!duty && !meal && !music && !choir) { el.innerHTML = ''; return; }
       el.innerHTML = '<div class="form-card" style="margin-bottom:22px;padding:16px 18px;"><h3 style="margin:0 0 10px;font-size:1rem;color:var(--accent,#111111);">나의 봉사</h3>' +
-        '<p id="svMsg" role="status" style="margin:0 0 6px;font-size:.88rem"></p>' + (duty ? dutyHTML() : '') + (music ? musicHTML() : '') + (meal ? mealHTML() + '<datalist id="svDishes">' + meal.dishes.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist>' : '') + '</div>';
+        '<p id="svMsg" role="status" style="margin:0 0 6px;font-size:.88rem"></p>' + (duty ? dutyHTML() : '') + (choir ? choirHTML() : '') + (music ? musicHTML() : '') + (meal ? mealHTML() + '<datalist id="svDishes">' + meal.dishes.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist>' : '') + '</div>';
+      if (choir) choirWire();
       if (music) musicWire();
       each('[data-year]', function (b) { b.onclick = function () { year = b.dataset.year; draw(); }; });
       each('[data-swap]', function (b) { b.onclick = function () { swapForm(b); }; });

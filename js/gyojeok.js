@@ -20,7 +20,7 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
   function fmtPhone(p) { p = String(p == null ? '' : p).replace(/[^0-9]/g, ''); if (!p) return ''; if (p.length === 10 && p.charAt(0) !== '0') p = '0' + p; if (p.length === 11) return p.slice(0, 3) + '-' + p.slice(3, 7) + '-' + p.slice(7); if (p.length === 10) return p.slice(0, 3) + '-' + p.slice(3, 6) + '-' + p.slice(6); return p; }
   function msgCard(t, x) { return '<div class="fin-card" style="text-align:center;padding:40px 18px;"><h3 style="margin:0 0 8px;color:var(--accent,#111111);">' + esc(t) + '</h3><p style="color:var(--ink-soft,#898885);">' + esc(x) + '</p></div>'; }
   function loading(el) { el.innerHTML = '<p class="qt-loading">불러오는 중…</p>'; }
-  var ROLES = [{ k: 'isAdmin', label: '관리자' }, { k: 'canFinance', label: '재정권한' }, { k: 'canBroadcast', label: '방송실 관리자' }, { k: 'canPastor', label: '목회자', role: 'pastor' }, { k: 'canAccompany', label: '반주자', role: 'accompany' }, { k: 'canTeach', label: '교사', role: 'teacher' }, { k: 'canSession', label: '당회원', role: 'session' }, { k: 'canPetition', label: '재정 청원', role: 'petition' }, { k: 'canTreasurer', label: '재정부장', role: 'treasurer' }, { k: 'canFellowship', label: '식탁교제 담당', role: 'fellowship' }, { k: 'canAnthem', label: '성가곡 선정', role: 'anthem' }];   /* 성가곡 선정(2026-12-24): 나의 봉사에서 주일 성가곡을 정함 — 20261224_1100. 반주곡 변경은 「반주자」 */   /* 식탁교제 담당(2026-12-24): 식탁교제 날짜 · 신청서 · 종이 신청 — 20261224_1000 */   /* 재정부장(2026-12-13): 지급 완료 뒤 송금 안내를 대시보드에서 받음 — 20261213_1300 */   /* 교사(2026-12-12): 교사자료실 · 주일학교 관리 — 20261212_2125 */
+  var ROLES = [{ k: 'isAdmin', label: '관리자' }, { k: 'canFinance', label: '재정권한' }, { k: 'canBroadcast', label: '방송실 관리자' }, { k: 'canPastor', label: '목회자', role: 'pastor' }, { k: 'canAccompany', label: '반주자', role: 'accompany' }, { k: 'canTeach', label: '교사', role: 'teacher' }, { k: 'canSession', label: '당회원', role: 'session' }, { k: 'canPetition', label: '재정 청원', role: 'petition' }, { k: 'canTreasurer', label: '재정부장', role: 'treasurer' }, { k: 'canFellowship', label: '식탁교제 담당', role: 'fellowship' }, { k: 'canAnthem', label: '성가곡 선정', role: 'anthem' }, { k: 'canChoir', label: '성가대원', role: 'choir' }];   /* 성가대원(2026-12-24): 나의 봉사에서 그 주 성가곡 악보 · 듣기 · 이전 곡을 봄 — 20261224_1200 */   /* 성가곡 선정(2026-12-24): 나의 봉사에서 주일 성가곡을 정함 — 20261224_1100. 반주곡 변경은 「반주자」 */   /* 식탁교제 담당(2026-12-24): 식탁교제 날짜 · 신청서 · 종이 신청 — 20261224_1000 */   /* 재정부장(2026-12-13): 지급 완료 뒤 송금 안내를 대시보드에서 받음 — 20261213_1300 */   /* 교사(2026-12-12): 교사자료실 · 주일학교 관리 — 20261212_2125 */
   var SS_TEACHER = ['교사', '부장', '서기'];   /* 교적의 주일학교 직분이 이것이면 권한 없이도 교사(is_ss_teacher) */   /* 재정 청원(2026-11-24): 예산 계정으로 온라인 청원 — 20261124_0800 */   /* 당회원(2026-11-21): 회의자료실 당회록 열람 — 20261121_1500 */
   function stPill(st) { return '<span class="fin-pill ' + (st === '정회원' ? 'in' : 'out') + '">' + (st === '정회원' ? '정회원' : '준회원') + '</span>'; }
   // 화면 안에서 사람을 가리키는 열쇠(파일 머리말 참고). 교적ID가 있으면 그것, 없으면 순번.
@@ -56,7 +56,7 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
     Promise.all([WPF.call('listAccess'), WPF.call('listGyojeok')]).then(function (res) {
       var users = (res[0].users || []).sort(function (a, b) { return (b.isAdmin - a.isAdmin) || (b.canFinance - a.canFinance) || String(a.name).localeCompare(String(b.name), 'ko'); });
       var gj = tagRids((res[1].members || []).filter(function (m) { return m['이름']; }));
-      panel.innerHTML = '<div id="gjReq"></div><div class="fin-card"><p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">홈페이지에 가입한 회원입니다. <b>회원</b> 칸에서 정/준회원을 바꿀 수 있고, <b>정회원</b>으로 바꾸면 교적과 연결됩니다(헌금조회·가정합산 연동). <b>권한</b> 칸에서 ‘+ 권한 추가’로 하나씩 줄 수 있고 여러 개를 함께 가질 수 있습니다(뺄 때는 ×). <b>관리자</b>는 교적관리·전체 기능, <b>재정권한</b>은 재정관리, <b>방송실 관리자</b>는 첫 화면의 예배 전 카운트를 전체 화면으로 띄웁니다. <b>목회자</b>는 오늘의 예배에서 설교 매니저에 적은 기도문(목회 기도·설교 전 기도·헌금 기도·축도)을, <b>반주자</b>는 반주용 악보(기도송·헌금송·폐회송)를 함께 봅니다. 다른 성도에게는 보이지 않습니다. <b>교사</b>는 자료실의 교사자료실(주일학교 · 중고등부)과 주일학교 현황 · 달란트를 봅니다. 교적의 주일학교 직분이 교사 · 부장 · 서기인 분은 따로 주지 않아도 교사이며 <b>교사(교적)</b>으로 보입니다. <b>재정부장</b>은 재정관리에서 「지급 완료로 적기」를 누른 결의서 줄의 받는 사람 · 금액 · 계좌를 대시보드에서 받아 토스로 보내고 「송금 완료」로 적습니다.</p>' +
+      panel.innerHTML = '<div id="gjReq"></div><div id="gjBulk"></div><div class="fin-card"><p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">홈페이지에 가입한 회원입니다. <b>회원</b> 칸에서 정/준회원을 바꿀 수 있고, <b>정회원</b>으로 바꾸면 교적과 연결됩니다(헌금조회·가정합산 연동). <b>권한</b> 칸에서 ‘+ 권한 추가’로 하나씩 줄 수 있고 여러 개를 함께 가질 수 있습니다(뺄 때는 ×). <b>관리자</b>는 교적관리·전체 기능, <b>재정권한</b>은 재정관리, <b>방송실 관리자</b>는 첫 화면의 예배 전 카운트를 전체 화면으로 띄웁니다. <b>목회자</b>는 오늘의 예배에서 설교 매니저에 적은 기도문(목회 기도·설교 전 기도·헌금 기도·축도)을, <b>반주자</b>는 반주용 악보(기도송·헌금송·폐회송)를 함께 봅니다. 다른 성도에게는 보이지 않습니다. <b>교사</b>는 자료실의 교사자료실(주일학교 · 중고등부)과 주일학교 현황 · 달란트를 봅니다. 교적의 주일학교 직분이 교사 · 부장 · 서기인 분은 따로 주지 않아도 교사이며 <b>교사(교적)</b>으로 보입니다. <b>재정부장</b>은 재정관리에서 「지급 완료로 적기」를 누른 결의서 줄의 받는 사람 · 금액 · 계좌를 대시보드에서 받아 토스로 보내고 「송금 완료」로 적습니다.</p>' +
         '<div style="overflow:auto"><table class="fin-table"><thead><tr><th>이름</th><th>이메일</th><th>회원</th><th>권한</th></tr></thead><tbody>' +
         users.map(function (u) {
           return '<tr data-uid="' + esc(u.uid) + '"><td><b>' + esc(u.name || '(이름없음)') + '</b></td><td style="color:var(--ink-soft)">' + esc(u.email) + '</td>' +
@@ -100,6 +100,7 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
           var k = x.parentNode.dataset.k, r = ROLES.filter(function (y) { return y.k === k; })[0];
           if (confirm((u.name || '') + ' 님의 ‘' + r.label + '’ 권한을 뺄까요?')) saveRole(k, false);
         });
+        u._draw = drawRoles;
         drawRoles();
         function setMember(status, key, name) {
           msg.style.color = 'var(--ink-soft)'; msg.textContent = '저장 중…';
@@ -120,11 +121,52 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
           } else { setMember('준회원', '', u.name || ''); }
         });
       });
+      drawBulk(panel.querySelector('#gjBulk'), users);
     }).catch(function (e) {
       if (/unknown action|admin_set_member|404/i.test(e.message)) root.innerHTML = msgCard('백엔드 업데이트 필요', 'Supabase에 admin_set_member.sql 을 실행해 주세요.');
       else if (e.message.indexOf('관리자') >= 0) root.innerHTML = msgCard('접근 권한이 없습니다', '교적관리는 관리자만 이용할 수 있습니다.');
       else root.innerHTML = msgCard('오류', e.message);
     });
+  }
+
+  /* ── 명단으로 권한 주기(2026-12-24 담임목사, 성가대원 명단) — 이름을 붙여 넣으면 가입한 회원과 맞춰 보고, 확인한 뒤 한꺼번에 준다.
+       이름이 같은 회원이 둘 이상이면 주지 않고 알려 준다(아래 표에서 직접). 관리자 · 재정권한은 여기서 주지 않는다 */
+  function drawBulk(box, users) {
+    var rs = ROLES.filter(function (r) { return r.role && users.some(function (u) { return u[r.k] !== undefined; }); });
+    if (!box || !rs.length) return;
+    var F = 'font:inherit;padding:8px;border:1px solid #D9D8D5;border-radius:2px;background:#fff;box-sizing:border-box;';
+    box.innerHTML = '<details class="fin-card" style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:700">명단으로 권한 주기</summary>' +
+      '<label style="display:block;margin-top:12px;font-size:.88rem">줄 권한<select id="gbRole" style="' + F + 'display:block;margin-top:4px">' + rs.map(function (r) { return '<option value="' + r.k + '"' + (r.k === 'canChoir' ? ' selected' : '') + '>' + r.label + '</option>'; }).join('') + '</select></label>' +
+      '<label style="display:block;margin-top:10px;font-size:.88rem">이름 (쉼표나 줄바꿈으로 나눕니다)<textarea id="gbNames" rows="4" style="' + F + 'display:block;width:100%;margin-top:4px"></textarea></label>' +
+      '<div id="gbList" style="margin-top:10px;font-size:.9rem;line-height:1.8"></div><button type="button" class="btn btn-solid" id="gbGo" disabled style="margin-top:8px;padding:6px 14px;font-size:.88rem">권한 주기</button> <span id="gbMsg" role="status" style="font-size:.88rem"></span></details>';
+    function $(s) { return box.querySelector(s); }
+    var give = [], busy = false;
+    function check() {
+      var k = $('#gbRole').value, seen = {}, g = { give: [], have: [], dup: [], none: [] };
+      $('#gbNames').value.split(/[,，、;\s]+/).forEach(function (n) {
+        if (!n || seen[n]) return; seen[n] = 1;
+        var m = users.filter(function (u) { return String(u.name || '').replace(/\s+/g, '') === n; });
+        if (!m.length) g.none.push(n); else if (m.length > 1) g.dup.push(n); else if (m[0][k]) g.have.push(n); else g.give.push(m[0]);
+      });
+      give = g.give;
+      function line(t, a) { return a.length ? '<div>' + t + ' <b>' + a.length + '명</b>: ' + a.map(esc).join(', ') + '</div>' : ''; }
+      $('#gbList').innerHTML = line('권한을 줄 분', give.map(function (u) { return u.name; })) + line('이미 있는 분', g.have) +
+        line('이름이 같은 회원이 여럿이라 아래 표에서 직접 주실 분', g.dup) + line('가입한 회원에 없는 이름 (가입한 뒤 다시 넣어 주세요)', g.none);
+      $('#gbGo').disabled = busy || !give.length; $('#gbGo').textContent = give.length ? give.length + '명에게 권한 주기' : '권한 주기';
+    }
+    $('#gbRole').onchange = $('#gbNames').oninput = function () { $('#gbMsg').textContent = ''; check(); };
+    $('#gbGo').onclick = function () {
+      var k = $('#gbRole').value, r = rs.filter(function (x) { return x.k === k; })[0], todo = give.slice(), done = 0, bad = [];
+      busy = true; $('#gbGo').disabled = $('#gbRole').disabled = $('#gbNames').disabled = true; $('#gbMsg').textContent = '저장 중…';
+      todo.reduce(function (p, u) {
+        return p.then(function () { return WPF.call('setWorshipRole', { targetUid: u.uid, role: r.role, on: true }); })
+          .then(function (x) { if (x && x.ok === false) throw new Error(x.error); u[k] = true; done++; if (u._draw) u._draw(); }).catch(function (e) { bad.push(u.name + (e && e.message ? '(' + e.message + ')' : '')); });
+      }, Promise.resolve()).then(function () {
+        busy = false; $('#gbRole').disabled = $('#gbNames').disabled = false; check();
+        $('#gbMsg').style.color = bad.length ? '#A33A2A' : 'green';
+        $('#gbMsg').textContent = r.label + ' 권한을 ' + done + '명에게 주었습니다.' + (bad.length ? ' 저장하지 못한 분: ' + bad.join(', ') : '');
+      });
+    };
   }
 
   /* ── 교적 인증 신청(2026-11-24): 회원이 내 정보에서 넣은 이름+생년월일은 신청으로만 남고, 여기서 승인해야 정회원이 된다 ──
