@@ -682,12 +682,13 @@
        · 자료: rpc worship_role_order — 서버가 본인 권한을 확인하고 자기 블록만 준다(20261009_1900_worship_roles.sql). 성도·로그인 전에는 부르지 않는다
        · 블록 자리 = 설교 매니저 순서에서 바로 앞 '모두' 블록(이름+순번). 그 칸이 화면에 없으면 바로 뒤 칸 앞에, 그것도 없으면 끝에 ── */
   var roleCache = {}, wsRole = null, roleFull = null, wsView = 'all', viewAll = [], viewBase = null;
-  function loadRole(date) {
+  function loadRole(date, svc) {   /* svc: 주일 낮 예배가 아닐 때만 (성탄절예배 등) */
+    var key = date + (svc ? '|' + svc : '');
     var s = session(); if (!s || !window.SUPABASE_URL) return Promise.resolve(null);
-    if (roleCache[date] !== undefined) return Promise.resolve(roleCache[date]);
-    return fetch(window.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/rpc/worship_role_order', { method: 'POST', headers: sbHeaders(), body: JSON.stringify({ p_date: date }) })
+    if (roleCache[key] !== undefined) return Promise.resolve(roleCache[key]);
+    return fetch(window.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/rpc/worship_role_order', { method: 'POST', headers: sbHeaders(), body: JSON.stringify(svc ? { p_date: date, p_service: svc } : { p_date: date }) })
       .then(function (r) { return r.ok ? r.json() : null; })   /* SQL 실행 전이면 404 → 성도 화면만 */
-      .then(function (j) { roleCache[date] = j && (j.pastor || j.accomp) ? j : null; return roleCache[date]; })
+      .then(function (j) { roleCache[key] = j && (j.pastor || j.accomp) ? j : null; return roleCache[key]; })
       .catch(function () { return null; });
   }
   function ordKey(l) {   /* 순서 이름을 같은 자리로 알아보는 열쇠 — js/affairs.js 의 ordKey 와 같은 규칙 */
@@ -849,15 +850,24 @@
         start();
       });
     } else if (kind === 'special') {
-      /* 특별예배: 순서는 js/bulletins.js 의 SPECIAL_SERVICES, 설교 매니저에 그날 '특별집회' 기록이 있으면 곡·요약·블록 순서를 더한다 */
+      /* 특별예배: 순서는 js/bulletins.js 의 SPECIAL_SERVICES, 설교 매니저에 그날 '성탄절예배'·'특별집회' 기록이 있으면 곡·요약·블록 순서를 더한다.
+         블록 순서는 주일과 같은 폼으로 다 짰을 때만(주보 순서의 2/3 이상) 쓴다 — 몇 칸만 있는 기록이 주보 순서를 가리지 않게 (2026-12-25) */
       wsRole = null; roleFull = null;
       var sp = ctx.date ? specialOn(ctx.date) : specialOn(todayStr) || specialNext();
       if (!sp) return setBody('<div class="ws-none">특별예배 순서가 없습니다.</div>');
       curDate = sp.date;
       setBody('<div class="ws-lock"><div class="ws-lock-t">예배 순서를 불러오는 중…</div></div>');
-      loadService(sp.date, ['특별집회']).then(function (rec) {
-        var sb = Object.assign({}, sp, { dateLabel: dateLabel(sp.date), week: sp.season || '', summary: sp.summary || (rec && rec.summary) || null });
-        slides = rec && hasSermonBlock(rec.conti) ? sundayFromConti(Object.assign({}, rec, { title: sp.title, scripture: sp.scripture, preacher: sp.preacher, summary: sb.summary }), sb, sp.date, true) : sundaySlides(sb, rec, true);
+      loadService(sp.date, ['성탄절예배', '성탄 감사예배', '특별집회']).then(function (rec) {
+        var full = !!(rec && hasSermonBlock(rec.conti) && rec.conti.length * 3 >= (sp.order || []).length * 2);
+        return (full ? loadRole(sp.date, rec.service) : Promise.resolve(null)).then(function (role) { return { rec: rec, full: full, role: role }; });
+      }).then(function (x) {
+        var rec = x.rec, sb = Object.assign({}, sp, { dateLabel: dateLabel(sp.date), week: sp.season || '', summary: sp.summary || (rec && rec.summary) || null });
+        var r2 = x.full ? Object.assign({}, rec, { title: sp.title, scripture: sp.scripture, preacher: sp.preacher, summary: sb.summary }) : null;
+        /* 몇 칸만 짠 기록의 곡도 주보 곡을 가리지 않게 — 주보 순서가 있으면 그것대로 */
+        slides = r2 ? sundayFromConti(r2, sb, sp.date, true) : sundaySlides(sb, rec && !((sp.order || []).length && hasSermonBlock(rec.conti)) ? rec : null, true);
+        wsRole = r2 ? x.role : null;
+        roleFull = wsRole ? sundayFromConti(r2, sb, sp.date, false) : null;
+        if (roleFull) roleFull[0].k = sp.name;
         slides[0].k = sp.name;
         start();
       });
