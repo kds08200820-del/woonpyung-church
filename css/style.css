@@ -2147,6 +2147,21 @@ body { background: #fff; letter-spacing: .01em; }
 .hp-num { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; white-space: nowrap; overflow: hidden; }
 .hp-panel h2 { font-size: clamp(1.4rem, 2.1vw, 1.9rem); font-weight: 300; line-height: 1.35; letter-spacing: -.01em; white-space: nowrap; }
 .hp-sub { font-size: .82rem; margin-top: 6px; white-space: nowrap; }
+/* 새 신청 알림(js/request-alerts.js) — 처리할 사람에게만 */
+.hp-h { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; }
+.hp-alert { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 12px; border: 1px solid #111; background: #fff; color: #111; font-size: .84rem; font-weight: 400; white-space: nowrap; cursor: pointer; }
+.hp-alert[hidden] { display: none; }
+.hp-alert b { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: #A33A2A; color: #fff; font-size: .8rem; font-weight: 600; line-height: 24px; text-align: center; }
+.hp-alert:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+.ra-back { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20,18,15,.45); }
+.ra-box { width: 100%; max-width: 420px; max-height: 86vh; overflow: auto; background: #fff; color: #111; border-radius: 2px; padding: 18px 20px; }
+.ra-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; }
+.ra-head b { font-size: 1.08rem; font-weight: 500; }
+.ra-x { border: 1px solid #D9D8D5; background: #fff; color: #111; min-height: 36px; padding: 0 14px; font: inherit; font-size: .86rem; cursor: pointer; }
+.ra-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 4px; border-top: 1px solid #E1E0DD; color: #111; text-decoration: none; }
+.ra-row:hover { background: #F7F6F3; }
+.ra-row small { display: block; margin-top: 2px; font-size: .8rem; color: #6F6E6B; }
+.ra-row b { color: #A33A2A; font-weight: 600; white-space: nowrap; }
 .hp-reveal { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .6s cubic-bezier(.2,.7,.2,1), opacity .45s; }
 .hp-reveal > div { overflow: hidden; min-width: 240px; }
 .hp-panel:hover .hp-reveal, .hp-panel:focus-visible .hp-reveal { grid-template-rows: 1fr; opacity: 1; }

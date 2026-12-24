@@ -213,7 +213,7 @@ window.WPCFormsAdmin = (function () {
         api('GET', 'app_entries?select=*&order=created_at.asc'),
         api('GET', 'church_settings?key=eq.pay_default&select=data').catch(function () { return []; }),
         api('GET', 'app_entries?select=participants&limit=0').then(function () { return true; }, function () { return false; })   /* 참가자 칸이 있나 (20261010_1300) */
-      ]).then(function (r) { FORMS = r[0] || []; ENTRIES = r[1] || []; PAYDEF = (r[2] && r[2][0] && r[2][0].data) || null; HASPARTS = r[3]; });
+      ]).then(function (r) { FORMS = r[0] || []; ENTRIES = r[1] || []; PAYDEF = (r[2] && r[2][0] && r[2][0].data) || null; HASPARTS = r[3]; api('POST', 'rpc/request_alert_seen', { p_kind: 'form' }).catch(function () { }); });   /* 홈 「새 신청」 숫자에서 뺀다 */
     }
     /* 교회 기본 납부 계좌 — 설정에 저장한 것, 없으면 홈페이지 온라인헌금 창의 계좌 */
     function defaultPay() {

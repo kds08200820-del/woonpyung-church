@@ -567,6 +567,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'aikey', 'r:approval', 'r:browser'] }
   ];
   var tab = 'home', openTabs = ['home'];
+  try {   // finance.html?tab=receipt : 홈 「새 신청」에서 그 화면으로 바로 (js/request-alerts.js)
+    var qTab = new URLSearchParams(location.search).get('tab');
+    if (qTab && !/^go:/.test(qTab) && TABS.some(function (t) { return t[0] === qTab; }) && qTab !== 'home') { tab = qTab; openTabs.push(qTab); }
+  } catch (e) { /* 옛 브라우저 */ }
   function tabLabel(k) {
     if (/^soon:/.test(k)) return k.slice(5);
     for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === k) return TABS[i][1];
