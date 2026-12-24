@@ -2258,14 +2258,25 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     if (!w) { alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.'); return; }
     writePrintWin(w, receiptHTML(rec, org, rows));
   }
-  // 뒷장 붙임: 올려 둔 것만, 올린 순서가 아니라 정해진 차례로 번호를 매긴다
+  // 뒷장 붙임: 올려 둔 것만 정해진 차례로 번호를 매긴다.
+  //  양면 인쇄(2026-12-24 담임목사): 법인설립허가서(총회 표지)는 낱장 — 새 종이 앞면에서 시작하고 뒷면은 비운다.
+  //  비영리법인 설립허가증은 그다음 종이의 앞 · 뒷면. 설립허가증 칸에 올린 것이 3장(홀수)이면 첫 장을 표지로 본다.
   function attachHTML(org) {
-    return [['고유번호증', org.imgUid ? [org.imgUid] : []], ['총회소속증명서', org.imgAssoc ? [org.imgAssoc] : []], ['비영리법인 설립허가증', org.imgCorp || []]]
-      .filter(function (a) { return a[1].length; }).map(function (a, n) {
-        return a[1].map(function (u, k) {
-          return '<div class="attach"><div class="attach-t">[붙임 ' + (n + 1) + '] ' + a[0] + (a[1].length > 1 ? ' (' + (k + 1) + '/' + a[1].length + ')' : '') + '</div><img src="' + esc(u) + '" alt="' + a[0] + '"></div>';
-        }).join('');
-      }).join('');
+    var corp = org.imgCorp || [], cover = corp.length >= 3 && corp.length % 2 ? corp.slice(0, 1) : [], n = 0, page = 1, out = '';   // page = 여기까지 찍힌 쪽수(영수증 1쪽)
+    function blank() { page++; out += '<div class="attach blank">&nbsp;</div>'; }
+    function add(name, urls, front) {
+      if (!urls.length) return;
+      if (front && page % 2) blank();   // 다음 쪽이 종이 뒷면이면 비우고 새 종이에서
+      n++;
+      urls.forEach(function (u, k) {
+        page++; out += '<div class="attach"><div class="attach-t">[붙임 ' + n + '] ' + name + (urls.length > 1 ? ' (' + (k + 1) + '/' + urls.length + ')' : '') + '</div><img src="' + esc(u) + '" alt="' + name + '"></div>';
+      });
+    }
+    add('고유번호증', org.imgUid ? [org.imgUid] : []);
+    add('총회소속증명서', org.imgAssoc ? [org.imgAssoc] : []);
+    add('법인설립허가서', cover, true);
+    add('비영리법인 설립허가증', cover.length ? corp.slice(1) : corp, true);   // 표지 뒤라면 여기서 빈 장이 한 장 들어간다
+    return out;
   }
   function receiptHTML(rec, org, rows, forMail) {
     var dt = rec.issuedAt ? ymdOf(new Date(rec.issuedAt)) : today(); var d = new Date(dt + 'T00:00:00');
@@ -2332,7 +2343,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<p class="sign">기부금 수령인 &nbsp; <span class="ul big">' + esc(org.name) + '</span>' + (org.imgSeal ? '<img class="seal" src="' + esc(org.imgSeal) + '" alt="직인">' : ' &nbsp;(직인)') + '</p>' +
       '<div class="foot">발급방식: ' + (rec.method === 'pdf' ? 'PDF 저장' : rec.method === 'mail' ? '메일 발송' : '인쇄 출력') + ' · 귀속연도: ' + esc(rec.period || (M.ry + '년')) + ' · 발급일 ' + dt + ' · 운평장로교회 회계시스템</div>' +
       attachHTML(org) +
-      (forMail ? '' : '<div class="noprint" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:9px 24px;font-size:14px;cursor:pointer;border:0;background:#272623;color:#fff;border-radius:2px">🖨 인쇄 / PDF 저장</button></div>' +
+      (forMail ? '' : '<div class="noprint" style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:9px 24px;font-size:14px;cursor:pointer;border:0;background:#272623;color:#fff;border-radius:2px">🖨 인쇄 / PDF 저장</button>' + ((org.imgCorp || []).length > 1 ? '<p style="font-size:12px;color:#565552;margin:10px 0 0">인쇄 창에서 「양면 인쇄 · 긴 쪽으로 넘김」을 골라 주세요. 법인설립허가서 뒤의 빈 장은 양면을 맞추려고 넣은 것입니다.</p>' : '') + '</div>' +
       '<scr' + 'ipt>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},500)});</scr' + 'ipt>') +
       '</div></body></html>';
     return html;
@@ -2637,7 +2648,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
             { key: 'rcp_img_logo', label: '교회 로고', url: o.imgLogo, hint: '영수증 상단에 교회명과 함께 출력 (투명 PNG 권장)' },
             { key: 'rcp_img_uid', label: '고유번호증', url: o.imgUid, hint: '영수증 뒷장에 붙임으로 첨부' },
             { key: 'rcp_img_assoc', label: '총회소속증명서', url: o.imgAssoc, hint: '영수증 뒷장에 붙임으로 첨부' },
-            { key: 'rcp_img_corp', label: '비영리법인 설립허가증', urls: o.imgCorp, hint: '영수증 뒷장에 붙임으로 첨부. PDF 한 개나 그림 여러 장(앞면 · 뒷면)을 올릴 수 있습니다' },
+            { key: 'rcp_img_corp', label: '비영리법인 설립허가증', urls: o.imgCorp, hint: 'PDF 한 개나 그림 여러 장. 법인설립허가서(표지) · 허가증 앞면 · 뒷면 차례로 3장을 올리면 표지는 낱장, 허가증은 양면으로 찍히게 빈 장이 들어갑니다' },
             { key: 'rcp_img_seal', label: '직인', url: o.imgSeal, hint: '운평장로교회 옆에 날인 (투명 PNG 권장)' },
             { key: 'rcp_img_chair', label: '당회장 도장', url: o.imgChair, hint: '지출결의서 결재란 「당회장」 칸에 찍힘 (투명 PNG 권장)' }
           ];
