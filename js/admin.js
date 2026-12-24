@@ -577,7 +577,7 @@
             ${reqs.map((r) => `<tr data-id="${r.id}">
               <td>${fmtT(r.created_at)}</td>
               <td>${r.fy ? r.fy + "년" : "-"}</td>
-              <td>${r.scope === "family" ? "가족 합산" + (r.spouse_name ? "<br>(배우자 " + esc(r.spouse_name) + ")" : "") : r.scope === "self" ? "나" : "-"}</td>
+              <td>${r.scope === "family" ? "가족 합산" + (r.spouse_name ? "<br>(" + esc(r.spouse_name) + ")" : "") : r.scope === "self" ? "나" : "-"}</td>
               <td>${esc(r.name)}</td>
               <td>${esc(r.phone)}</td>
               <td>${esc(r.birth)}</td>

@@ -1,6 +1,6 @@
 /* tax-request.js — 대시보드 「헌금」 칸의 기부금영수증 신청 (2026-12-24 담임목사 지시)
- *  · 나 / 가족 합산(배우자)과 귀속연도를 골라 신청한다. 내 정보의 기부금영수증 신청과 같은 tax_requests 에 쌓이고,
- *    관리자는 내 정보 · 회원 관리의 「기부금영수증 신청」, 재정은 장부관리 ▸ 기부금영수증에서 본다. (supabase/20261224_1300 · 1400)
+ *  · 나 / 가족 합산(배우자 · 자녀, 뺄 사람은 뺀다)과 귀속연도를 골라 신청한다. 내 정보의 기부금영수증 신청과 같은 tax_requests 에 쌓이고,
+ *    관리자는 내 정보 · 회원 관리의 「기부금영수증 신청」, 재정은 장부관리 ▸ 기부금영수증에서 본다. (supabase/20261224_1300 · 1400 · 1600)
  *  · 주민번호는 뒤 첫자리 하나만 받는다. 알림 메일에는 이름 · 연락처를 넣지 않는다.
  *  WPCTax.mount(칸, me)   me = {memberName, spouse}
  */
@@ -23,12 +23,13 @@
   function mount(el, me) {
     var uid = window.WPF && WPF.token && WPF.token() ? uidOf(WPF.token()) : '';
     if (!el || !uid || !window.SUPABASE_URL) return;
-    var now = new Date(), Y = now.getFullYear(), def = now.getMonth() < 6 ? Y - 1 : Y, mine = [], prof = {}, open = false, note = '';
+    var now = new Date(), Y = now.getFullYear(), def = now.getMonth() < 6 ? Y - 1 : Y, mine = [], prof = {}, fam = [], open = false, note = '';
     var F = 'display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #D9D8D5;border-radius:2px;font:inherit;font-size:.92rem;background:#fff;box-sizing:border-box;', L = 'display:block;font-size:.84rem;';
+    function famText(a) { var t = a.map(function (m) { return m.name; }).join(' · '); return t.length <= 40 ? t : a[0].name + ' 외 ' + (a.length - 1) + '명'; }
     function scopeName(r) { return r.scope === 'family' ? '가족 합산' + (r.spouse_name ? ' (' + r.name + ' · ' + r.spouse_name + ')' : '') : r.scope === 'self' ? '나 (' + r.name + ')' : r.name; }
     function load() {
-      return Promise.all([api('GET', 'tax_requests?user_id=eq.' + uid + '&select=*&order=created_at.desc'), api('GET', 'profiles?id=eq.' + uid + '&select=name,phone,birth,address').catch(function () { return []; })])
-        .then(function (r) { mine = r[0] || []; prof = (r[1] || [])[0] || {}; });
+      return Promise.all([api('GET', 'tax_requests?user_id=eq.' + uid + '&select=*&order=created_at.desc'), api('GET', 'profiles?id=eq.' + uid + '&select=name,phone,birth,address').catch(function () { return []; }), api('POST', 'rpc/my_tax_family', {}).catch(function () { return []; })])
+        .then(function (r) { mine = r[0] || []; prof = (r[1] || [])[0] || {}; fam = Array.isArray(r[2]) ? r[2] : []; });
     }
     function draw() {
       var name = me.memberName || prof.name || '';
@@ -42,15 +43,17 @@
         }).join('') + '<p class="tx-note" role="status" style="margin:' + (note ? '10px' : '0') + ' 0 0;font-size:.86rem">' + esc(note) + '</p>' +
         (open ? '<form class="tx-form" style="border-top:1px solid #F4F3F0;margin-top:12px;padding-top:12px">' +
           '<fieldset style="border:0;padding:0;margin:0 0 12px"><legend style="font-size:.84rem;padding:0;margin-bottom:4px">누구의 헌금으로 받을까요</legend>' +
-            '<label style="display:block;padding:6px 0;font-size:.94rem"><input type="radio" name="scope" value="self"' + (me.spouse ? '' : ' checked') + '> 나' + (name ? ' (' + esc(name) + ')' : '') + '</label>' +
-            (me.spouse ? '<label style="display:block;padding:6px 0;font-size:.94rem"><input type="radio" name="scope" value="family"> 가족 합산 (' + esc(name) + ' · ' + esc(me.spouse) + ')</label>'
-              : '<div style="font-size:.82rem;color:#6F6E6B">교적에 배우자가 연결되어 있으면 가족 합산도 고를 수 있습니다.</div>') + '</fieldset>' +
+            '<label style="display:block;padding:6px 0;font-size:.94rem"><input type="radio" name="scope" value="self"' + (fam.length ? '' : ' checked') + '> 나' + (name ? ' (' + esc(name) + ')' : '') + '</label>' +
+            (fam.length ? '<label style="display:block;padding:6px 0;font-size:.94rem"><input type="radio" name="scope" value="family"> 가족 합산 (' + esc([name].concat(fam.map(function (m) { return m.name; })).join(' · ')) + ')</label>' +
+              '<div class="tx-fam" hidden style="padding:2px 0 6px 24px"><div style="font-size:.82rem;color:#6F6E6B">나와 함께 합칠 가족입니다. 따로 연말정산을 하는 가족은 빼 주세요.</div>' +
+                fam.map(function (m, i) { return '<label style="display:inline-block;padding:6px 16px 6px 0;font-size:.92rem"><input type="checkbox" name="fam" value="' + i + '" checked> ' + esc(m.name) + ' <span style="color:#6F6E6B">' + esc(m.rel) + '</span></label>'; }).join('') + '</div>'
+              : '<div style="font-size:.82rem;color:#6F6E6B">교적에 배우자나 자녀가 연결되어 있으면 가족 합산도 고를 수 있습니다.</div>') + '</fieldset>' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">' +
           '<label style="' + L + '">어느 해 헌금<select name="fy" style="' + F + '">' + [Y, Y - 1].map(function (y) { return '<option value="' + y + '"' + (y === def ? ' selected' : '') + '>' + y + '년</option>'; }).join('') + '</select></label>' +
           '<label style="' + L + '">받는 분 이름<input name="name" maxlength="40" value="' + esc(name) + '" style="' + F + '"></label>' +
           '<label style="' + L + '">전화번호<input name="phone" type="tel" maxlength="20" placeholder="010-0000-0000" value="' + esc(prof.phone) + '" style="' + F + '"></label>' +
           '<label style="' + L + '">생년월일<input name="birth" maxlength="10" placeholder="1981-08-19" value="' + esc(prof.birth) + '" style="' + F + '"></label>' +
-          '<label style="' + L + '">주민번호 뒤 첫자리 (숫자 하나)<input name="rrn" maxlength="1" inputmode="numeric" autocomplete="off" style="' + F + '"></label>' +
+          '<label style="' + L + '">주민번호 뒤 첫자리 (숫자 하나)<span style="display:flex;align-items:center;gap:8px;margin-top:4px"><input name="rrn" maxlength="1" inputmode="numeric" autocomplete="off" placeholder="0" style="' + F + 'width:46px;margin-top:0;text-align:center"><span aria-hidden="true" style="font-size:1.1rem;letter-spacing:.28em;line-height:1;padding-top:.3em">******</span></span></label>' +
           '<label style="' + L + 'grid-column:1/-1">주소<input name="address" maxlength="200" value="' + esc(prof.address) + '" style="' + F + '"></label></div>' +
           '<p style="font-size:.8rem;color:#6F6E6B;margin:10px 0">적으신 내용은 영수증 발급에만 쓰며 본인과 관리자 · 재정 담당자만 볼 수 있습니다.</p>' +
           '<button type="submit" class="btn btn-solid tx-send" style="padding:8px 18px;font-size:.88rem">신청하기</button> <span class="tx-err" role="alert" style="font-size:.86rem;color:#A33A2A"></span></form>' : '') + '</div>';
@@ -63,12 +66,15 @@
         };
       });
       var f = el.querySelector('.tx-form'); if (!f) return;
+      Array.prototype.forEach.call(f.querySelectorAll('[name=scope]'), function (r) { r.onchange = function () { var b = f.querySelector('.tx-fam'); if (b) b.hidden = r.value !== 'family'; }; });
       f.elements.rrn.oninput = function () { this.value = this.value.replace(/\D/g, ''); };
       f.onsubmit = function (e) {
         e.preventDefault();
         var err = el.querySelector('.tx-err'), v = function (n) { return f.elements[n].value.trim(); }, s = f.querySelector('[name=scope]:checked'), fy = Number(v('fy'));
         function no(t, n) { err.textContent = t; if (n) f.elements[n].focus(); }
         if (!s) return no('나 또는 가족 합산을 골라 주세요.');
+        var pick = s.value === 'family' ? Array.prototype.map.call(f.querySelectorAll('[name=fam]:checked'), function (c) { return fam[Number(c.value)]; }) : [];
+        if (s.value === 'family' && !pick.length) return no('함께 합칠 가족을 한 사람 이상 골라 주세요. 혼자이면 「나」를 골라 주세요.');
         if (mine.some(function (r) { return r.fy === fy; })) return no(fy + '년은 이미 신청하셨습니다. 바꾸시려면 위에서 취소한 뒤 다시 신청해 주세요.');
         if (!v('name')) return no('이름을 적어 주세요.', 'name');
         if (!v('phone')) return no('전화번호를 적어 주세요.', 'phone');
@@ -76,7 +82,7 @@
         if (!/^\d$/.test(v('rrn'))) return no('주민번호 뒤 첫자리 숫자 하나를 적어 주세요.', 'rrn');
         if (!v('address')) return no('주소를 적어 주세요.', 'address');
         var btn = el.querySelector('.tx-send'); btn.disabled = true; err.textContent = '';
-        api('POST', 'tax_requests', { user_id: uid, name: v('name'), phone: v('phone'), birth: v('birth'), rrn_front: v('rrn') + '******', address: v('address'), fy: fy, scope: s.value, spouse_name: s.value === 'family' ? me.spouse : null })
+        api('POST', 'tax_requests', { user_id: uid, name: v('name'), phone: v('phone'), birth: v('birth'), rrn_front: v('rrn') + '******', address: v('address'), fy: fy, scope: s.value, spouse_name: pick.length ? famText(pick) : null, family_keys: pick.length ? pick.map(function (m) { return m.key; }) : null })
           .then(function () { notify(); open = false; note = '신청했습니다. 교회에서 확인한 뒤 발급해 드립니다.'; return load().catch(function () { }); }).then(draw)
           .catch(function (x) { btn.disabled = false; no(/23505|duplicate/.test(x.message) ? fy + '년은 이미 신청하셨습니다.' : '신청하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); });
       };

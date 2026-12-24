@@ -41,4 +41,19 @@ const m = { action: 'sendReceipt', token: 'good', to: 'a@example.test', no: '202
 ok('로그인 · 재정 권한 없으면 안 보냄', !post({ ...m, token: 'bad' }).ok && (canFin = false, !post(m).ok) && (canFin = true) && sent.length === 0);
 ok('주소 여러 개 · 줄바꿈 · PDF 아닌 것은 안 보냄', ['a@b.co,c@d.co', 'a@b.co\nBcc: c@d.co', ''].every((to) => !post({ ...m, to }).ok) && !post({ ...m, pdf: 'AAAA' }).ok && sent.length === 0);
 ok('보내기', post(m).ok && sent.length === 1 && sent[0].to === m.to && sent[0].attachments[0].n === '기부금영수증_2026_가.pdf' && post({ action: 'mailReady', token: 'good' }).left === 99, sent.map((x) => x.subject));
+// 가족(배우자 · 자녀)
+await db.exec(`alter table public.gyojeok add column id bigint generated always as identity; alter table public.gyojeok add column head text; alter table public.gyojeok add column relation text; alter table public.gyojeok add column birth date;
+  create function public.my_member_keys() returns setof text language sql security definer stable as $$ select member_key from public.member_links where user_id=auth.uid() and coalesce(member_key,'')<>'' $$;
+  update public.gyojeok set head='가', relation=case name when '가' then '세대주' else '배우자' end where name in ('가','나');
+  insert into public.gyojeok(name,member_key,head,relation,birth) values ('딸이','딸이|20100101','가','장녀','2010-01-01'),('아들이','아들이|20080101','가','장남','2008-01-01'),('손주','손주|20250101','가','손자','2025-01-01'),('할머니','할머니|19500101','가','모','1950-01-01'),('남의딸','남의딸|20110101','다','장녀','2011-01-01');`);
+const S3 = rd('supabase/20261224_1600_tax_family_children.sql'); await db.exec(S3); await db.exec(S3);
+const mine = async (u, q = 'select key, name, rel from public.my_tax_family()') => { await db.exec(`select set_config('test.uid','${u}',false); set role ${u ? 'authenticated' : 'anon'}`); try { return (await db.query(q)).rows; } catch (e) { return { err: e.message }; } finally { await db.exec('reset role'); } };
+ok('신청 화면: 배우자, 자녀는 나이 차례. 손주 · 부모 · 남의 자녀는 없음', (await mine(id(1))).map((r) => r.name + r.rel).join() === '나배우자,아들이자녀,딸이자녀', await mine(id(1)));
+ok('연결 없는 계정은 빈 목록 · 비로그인 막힘 · 속 함수는 직접 못 부름', (await mine(id(2))).length === 0 && (await mine('')).err && (await mine(id(1), `select * from public.tax_family('다|19700303')`)).err);
+await db.exec(`update public.tax_requests set scope='family' where name in ('가','나'); update public.tax_requests set family_keys=array['딸이|20100101','남의딸|20110101'] where name='나'`);
+const M3 = await as(id(8)), fam = (n) => M3.find((x) => x.name === n).family.map((f) => f.name).join();
+ok('고르지 않은 옛 신청은 가족 모두', fam('가') === '나,아들이,딸이', fam('가'));
+ok('고른 자녀만, 남의 식구는 버림, 받는 분이 배우자면 신청한 본인도', fam('나') === '가,딸이', fam('나'));
+ok('나머지 칸은 전과 같음', JSON.stringify(M3.map(({ family, scope, ...r }) => r)) === JSON.stringify(M2.map(({ scope, ...r }) => r)) && fam('마') === '');
+ok('자녀 계정에는 부모가 안 나옴', (await db.exec(`update public.member_links set member_key='딸이|20100101' where user_id='${id(2)}'`), await mine(id(2))).length === 0);
 console.log('통과 ' + pass + ' · 실패 ' + fail); await db.close(); process.exit(fail ? 1 : 0);

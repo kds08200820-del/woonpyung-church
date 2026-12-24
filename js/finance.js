@@ -2005,6 +2005,15 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   /* ── 기부금영수증 발급 ── */
   function birthFromKey(k) { var bd = (k || '').split('|')[1] || ''; return bd ? bd.slice(0, 4) + '-' + bd.slice(4, 6) + '-' + bd.slice(6, 8) : ''; }
   function birthDigits(k) { return (k || '').split('|')[1] || ''; }
+  // 가족합산에 넣을 수 있는 사람 — 배우자와, 이 부부가 세대주인 세대의 자녀(DB 의 tax_family 와 같은 기준, 20261224_1600)
+  function familyOf(me) {
+    if (!me.key) return [];
+    var sp = me.spouseKey ? (memByKey(me.spouseKey) || { key: me.spouseKey, name: me.spouse || me.spouseKey.split('|')[0] }) : null, h = me.head || me.name;
+    var kids = h === me.name || (me.spouse && h === me.spouse) ? M.members.filter(function (m) {
+      return m.key && m.key !== me.key && m.key !== me.spouseKey && m.head === h && /^(장남|차남|삼남|사남|아들|장녀|차녀|삼녀|사녀|딸|자녀)$/.test(m.rel || '');
+    }).sort(function (a, b) { return String(a.birth || '9').localeCompare(String(b.birth || '9')); }) : [];
+    return (sp ? [{ key: sp.key, name: sp.name, rel: '배우자' }] : []).concat(kids.map(function (m) { return { key: m.key, name: m.name, rel: '자녀' }; }));
+  }
   function methodK(r) { return r.method === 'pdf' ? 'PDF' : r.method === 'mail' ? '메일' : '출력'; }
   function memByKey(k) { for (var i = 0; i < M.members.length; i++) if (M.members[i].key === k) return M.members[i]; return null; }
   // 키 집합의 회계연도 헌금 전표
@@ -2057,7 +2066,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           var st;
           if (rc) {
             var byOther = (rc.key && rc.key !== r.key);
-            st = '<span class="rcp-badge ok">✓ 발급완료 · ' + methodK(rc) + (rc.spouse ? (byOther ? ' · 배우자합산' : ' · 부부합산') : '') + '</span>' +
+            st = '<span class="rcp-badge ok">✓ 발급완료 · ' + methodK(rc) + (rc.spouse ? (byOther ? ' · 가족합산에 포함' : ' · 가족합산') : '') + '</span>' +
               (byOther ? '' : ' <button class="btn btn-line rcp-cancel" data-cancel="' + rc.id + '" style="padding:3px 9px;font-size:.76rem">발급취소</button>');
           } else {
             st = '<button class="btn btn-solid rcp-issue" data-idx="' + i + '" style="padding:4px 12px;font-size:.8rem">발급</button>';
@@ -2076,7 +2085,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       panel.querySelector('#rcp_xls').onclick = function () {
         downloadCSV('교인별_헌금누계_' + M.ry + '_' + today() + '.csv',
           [['교인별 헌금 누계 · ' + M.ry + '년도'], [], ['이름', '생년월일', '건수', '헌금누계', '발급상태']].concat(
-            rows.map(function (r) { var rc = cov[r.key]; var stat = rc ? ('발급완료(' + methodK(rc) + (rc.spouse ? (rc.key && rc.key !== r.key ? '·배우자합산' : '·부부합산') : '') + ')') : '미발급'; return [r.name, birthFromKey(r.key), r.count, r.total, stat]; })
+            rows.map(function (r) { var rc = cov[r.key]; var stat = rc ? ('발급완료(' + methodK(rc) + (rc.spouse ? (rc.key && rc.key !== r.key ? '·가족합산에 포함' : '·가족합산') : '') + ')') : '미발급'; return [r.name, birthFromKey(r.key), r.count, r.total, stat]; })
           ));
       };
       Array.prototype.forEach.call(panel.querySelectorAll('.rcp-issue'), function (b) {
@@ -2101,12 +2110,12 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     return Object.keys(ys).map(Number).sort(function (a, b) { return b - a; });
   }
   function taxReqSum(q) {   // 신청한 해의 헌금 — self 본인 것 · total 고른 범위
-    var sk = (memByKey(q.key) || {}).spouseKey || '', out = { self: 0, selfCount: 0, total: 0, count: 0, spouse: !!sk };
+    var fk = (q.family || []).map(function (m) { return m.key; }), out = { self: 0, selfCount: 0, total: 0, count: 0, family: fk.length };
     if (q.key) (M.vouchers || []).forEach(function (v) {
       if (String(v['종류']) !== '헌금' || String(v['일자']).slice(0, 4) !== String(q.fy)) return;
       var me = v['매칭키'] === q.key, n = Number(v['금액']) || 0;
       if (me) { out.self += n; out.selfCount++; }
-      if (me || (q.scope === 'family' && sk && v['매칭키'] === sk)) { out.total += n; out.count++; }
+      if (me || fk.indexOf(v['매칭키']) >= 0) { out.total += n; out.count++; }
     });
     return out;
   }
@@ -2129,9 +2138,9 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<div style="overflow:auto;margin-top:8px"><table class="fin-table"><thead><tr><th>신청일</th><th>이름</th><th>생년월일</th><th>귀속연도</th><th>범위</th><th class="num">헌금 누계</th><th>발급</th></tr></thead><tbody>' +
       rows.map(function (x) {
         var q = x.q, warn = !q.key ? '교적에서 찾지 못했습니다. 아래 표에서 이름을 찾아 발급해 주세요' : !q.linked ? '교적과 연결되지 않은 계정입니다. 본인이 맞는지 확인해 주세요' : !q.same ? '신청서 이름이 연결된 교적 이름과 다릅니다. 확인해 주세요'
-          : q.scope === 'family' && !x.t.spouse ? '교적에 배우자가 연결되어 있지 않아 합산할 수 없습니다' : '';
+          : q.scope === 'family' && !x.t.family ? '교적에 배우자나 자녀가 연결되어 있지 않아 합산할 수 없습니다' : '';
         return '<tr><td>' + esc(fmtD(q.at)) + '</td><td><b>' + esc(q.name) + '</b>' + (warn ? '<div style="font-size:.78rem;color:#A33A2A;white-space:normal;max-width:260px">' + warn + '</div>' : '') + '</td><td>' + esc(q.birth) + '</td><td>' + q.fy + '년</td>' +
-          '<td>' + (q.scope === 'family' ? '가족 합산' + (q.spouseName ? ' (' + esc(q.spouseName) + ')' : '') : q.scope === 'self' ? '나' : '고르지 않음') + '</td><td class="num"><b>' + won(x.t.total) + '</b> <span style="color:#898885">' + x.t.count + '건</span></td>' +
+          '<td>' + (q.scope === 'family' ? '가족 합산' + ((q.family || []).length ? ' (' + esc(q.family.map(function (m) { return m.name; }).join(' · ')) + ')' : '') : q.scope === 'self' ? '나' : '고르지 않음') + '</td><td class="num"><b>' + won(x.t.total) + '</b> <span style="color:#898885">' + x.t.count + '건</span></td>' +
           '<td style="white-space:nowrap">' + (x.rc ? '<span class="rcp-badge ok">✓ 발급완료 · ' + esc(x.rc.no) + '</span>' + (x.rc.key === q.key ? mailBtn(x.rc, q.email) : '') : x.t.total ? '<button class="btn btn-solid" data-req="' + q.id + '" style="padding:4px 12px;font-size:.8rem">출력 · 메일</button>' : '<span style="color:#898885;font-size:.84rem">' + (q.key ? q.fy + '년 헌금 내역 없음' : '-') + '</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
@@ -2139,8 +2148,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   // 발급 팝업. req = 신청에서 열었을 때 그 신청(주소 · 주민번호 · 가족 합산을 미리 채운다)
   function openReceiptModal(member, after, req) {
     var me = memByKey(member.key) || {};
-    var spouseKey = me.spouseKey || '';
-    var spouseMem = spouseKey ? memByKey(spouseKey) : null;
+    var fam = familyOf(me);
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(23,17,12,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 14px';
     var addr = (req && req.addr) || me.address || '';
@@ -2154,7 +2162,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<label class="rc-r"><input type="radio" name="rc_detail" value="sum" checked> 합계(1줄)</label> ' +
       '<label class="rc-r"><input type="radio" name="rc_detail" value="month"> 월별</label> ' +
       '<label class="rc-r"><input type="radio" name="rc_detail" value="account"> 항목별</label></div>' +
-      (spouseKey ? '<div><div style="font-size:.78rem;color:var(--ink-soft);margin-bottom:4px">부부합산</div><label class="rc-r"><input type="checkbox" id="rc_spouse"' + (req && req.scope === 'family' ? ' checked' : '') + '> 배우자(' + esc(spouseMem ? spouseMem.name : (me.spouse || '')) + ') 헌금 합산</label></div>' : '') +
+      (fam.length ? '<div><div style="font-size:.78rem;color:var(--ink-soft);margin-bottom:4px">가족합산</div>' + fam.map(function (m, k) {
+        var on = req && req.scope === 'family' && (req.family || []).some(function (x) { return x.key === m.key; });
+        return '<label class="rc-r"><input type="checkbox" class="rc_fam" value="' + k + '"' + (on ? ' checked' : '') + '> ' + esc(m.name) + ' <span style="color:var(--ink-soft)">' + m.rel + '</span></label> ';
+      }).join('') + '</div>' : '') +
       '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
       '<div class="form-field" style="margin:0"><label>주민등록번호 <span style="color:#A4A3A0;font-weight:400">(선택)</span></label><input type="text" id="rc_rrn" value="' + esc(rrn0) + '" placeholder="앞 6자리 또는 전체" autocomplete="off"></div>' +
@@ -2172,16 +2183,15 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     function opts() {
       var mode = (ov.querySelector('input[name="rc_detail"]:checked') || {}).value || 'sum';
-      var sp = ov.querySelector('#rc_spouse'); var spOn = !!(sp && sp.checked);
-      return { mode: mode, spouse: spOn };
+      return { mode: mode, family: Array.prototype.map.call(ov.querySelectorAll('.rc_fam:checked'), function (c) { return fam[Number(c.value)]; }) };
     }
     function gather() {
       var o = opts();
-      var keys = [member.key]; if (o.spouse && spouseKey) keys.push(spouseKey);
+      var keys = [member.key].concat(o.family.map(function (m) { return m.key; }));
       var vs = receiptVouchers(keys);
       var rows = detailRowsFor(vs, o.mode);
       var total = vs.reduce(function (s, v) { return s + (Number(v['금액']) || 0); }, 0);
-      return { mode: o.mode, spouse: o.spouse, keys: keys, vs: vs, rows: rows, total: total };
+      return { mode: o.mode, spouse: o.family.length > 0, family: o.family, keys: keys, vs: vs, rows: rows, total: total };
     }
     function refresh() {
       var g = gather();
@@ -2193,12 +2203,13 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       // 배우자 이미 발급 경고
       var cov = coveredMap();
       var msg = ov.querySelector('#rc_msg');
-      if (g.spouse && spouseKey && cov[spouseKey]) msg.textContent = '⚠ 배우자에게 이미 발급된 영수증이 있습니다. 합산 발급 시 중복될 수 있습니다.';
+      var dup = g.family.filter(function (m) { return cov[m.key]; }).map(function (m) { return m.name; });
+      if (dup.length) msg.textContent = '⚠ ' + dup.join(' · ') + ' 님에게 이미 발급된 영수증이 있습니다. 합산 발급 시 중복될 수 있습니다.';
       else if (!orgInfo().bizno) msg.textContent = '⚠ 설정에서 발급기관 고유번호를 먼저 입력하세요.';
       else msg.textContent = '';
     }
     Array.prototype.forEach.call(ov.querySelectorAll('input[name="rc_detail"]'), function (r) { r.onchange = refresh; });
-    if (ov.querySelector('#rc_spouse')) ov.querySelector('#rc_spouse').onchange = refresh;
+    Array.prototype.forEach.call(ov.querySelectorAll('.rc_fam'), function (c) { c.onchange = refresh; });
     refresh();
 
     function issue(method) {
@@ -2442,7 +2453,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         '<div style="overflow:auto;max-height:640px"><table class="fin-table"><thead><tr><th>일련번호</th><th>발급일</th><th>기부자</th><th>생년월일</th><th>귀속연도</th><th>명세</th><th>합산</th><th class="num">금액</th><th>방식</th><th>상태</th><th>관리</th></tr></thead><tbody>' +
         (list.length ? list.map(function (r) {
           var cancelled = r.status === 'cancelled';
-          return '<tr' + (cancelled ? ' style="color:#B4B3B0;text-decoration:line-through"' : '') + '><td>' + esc(r.no) + '</td><td>' + esc(fmtD(r.issuedAt)) + '</td><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.birth ? (r.birth.slice(0, 4) + '-' + r.birth.slice(4, 6) + '-' + r.birth.slice(6, 8)) : '') + '</td><td>' + esc(String(r.fy)) + '년</td><td>' + esc(detailK[r.detail] || r.detail) + '</td><td>' + (r.spouse ? '부부' : '-') + '</td><td class="num"><b>' + won(r.amount) + '</b></td><td>' + methodK(r) + '</td><td>' + (cancelled ? '취소됨' : '<span style="color:#111111">유효</span>') + '</td><td>' + (cancelled ? '' : '<button class="btn btn-line" data-cancel="' + r.id + '" style="padding:3px 9px;font-size:.76rem">발급취소</button>' + mailBtn(r)) + '</td></tr>';
+          return '<tr' + (cancelled ? ' style="color:#B4B3B0;text-decoration:line-through"' : '') + '><td>' + esc(r.no) + '</td><td>' + esc(fmtD(r.issuedAt)) + '</td><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.birth ? (r.birth.slice(0, 4) + '-' + r.birth.slice(4, 6) + '-' + r.birth.slice(6, 8)) : '') + '</td><td>' + esc(String(r.fy)) + '년</td><td>' + esc(detailK[r.detail] || r.detail) + '</td><td>' + (r.spouse ? '가족' : '-') + '</td><td class="num"><b>' + won(r.amount) + '</b></td><td>' + methodK(r) + '</td><td>' + (cancelled ? '취소됨' : '<span style="color:#111111">유효</span>') + '</td><td>' + (cancelled ? '' : '<button class="btn btn-line" data-cancel="' + r.id + '" style="padding:3px 9px;font-size:.76rem">발급취소</button>' + mailBtn(r)) + '</td></tr>';
         }).join('') : '<tr><td colspan="11" style="text-align:center;color:#A7A6A3;padding:24px">발급된 영수증이 없습니다.</td></tr>') +
         '</tbody></table></div></div>';
       Array.prototype.forEach.call(panel.querySelectorAll('[data-cancel]'), function (b) {
@@ -2459,11 +2470,11 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
 
   function exportReceiptCSV(list, detailK) {
-    var head = ['일련번호', '발급일', '기부자성명', '생년월일', '주민등록번호', '주소', '귀속연도', '명세방식', '부부합산', '헌금건수', '금액', '발급방식', '상태'];
+    var head = ['일련번호', '발급일', '기부자성명', '생년월일', '주민등록번호', '주소', '귀속연도', '명세방식', '가족합산', '헌금건수', '금액', '발급방식', '상태'];
     function q(v) { v = String(v == null ? '' : v); return '"' + v.replace(/"/g, '""') + '"'; }
     var lines = [head.map(q).join(',')];
     list.forEach(function (r) {
-      lines.push([r.no, fmtD(r.issuedAt), r.name, r.birth || '', r.rrn || '', r.addr || '', r.fy + '년', (detailK[r.detail] || r.detail), (r.spouse ? '부부합산' : ''), r.cnt, r.amount, methodK(r), (r.status === 'cancelled' ? '취소' : '유효')].map(q).join(','));
+      lines.push([r.no, fmtD(r.issuedAt), r.name, r.birth || '', r.rrn || '', r.addr || '', r.fy + '년', (detailK[r.detail] || r.detail), (r.spouse ? '가족합산' : ''), r.cnt, r.amount, methodK(r), (r.status === 'cancelled' ? '취소' : '유효')].map(q).join(','));
     });
     var csv = '﻿' + lines.join('\r\n');
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
