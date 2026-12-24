@@ -1,0 +1,25 @@
+// 기부금 영수증 신청 — 연도 · 나/가족 합산(20261224_1300). 가짜 자료만(PGlite).  node tools/sqltest/run-all.mjs tax_request
+import { PGlite } from '@electric-sql/pglite'; import fs from 'fs';
+const read = (f) => fs.readFileSync(process.argv[2] + '/supabase/' + f, 'utf8').replace(/\r\n/g, '\n'), db = new PGlite();
+let pass = 0, fail = 0; const ok = (n, c) => { if (c) pass++; else { fail++; console.log('FAIL', n); } };
+const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222', ADM = '99999999-9999-4999-8999-999999999999';
+await db.exec(`create role anon nologin; create role authenticated nologin; create schema auth; create table auth.users(id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated; alter default privileges in schema public grant all on tables to anon, authenticated;
+  create table public.profiles(id uuid primary key, name text); alter table public.profiles enable row level security;
+  create table public.admins(uid uuid primary key); create table public.schema_log(file text primary key, applied_at timestamptz);
+  insert into auth.users values ('${A}'),('${B}'),('${ADM}'); insert into public.admins values ('${ADM}');`);
+await db.exec(read('profile-tax.sql'));
+await db.exec(`insert into public.tax_requests(user_id,name,phone,address,birth,rrn_front) values ('${A}','옛신청','0','0','0','0'),('${A}','옛신청','0','0','0','0')`);
+const S = read('20261224_1300_tax_request_scope.sql'); await db.exec(S); await db.exec(S);
+const as = async (u, q) => { await db.exec(`select set_config('test.uid','${u}',false); set role ${u ? 'authenticated' : 'anon'}`); try { return (await db.query(q)).rows; } catch (e) { return { err: e.message }; } finally { await db.exec('reset role'); } };
+const add = (u, own, fy, sc) => as(u, `insert into public.tax_requests(user_id,name,phone,address,birth,rrn_front,fy,scope,spouse_name) values ('${own}','가','0','0','0','1******',${fy},'${sc}','나')`);
+ok('나 · 가족 합산 신청', !(await add(A, A, 2026, 'family')).err && !(await add(B, B, 2026, 'self')).err);
+ok('같은 해 두 번 막힘', /duplicate/.test((await add(A, A, 2026, 'self')).err || ''));
+ok('다른 해는 됨', !(await add(A, A, 2025, 'self')).err);
+ok('이상한 값 막힘', (await add(A, A, 2024, 'x')).err && (await add(A, A, 1, 'self')).err);
+ok('남의 이름으로 못 함 · 비로그인 막힘', (await add(A, B, 2025, 'self')).err && (await add('', A, 2023, 'self')).err);
+ok('본인 것만 보고 관리자는 다 봄', (await as(A, 'select * from public.tax_requests')).length === 4 && (await as(B, 'select * from public.tax_requests')).length === 1 && (await as(ADM, 'select * from public.tax_requests')).length === 5);
+await as(A, `delete from public.tax_requests where fy=2026`);
+ok('본인 취소 뒤 다시 신청, 남의 것은 그대로', !(await add(A, A, 2026, 'self')).err && (await as(B, 'select * from public.tax_requests')).length === 1);
+console.log('통과 ' + pass + ' · 실패 ' + fail); await db.close(); process.exit(fail ? 1 : 0);

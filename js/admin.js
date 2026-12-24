@@ -457,6 +457,9 @@
     if (mineRow && mineRow.birth) taxForm.elements.birth.value = mineRow.birth;
     if (mineRow && mineRow.address) taxForm.elements.address.value = mineRow.address;
     wireAddressSearch(taxForm.elements.address, taxForm.elements.address_detail);
+    // 귀속연도: 상반기에는 지난해, 하반기에는 올해를 먼저 고른다
+    const nowT = new Date(), yT = nowT.getFullYear(), defY = nowT.getMonth() < 6 ? yT - 1 : yT;
+    taxForm.elements.fy.innerHTML = [yT, yT - 1].map((y) => `<option value="${y}"${y === defY ? " selected" : ""}>${y}년</option>`).join("");
 
     // 주민번호 뒤 첫자리: 숫자 1개만 입력 허용
     const rrnEl = taxForm.elements.rrn_front;
@@ -485,13 +488,15 @@
         name: taxForm.elements.name.value.trim(),
         phone: taxForm.elements.phone.value.trim(),
         birth: taxForm.elements.birth.value.trim(),
+        scope: taxForm.elements.scope.value,
+        fy: Number(taxForm.elements.fy.value),
         rrn_front: (function () { const d = taxForm.elements.rrn_front.value.trim(); return d ? d + "******" : ""; })(),
         address: joinAddr(
           taxForm.elements.address.value,
           taxForm.elements.address_detail ? taxForm.elements.address_detail.value : ""
         ),
       };
-      if (!payload.name || !payload.phone || !payload.birth || !payload.rrn_front || !payload.address) {
+      if (!payload.scope || !payload.name || !payload.phone || !payload.birth || !payload.rrn_front || !payload.address) {
         taxMsg.textContent = "모든 항목을 입력해 주세요.";
         taxMsg.style.color = "#A33A2A";
         return;
@@ -501,7 +506,9 @@
       try {
         await api("POST", "tax_requests", payload, { Prefer: "return=minimal" });
       } catch (err) {
-        taxMsg.textContent = /tax_requests|does not exist|relation|schema cache/i.test(err.message)
+        taxMsg.textContent = /23505|duplicate key/i.test(err.message)
+          ? payload.fy + "년은 이미 신청하셨습니다. 바꾸시려면 대시보드 「헌금」 칸에서 취소한 뒤 다시 신청해 주세요."
+          : /tax_requests|does not exist|relation|schema cache/i.test(err.message)
           ? "신청 테이블이 아직 준비되지 않았습니다. 관리자에게 문의해 주세요."
           : "오류: " + err.message;
         taxMsg.style.color = "#A33A2A";
@@ -565,10 +572,12 @@
     listEl.innerHTML = `
       <div class="member-table-wrap">
         <table class="member-table">
-          <thead><tr><th>신청일</th><th>이름</th><th>전화번호</th><th>생년월일</th><th>주민번호 뒤</th><th>주소</th><th></th></tr></thead>
+          <thead><tr><th>신청일</th><th>연도</th><th>범위</th><th>이름</th><th>전화번호</th><th>생년월일</th><th>주민번호 뒤</th><th>주소</th><th></th></tr></thead>
           <tbody>
             ${reqs.map((r) => `<tr data-id="${r.id}">
               <td>${fmtT(r.created_at)}</td>
+              <td>${r.fy ? r.fy + "년" : "-"}</td>
+              <td>${r.scope === "family" ? "가족 합산" + (r.spouse_name ? "<br>(배우자 " + esc(r.spouse_name) + ")" : "") : r.scope === "self" ? "나" : "-"}</td>
               <td>${esc(r.name)}</td>
               <td>${esc(r.phone)}</td>
               <td>${esc(r.birth)}</td>

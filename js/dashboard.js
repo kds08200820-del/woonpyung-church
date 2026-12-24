@@ -193,7 +193,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
       '<div id="myMission"></div>' +
       '<div id="myForms" style="margin-bottom:22px;"></div>' +
       /* 헌금은 맨 밑(2026-09-29 요청) */
-      '<div class="form-card" style="margin-bottom:22px;padding:16px 18px;"><h3 style="margin:0 0 10px;font-size:1rem;color:var(--accent,#111111);">헌금</h3><div id="offeringList"><p class="qt-loading">불러오는 중…</p></div></div>' +
+      '<div class="form-card" style="margin-bottom:22px;padding:16px 18px;"><h3 style="margin:0 0 10px;font-size:1rem;color:var(--accent,#111111);">헌금</h3><div id="offeringTax"></div><div id="offeringList"><p class="qt-loading">불러오는 중…</p></div></div>' +
       '</div>' +
       '<div class="dash-pane" data-pane="kids" style="display:none"><div id="kidsDash"></div></div>' +
       '<div class="dash-pane" data-pane="teach" style="display:none"><div id="teacherDash"></div></div>' +
@@ -207,6 +207,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     loadAttendance(me);
     loadSundaySchool(me);
     loadOfferings(me);
+    if (window.WPCTax) WPCTax.mount(document.getElementById('offeringTax'), me);   /* 기부금 영수증 신청 */
     loadMyDocs(me);
     loadFamily(me);
     loadMyForms();
