@@ -799,14 +799,16 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
   // 「지출 자동 입력」(2026-12-06 담임목사: "지출을 자동으로 입력하기 버튼을 만들어 주세요. 누르면 입력되도록")
   //   그 날짜가 든 주의 지출결의서 정기 지출 · 할부 · 선교헌금을 미리 보여 주고, 「입력」을 누르면 전표로 넣는다.
-  function openAutoExpense(dateStr, after) {
+  //   2026-12-25: 지출결의서 화면의 「지출에 적용하기」도 이 창을 쓴다(o.title · o.go · o.none 으로 글만 바꿈).
+  function openAutoExpense(dateStr, after, o) {
+    o = o || {};
     var fw = window.FinWeekly;
     if (!fw || !fw.planWeek) { alert('주간 재정보고 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
     var X = wkCtx(), sun = fw.sundayOf(dateStr || today());
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:60px 14px;overflow:auto';
-    ov.innerHTML = '<div class="fin-card" style="max-width:760px;width:100%;margin:0"><h3 style="margin:0 0 6px">지출 자동 입력 — ' + esc(sun) + ' 주일 (' + esc(fw.weekName(sun)) + ')</h3><div id="ae_body"><p class="qt-loading">그 주 지출결의서를 읽는 중…</p></div>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><span class="fin-msg" id="ae_msg" style="margin-right:auto"></span><button class="btn btn-line" id="ae_close">닫기</button><button class="btn btn-solid" id="ae_go" disabled>입력</button></div></div>';
+    ov.innerHTML = '<div class="fin-card" style="max-width:760px;width:100%;margin:0"><h3 style="margin:0 0 6px">' + esc(o.title || '지출 자동 입력') + ' — ' + esc(sun) + ' 주일 (' + esc(fw.weekName(sun)) + ')</h3><div id="ae_body"><p class="qt-loading">그 주 지출결의서를 읽는 중…</p></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><span class="fin-msg" id="ae_msg" style="margin-right:auto"></span><button class="btn btn-line" id="ae_close">닫기</button><button class="btn btn-solid" id="ae_go" disabled>' + esc(o.go || '입력') + '</button></div></div>';
     document.body.appendChild(ov);
     function close() { ov.remove(); }
     ov.querySelector('#ae_close').onclick = close;
@@ -829,9 +831,9 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
         sec('이미 들어가 있음', P.same, function () { return ''; }, '#898885') +
         sec('손으로 고치거나 지워서 건드리지 않음', P.skip, function () { return ''; }, '#898885') +
         (P.other.length ? '<p style="font-size:.84rem;color:#898885;margin:10px 0 0">그 밖에 이 주에 손으로 넣은 지출 ' + P.other.length + '건은 그대로 둡니다.</p>' : '') +
-        (!todo ? '<p style="margin:10px 0 0"><b>넣을 것이 없습니다.</b> 이 주 지출결의서의 정기 지출은 모두 들어가 있습니다.</p>' : '');
+        (!todo ? '<p style="margin:10px 0 0"><b>넣을 것이 없습니다.</b> ' + esc(o.none || '이 주 지출결의서의 정기 지출은 모두 들어가 있습니다.') + '</p>' : '');
       go.disabled = !todo;
-      go.textContent = todo ? '입력 (' + todo + '건)' : '입력';
+      go.textContent = todo ? (o.go || '입력') + ' (' + todo + '건)' : (o.go || '입력');
     }).catch(function (e) { body.innerHTML = msgCard('읽지 못했습니다', e.message); });
     go.onclick = function () {
       if (!plan) return;
@@ -846,6 +848,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     if (!window.FinWeekly) { panel.innerHTML = msgCard('불러오기 실패', '주간 재정보고 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
     window.FinWeekly[fn || 'render'](panel, {
       view: view, goto: function (v) { if (WK_TAB[v]) openTab(WK_TAB[v]); },
+      autoExpense: openAutoExpense,   // 지출결의서 「지출에 적용하기」
       M: M, fy: function () { return M.fy; }, fyRange: fyRange, carryInfo: carryInfo, balanceBefore: balanceBefore,
       fmtD: fmtD, today: today, won: won, esc: esc, call: function (a, p) { return WPF.call(a, p); },
       save: function (k, v) { return saveSetting(k, v); },

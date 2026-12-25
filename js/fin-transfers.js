@@ -7,10 +7,11 @@
  *                                     계좌 없는 줄에 계좌 적기 · 송금 내역(보관) · 계좌 장부
  *  FinTransfers.queueDialog(o)        재정관리 ▸ 지출결의서 「지급 완료로 적기」 — 결의서 줄을 골라 재정부장께 보낸다
  *  FinTransfers.bookDialog(o)         받는 사람 계좌 장부(이름 → 은행 · 계좌번호 · 예금주). 바꾸면 예전 계좌는 보관
+ *  FinTransfers.loadBook()            장부 전체를 읽어 돌려준다(지출결의서 「받는 분별 지급 합계」)
  *  SQL: supabase/20261213_1300_fin_treasurer_transfers.sql
  *  토스: supertoss://send?bank=은행&accountNo=숫자&amount=금액 (js/forms.js 와 같은 규칙 — 토스 앱이 있는 휴대폰에서 열림)
  */
-console.log('[fin-transfers.js] v20261213tr1 (재정부장 송금 안내)');
+console.log('[fin-transfers.js] v20261225pg1 (재정부장 송금 안내 · 계좌 장부 읽기)');
 
 window.FinTransfers = (function () {
   var FIXED = ['담임목사', '원로목사'];   // 늘 장부에 보이는 이름(계좌가 없으면 적으라는 안내)
@@ -57,6 +58,10 @@ window.FinTransfers = (function () {
     var n = norm(name); if (!n) return null;
     var hit = book.filter(function (b) { return b.name === n; })[0];
     return hit || book.filter(function (b) { return b.name === lastWord(n); })[0] || null;
+  }
+  // 장부 전체(이름 → 은행 · 계좌 · 예금주). 지출결의서의 「받는 분별 지급 합계」가 쓴다(2026-12-25). 표가 없거나 권한이 없으면 빈 목록.
+  function loadBook() {
+    return get('fin_payee_book?select=name,bank,account_no,holder&active=eq.true&order=name&limit=1000').then(function (b) { return b || []; }, function () { return []; });
   }
 
   function injectCSS() {
@@ -376,5 +381,5 @@ window.FinTransfers = (function () {
     return D;
   }
 
-  return { card: card, queueDialog: queueDialog, bookDialog: bookDialog, _findBook: findBook, _tossUrl: tossUrl };
+  return { card: card, queueDialog: queueDialog, bookDialog: bookDialog, loadBook: loadBook, _findBook: findBook, _tossUrl: tossUrl };
 })();

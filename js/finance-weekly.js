@@ -8,7 +8,7 @@
  * 모양은 2027예결산/2027_주간_재정보고서_양식.docx(make_weekly.py)와 같게: 흑백 + 빨강 포인트, 로고 하나.
  * finance.js 가 window.FinWeekly.render(panel, ctx) 를 부른다.
  */
-console.log('[finance-weekly.js] v20261213tr1 (주간 재정보고 · 지급 완료 → 재정부장 송금 안내)');
+console.log('[finance-weekly.js] v20261225ap1 (주간 재정보고 · 저장하기 · 따로 출력 · 지출에 적용하기 · 받는 분별 지급 합계)');
 
 window.FinWeekly = (function () {
   var state = { sunday: null, showZero: false, fill: false, pet: {}, view: 'report' };   // fill: 장부 숫자도 채워 인쇄(기본은 수기 양식)   // 고른 주(주일 날짜), 0원 계정 보이기, 주마다 고친 결의서 줄
@@ -33,7 +33,8 @@ window.FinWeekly = (function () {
       '.wk-bar .btn{padding:7px 14px}',
       '.wk-bar .wk-nav{padding:7px 11px}',
       '.wk-bar label{display:inline-flex;align-items:center;gap:5px;font-size:.88rem;color:#565552;cursor:pointer}',
-      '.wk-bar .wk-print{margin-left:auto;font-weight:700}',
+      '.wk-bar .wk-print{font-weight:700}',
+      '.wk-bar .wk-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}',
       '.wk-note{font-size:.84rem;color:#898885;margin:10px 0 0;line-height:1.55}',
       // ── 화면 미리보기: 실제 A4 가로 크기를 줄여서 보여 준다 ──
       '.wk-scaler{position:relative;overflow:hidden}',
@@ -173,8 +174,11 @@ window.FinWeekly = (function () {
       '.wk-pet .rtnote{text-align:center;font-size:7.5pt;color:#777;margin-top:2mm}',
       '.wk-pet .pays{margin-top:3mm;border-top:1pt solid #111;border-bottom:.5pt solid #BDBDBD;padding:1.5mm 1mm;font-size:8.5pt}',
       '.wk-pet .pays b{display:block;font-size:9pt;margin-bottom:1mm}',
-      '.wk-pet .pays div{display:flex;justify-content:space-between;gap:4mm;line-height:1.55}',
-      '.wk-pet .pays div span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}',
+      '.wk-pet .pays div{display:grid;grid-template-columns:minmax(0,1fr) 26mm 82mm;gap:3mm;line-height:1.55}',
+      '.wk-pet .pays div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wk-pet .pays div i{font-style:normal;color:#777;font-size:7.5pt}',
+      '.wk-pet .pays div .am{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.wk-pet .pays div .ac{font-variant-numeric:tabular-nums;white-space:normal}',
+      '.wk-pg{margin:12px 0 0}.wk-pg:empty{display:none}.wk-pg-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 6px}.wk-pg-h span{font-size:.8rem;color:#898885}',
+      '.wk-pg table{table-layout:fixed;width:100%;min-width:680px}.wk-pg td{vertical-align:top;white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}.wk-pg td.num{white-space:nowrap!important}.wk-pg td.it{font-size:.82rem;color:#565552;line-height:1.5}.wk-pg td small{color:#898885;font-size:.76rem;margin-left:4px}.wk-pg .none{color:#A33A2A;font-weight:400}',
       '.wk-rcp .rh{font-size:11pt;font-weight:700;border-bottom:1.3pt solid #111;padding-bottom:2mm;margin-bottom:4mm}',
       '.wk-rcp .rb{height:124mm;display:flex;flex-direction:column;margin-bottom:4mm;border:.5pt solid #BDBDBD;padding:3mm}',
       '.wk-rcp .rb .cap{font-size:9pt;margin-bottom:2mm}.wk-rcp .rb .cap b{color:#C62828}',
@@ -330,13 +334,19 @@ window.FinWeekly = (function () {
     if (view === 'report') {
       btns = '<label title="끄면 Word 양식처럼 이월금만 채운 수기 작성용으로 나옵니다"><input type="checkbox" id="wkFill"' + (state.fill ? ' checked' : '') + '> 장부 숫자도 채우기</label>' +
         (state.fill ? '<label><input type="checkbox" id="wkZero"' + (state.showZero ? ' checked' : '') + '> 0원 계정도 보기</label>' : '') +
-        '<button class="btn btn-solid wk-print" id="wkPrint" title="주간 재정보고서를 가로 A4로 인쇄">🖨 재정보고서 인쇄</button>';
+        '<button class="btn btn-solid wk-print" id="wkPrint" title="주간 재정보고서와 헌금 내역서만 가로 A4로 인쇄">🖨 재정보고서 인쇄</button>' +
+        '<button class="btn btn-line" id="wkPrintPet" title="지출결의서와 영수증만 세로 A4로 인쇄">🖨 지출결의서 인쇄</button>';
     } else {
-      btns = '<button class="btn btn-solid wk-print" id="wkPrintPet" title="지출결의서와 영수증을 세로 A4로 인쇄">🖨 지출결의서 인쇄</button>' +
+      // 2026-12-25 담임목사: "지출결의서와 재정보고서를 각각 뽑을 수 있도록" → 어느 화면에서나 따로 · 한꺼번에
+      btns = '<button class="btn btn-solid wk-print" id="wkPrintPet" title="지출결의서와 영수증만 세로 A4로 인쇄">🖨 지출결의서 인쇄</button>' +
+        '<button class="btn btn-line" id="wkPrint" title="주간 재정보고서와 헌금 내역서만 가로 A4로 인쇄">🖨 재정보고서 인쇄</button>';
+    }
+    btns += '<button class="btn btn-line" id="wkPrintAll" title="재정보고서와 지출결의서·영수증을 한 번에 인쇄">📚 일괄 출력</button>';
+    if (view !== 'report') {
+      btns += (view === 'petition' ? '<button class="btn btn-line" id="wkApply" title="이 주 지출결의서 내용을 그 주 지출 전표(일반전표입력)로 넣습니다. 넣을 것을 먼저 보여 줍니다.">지출에 적용하기</button>' : '') +
         '<button class="btn btn-line" id="wkPayDone" title="이 주 결의서를 지급 완료로 적고, 고른 줄의 받는 분 · 금액 · 계좌를 재정부장님 대시보드로 보냅니다">💳 지급 완료로 적기</button>' +
         '<button class="btn btn-line" id="wkBook" title="결의서 비고의 이름으로 찾는 받는 사람 계좌(담임목사 · 원로목사 · 청원자)">받는 사람 계좌</button>';
     }
-    btns += '<button class="btn btn-line" id="wkPrintAll" title="재정보고서와 지출결의서·영수증을 한 번에 인쇄">📚 일괄 출력</button>';
     var title = { report: '주간 재정보고서', petition: '지출결의서 작성 · 인쇄', claims: '금주 청구 내역' }[view];
     main.innerHTML =
       '<div class="fin-card"><div class="wk-bar">' +
@@ -344,7 +354,7 @@ window.FinWeekly = (function () {
       '<button class="btn btn-line wk-nav" id="wkPrev" title="앞 주">◀</button>' +
       '<select id="wkSel">' + opts + '</select>' +
       '<button class="btn btn-line wk-nav" id="wkNext" title="다음 주">▶</button>' +
-      '<button class="btn btn-line" id="wkThis">이번 주</button>' + btns +
+      '<button class="btn btn-line" id="wkThis">이번 주</button><span class="wk-acts">' + btns + '</span>' +
       '</div><p class="wk-note" id="wkNote"></p><p class="wk-note" id="wkLed" style="margin-top:2px"></p></div>' +
       '<div id="wkBody"></div>' +
       '<div class="wk-scaler" id="wkScaler"' + (view === 'claims' ? ' style="position:absolute;left:-99999px;top:0;width:1200px"' : '') + '><p class="qt-loading">불러오는 중…</p></div>';
@@ -382,9 +392,10 @@ window.FinWeekly = (function () {
         var rows = petRows(X, online);
         signDraftReceipts(rows, function () { preview(); var b = main.querySelector('#wkBody'); if (b && b._wk && b._wk.rerender && view === 'petition') b._wk.rerender(); });
         if (shouldSync(X, state.sunday)) ledgerSync(X, state.sunday, rows, ledEl);
+        if (view === 'petition') paintApply(X, state.sunday, online, ledEl());
         if (!state.fill) rep = buildForm(X, fyR, rows);   // 결의서를 고치면 재정보고서 지출 칸도 따라 바뀐다
         scaler.innerHTML = '<div class="wk-doc' + (view === 'petition' ? ' wk-petv' : '') + '">' +
-          '<div class="' + (view === 'report' ? '' : (view === 'petition' ? 'wk-onlyof' : 'wk-hide')) + '"><div class="wk-sec">주간 재정보고서' + (view === 'petition' ? ' · 헌금 내역서 (가로 A4 · 「일괄 출력」에 함께 나옵니다' : ' (가로 A4') + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + rep.html + '</div>' +
+          '<div class="' + (view === 'report' ? '' : (view === 'petition' ? 'wk-onlyof' : 'wk-hide')) + '"><div class="wk-sec">주간 재정보고서' + (view === 'petition' ? ' · 헌금 내역서 (가로 A4 · 「재정보고서 인쇄」 · 「일괄 출력」에 나옵니다' : ' (가로 A4') + (state.fill ? ' · 장부 숫자 채움' : ' · 수기 작성용, 이월금만 채움') + ')</div>' + rep.html + '</div>' +
           '<div class="' + (view === 'petition' ? '' : 'wk-hide') + '"><div class="wk-sec">지출결의서 (세로 A4)</div>' + petitionPages(X, fyR, rows) + receiptPages(X, rows) + '</div>' +
           '</div>';
         docEl = scaler.querySelector('.wk-doc');
@@ -399,6 +410,19 @@ window.FinWeekly = (function () {
         claimsView(body, X, fyR, online, again);
       }
       preview();
+      // 받는 사람 계좌 장부 · 그 주 지출 전표는 화면을 먼저 그린 뒤에 읽는다(늦거나 못 읽어도 결의서는 그대로 쓴다)
+      var bv = bookState.ver;
+      loadBook().then(function () {
+        if (!scaler.isConnected || bookState.ver === bv) return;
+        preview(); var b = main.querySelector('#wkBody'); if (b && b._wk && view === 'petition') b._wk.refreshRates();
+      });
+      if (view === 'petition') loadHave(X, state.sunday).then(function () { if (scaler.isConnected) paintApply(X, state.sunday, online, ledEl()); });
+      // 인쇄는 계좌 장부를 읽은 뒤에(받는 분별 지급 내역에 계좌가 빠지지 않게). 장부가 늦으면 2.5초만 기다린다.
+      function afterBook(fn) {
+        var did = false, v = bookState.ver;
+        function go() { if (did) return; did = true; if (bookState.ver !== v && scaler.isConnected) preview(); fn(); }
+        loadBook().then(go); setTimeout(go, 2500);
+      }
       window.addEventListener('resize', fit);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       var pr = main.querySelector('#wkPrint'); if (pr) pr.onclick = function () { printPages(docEl, 'report'); };
@@ -431,10 +455,27 @@ window.FinWeekly = (function () {
       var pd = main.querySelector('#wkPayDone'); if (pd) pd.onclick = function () { payNow(pd); };
       var bk = main.querySelector('#wkBook'); if (bk) bk.onclick = function () {
         var names = petRows(X, online).map(function (r) { return r.note || ''; }).filter(Boolean);
-        withFT(function (FT) { FT.bookDialog({ extraNames: names }); });
+        // 계좌를 적으면 받는 분별 합계(화면 · 인쇄)의 계좌도 바로 바뀐다
+        withFT(function (FT) { FT.bookDialog({ extraNames: names, onSaved: function () { loadBook(true).then(function () { if (!main.isConnected) return; preview(); var b = main.querySelector('#wkBody'); if (b && b._wk) b._wk.refreshRates(); }); } }); });
       };
-      var pp = main.querySelector('#wkPrintPet'); if (pp) pp.onclick = function () { printPages(docEl, 'petition'); };
-      main.querySelector('#wkPrintAll').onclick = function () { printPages(docEl, 'all'); };
+      // 「지출에 적용하기」(2026-12-25 담임목사: "이곳에서 출력을 했다면 적용하기를 여기서 해야 합니다. 적용하면 해당 주의 지출에 이 내용이 자동으로 기입")
+      //   먼저 결의서를 저장하고(줄 열쇠가 남아야 다음에 같은 전표를 찾는다), 넣을 것을 보여 준 뒤 「적용」을 누르면 그 주 지출 전표로 들어간다.
+      //   일반전표입력의 「지출 자동 입력」과 같은 길(planWeek → applyPlan)이라 두 번 눌러도 두 번 들어가지 않는다.
+      var ap = main.querySelector('#wkApply'); if (ap) ap.onclick = function () {
+        if (!X.autoExpense) { alert('이 화면에서는 적용할 수 없습니다. 재정관리 ▸ 전표입력 ▸ 「지출 자동 입력」을 써 주세요.'); return; }
+        var b = main.querySelector('#wkBody');
+        ap.disabled = true;
+        Promise.resolve(b && b._wk ? saveNow(b) : true).then(function (ok) {
+          ap.disabled = false;
+          if (ok === false) return;   // 저장하지 못했다(알림은 이미 떴다) → 적용하지 않는다
+          X.autoExpense(state.sunday, function (n) {
+            alert('지출결의서를 ' + weekName(state.sunday) + ' 지출에 적용했습니다.\n새로 넣음 ' + n.add + '건 · 고침 ' + n.upd + '건 · 지움 ' + n.del + '건');
+            again();
+          }, { title: '지출결의서 적용하기', go: '적용', none: '이 주 지출결의서는 이미 모두 지출에 들어가 있습니다.' });
+        });
+      };
+      var pp = main.querySelector('#wkPrintPet'); if (pp) pp.onclick = function () { afterBook(function () { printPages(docEl, 'petition'); }); };
+      main.querySelector('#wkPrintAll').onclick = function () { afterBook(function () { printPages(docEl, 'all'); }); };
     }).catch(function (e) {
       scaler.innerHTML = '<div class="fin-card" style="color:#A33A2A">불러오지 못했습니다: ' + esc(e.message) + '</div>';
     });
@@ -998,33 +1039,55 @@ window.FinWeekly = (function () {
   // 그 주에 넣을 것 계산(아무것도 바꾸지 않음)
   //   add: 새로 넣음 · adopt: 손으로 넣은 같은 계정 · 금액 전표와 이음 · upd: 결의서와 달라 고침 · del: 결의서에서 빠져 지움
   //   same: 이미 들어감 · skip: 손으로 고쳤거나 지워서 건드리지 않음 · other: 그 밖에 손으로 넣은 지출
+  //   planCalc: 결의서 줄(rows)과 그 주 지출 전표(have)를 견주기만 한다(서버를 부르지 않음 — 결의서 화면의 「적용」 상태 줄도 이것으로)
+  function planCalc(X, sun, online, have) {
+    var rows = petRows(X, online, sun), pre = 'wk:' + sun + '|', skip = skipSet(X);
+    var want = rows.filter(function (r) { return (Number(r.amount) || 0) > 0 && r.hang; }).map(function (r) {
+      return { link: pre + linkKey(r), date: sun, type: '지출', kind: '일반', account: r.hang, payer: r.note || '', memo: r.text || '', amount: Number(r.amount) || 0, method: '', service: '', memberKey: '' };
+    });
+    have = (have || []).slice();
+    var P = { sun: sun, add: [], adopt: [], upd: [], del: [], same: [], skip: [], other: [] };
+    have.forEach(function (v) { var l = String(v['연결'] || ''); if (l.indexOf('wkx:' + sun + '|') === 0) skip['wk:' + l.slice(4)] = 1; });
+    var tagged = {}; have.forEach(function (v) { if (String(v['연결']).indexOf(pre) === 0) tagged[v['연결']] = v; });
+    var free = have.filter(function (v) { return !v['연결']; });
+    function same(v, w) { return String(v['일자']).slice(0, 10) === w.date && v['계정'] === w.account && Number(v['금액']) === w.amount && (v['적요'] || '') === w.memo && (v['헌금자'] || '') === w.payer; }
+    want.forEach(function (w) {
+      if (skip[w.link]) { P.skip.push({ w: w }); return; }
+      var t = tagged[w.link];
+      if (t) { delete tagged[w.link]; if (same(t, w)) P.same.push({ w: w, v: t }); else P.upd.push({ w: w, v: t }); return; }
+      var i = -1; free.some(function (v, k) { if (v['계정'] === w.account && Number(v['금액']) === w.amount) { i = k; return true; } return false; });
+      if (i >= 0) { P.adopt.push({ w: w, v: free.splice(i, 1)[0] }); return; }
+      P.add.push({ w: w });
+    });
+    Object.keys(tagged).forEach(function (k) { P.del.push({ v: tagged[k] }); });
+    P.other = free;
+    return P;
+  }
   function planWeek(X, sun) {
     if (!X.call) return Promise.reject(new Error('전표를 넣을 수 없습니다.'));
     if (sun < SYNC_FROM) return Promise.reject(new Error(SYNC_FROM + ' 앞 주는 손으로 넣은 주라 자동 입력을 하지 않습니다.'));
     return X.load().then(function () { return loadOnline(X, sun); }).then(function (online) {
-      var rows = petRows(X, online, sun), pre = 'wk:' + sun + '|', skip = skipSet(X);
-      var want = rows.filter(function (r) { return (Number(r.amount) || 0) > 0 && r.hang; }).map(function (r) {
-        return { link: pre + linkKey(r), date: sun, type: '지출', kind: '일반', account: r.hang, payer: r.note || '', memo: r.text || '', amount: Number(r.amount) || 0, method: '', service: '', memberKey: '' };
-      });
       return X.call('listWeekExpenses', { from: sun, to: addDays(sun, 6) }).then(function (res) {
-        var have = res.rows || [], P = { sun: sun, add: [], adopt: [], upd: [], del: [], same: [], skip: [], other: [] };
-        have.forEach(function (v) { var l = String(v['연결'] || ''); if (l.indexOf('wkx:' + sun + '|') === 0) skip['wk:' + l.slice(4)] = 1; });
-        var tagged = {}; have.forEach(function (v) { if (String(v['연결']).indexOf(pre) === 0) tagged[v['연결']] = v; });
-        var free = have.filter(function (v) { return !v['연결']; });
-        function same(v, w) { return String(v['일자']).slice(0, 10) === w.date && v['계정'] === w.account && Number(v['금액']) === w.amount && (v['적요'] || '') === w.memo && (v['헌금자'] || '') === w.payer; }
-        want.forEach(function (w) {
-          if (skip[w.link]) { P.skip.push({ w: w }); return; }
-          var t = tagged[w.link];
-          if (t) { delete tagged[w.link]; if (same(t, w)) P.same.push({ w: w, v: t }); else P.upd.push({ w: w, v: t }); return; }
-          var i = -1; free.some(function (v, k) { if (v['계정'] === w.account && Number(v['금액']) === w.amount) { i = k; return true; } return false; });
-          if (i >= 0) { P.adopt.push({ w: w, v: free.splice(i, 1)[0] }); return; }
-          P.add.push({ w: w });
-        });
-        Object.keys(tagged).forEach(function (k) { P.del.push({ v: tagged[k] }); });
-        P.other = free;
-        return P;
+        haveState = { sun: sun, rows: res.rows || [] };
+        return planCalc(X, sun, online, res.rows || []);
       });
     });
+  }
+  // 결의서 화면: 이 주 결의서가 지출에 적용됐는지 한 줄로(2026-12-25). 그 주 지출 전표는 화면을 열 때 한 번 읽고, 고치는 동안은 그것과 견준다.
+  var haveState = { sun: '', rows: null };
+  function loadHave(X, sun) {
+    if (!X.call || sun < SYNC_FROM) { haveState = { sun: sun, rows: null }; return Promise.resolve(); }
+    return X.call('listWeekExpenses', { from: sun, to: addDays(sun, 6) }).then(function (res) { haveState = { sun: sun, rows: (res && res.rows) || [] }; }, function () { haveState = { sun: sun, rows: null }; });
+  }
+  function paintApply(X, sun, online, el) {
+    if (!el) return;
+    if (haveState.sun !== sun || !haveState.rows) { el.innerHTML = ''; return; }
+    var P = planCalc(X, sun, online, haveState.rows);
+    var todo = P.add.length + P.adopt.length + P.upd.length + P.del.length;
+    el.innerHTML = todo
+      ? '<b style="color:#C62828">아직 지출에 적용하지 않은 것이 ' + todo + '건 있습니다</b>' +
+        ' (새로 넣을 것 ' + (P.add.length + P.adopt.length) + ' · 고칠 것 ' + P.upd.length + ' · 지울 것 ' + P.del.length + ') — 출력한 뒤 「지출에 적용하기」를 누르면 그 주 지출 전표로 들어갑니다.'
+      : (P.same.length ? '이 주 지출결의서는 지출에 모두 적용되어 있습니다(전표 ' + P.same.length + '건).' : '');
   }
   // 계산한 대로 넣기
   function applyPlan(X, P) {
@@ -1071,14 +1134,51 @@ window.FinWeekly = (function () {
     return sortByOrder(rows, ordOf(X, sun), function (r) { return r.k; });   // 합계 · 집행률은 순서와 상관없다
   }
   // 재정부장 송금 안내 화면(js/fin-transfers.js)은 쓸 때 한 번 불러온다
-  function withFT(fn, onFail) {
+  function withFT(fn, onFail, quiet) {
     if (window.FinTransfers) return fn(window.FinTransfers);
     var sc = document.createElement('script');
-    sc.src = 'js/fin-transfers.js?v=20261213tr1';
-    sc.onload = function () { if (window.FinTransfers) fn(window.FinTransfers); else { alert('송금 안내 화면을 불러오지 못했습니다.'); if (onFail) onFail(); } };
-    sc.onerror = function () { alert('송금 안내 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); if (onFail) onFail(); };
+    sc.src = 'js/fin-transfers.js?v=20261225pg1';
+    sc.onload = function () { if (window.FinTransfers) fn(window.FinTransfers); else { if (!quiet) alert('송금 안내 화면을 불러오지 못했습니다.'); if (onFail) onFail(); } };
+    sc.onerror = function () { if (!quiet) alert('송금 안내 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); if (onFail) onFail(); };
     document.body.appendChild(sc);
   }
+  // =====================================================================
+  //  받는 분별 지급 합계 (2026-12-25 담임목사: "지출결의서에서 각 지출되는 곳의 합계를 계좌와 함께 적어 주세요.
+  //   담임목사, 신은주, 김보라 등 각자에게 지급할 내역")
+  //   받는 분 = 온라인 청원은 청원 계좌의 예금주(없으면 청원자), 직접 · 정기 줄은 비고. 「지급 완료로 적기」 창과 같은 규칙이다.
+  //   계좌 = 청원에 적힌 계좌 → 받는 사람 계좌 장부(fin_payee_book, 비고 이름 · 마지막 낱말로 찾음). 장부는 화면을 열 때 읽는다.
+  //   결의서 화면 표 아래와 인쇄한 결의서 마지막 쪽(예전 「지급 계좌」 자리)에 같은 내용이 나온다.
+  // =====================================================================
+  var bookState = { list: [], find: null, p: null, t: 0, ver: 0 };
+  function loadBook(force) {
+    if (!force && bookState.p && Date.now() - bookState.t < 120000) return bookState.p;
+    bookState.t = Date.now();
+    return (bookState.p = new Promise(function (done) {
+      withFT(function (FT) {
+        bookState.find = FT._findBook || null;
+        if (!FT.loadBook) { done(bookState.list); return; }
+        FT.loadBook().then(function (b) { bookState.list = b || []; bookState.ver++; done(bookState.list); }, function () { done(bookState.list); });
+      }, function () { done(bookState.list); }, true);
+    }));
+  }
+  function nrm(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function dig(s) { return String(s || '').replace(/[^0-9]/g, ''); }
+  function payGroups(rows) {
+    var by = {}, out = [];
+    (rows || []).forEach(function (r) {
+      var amt = Number(r.amount) || 0; if (amt <= 0) return;
+      var on = /^o:/.test(r.src || '');
+      var name = nrm(on ? (r.payHolder || r.who || r.note) : r.note);
+      var b = (name && bookState.find) ? bookState.find(bookState.list, name) : null;
+      var key = b ? b.name : name;
+      var g = by[key]; if (!g) { g = by[key] = { name: key, n: 0, sum: 0, items: [], accts: [] }; out.push(g); }
+      g.n++; g.sum += amt; g.items.push(r);
+      var a = (on && r.payBank && dig(r.payAcct)) ? { bank: r.payBank, no: r.payAcct, holder: r.payHolder || '' } : (b ? { bank: b.bank, no: b.account_no, holder: b.holder || '' } : null);
+      if (a && !g.accts.some(function (x) { return dig(x.no) === dig(a.no); })) g.accts.push(a);
+    });
+    return out;
+  }
+  function acctText(a) { return a.bank + ' ' + a.no + (a.holder ? ' (예금주 ' + a.holder + ')' : ''); }
   // 영수증은 청원자와 재정 담당자만 — 저장소 워커의 서명 주소로 바꿔서 보인다(js/upload.js)
   function signRows(rows) { return (window.ChurchUpload && window.ChurchUpload.signReceiptRows) ? window.ChurchUpload.signReceiptRows(rows).catch(function () { return rows; }) : Promise.resolve(rows); }
   // 온라인 청원 읽기(표가 아직 없으면 빈 목록)
@@ -1199,15 +1299,17 @@ window.FinWeekly = (function () {
     box.innerHTML = dl.html +
       (hasReg ? '' : '<div class="wk-pends">' + fyNow + '년도 정기 지출이 아직 없습니다. 지난 회기의 정기 지출을 이월하거나 새로 등록하세요. <button class="btn btn-line" data-goto="regular" style="padding:3px 10px;font-size:.8rem;margin-left:6px">정기 지출 등록 · 이월</button></div>') +
       '<div class="fin-card wk-pe"><div class="wk-pe-h"><b>지출결의서 작성 · ' + dt(sun).getFullYear() + '년 ' + weekName(sun) + '</b>' +
-      '<span><button class="btn btn-line" id="wkHistBtn" style="padding:2px 10px;font-size:.78rem;margin-right:8px" title="이 결의서를 누가 언제 어떻게 고쳤는지">고친 기록</button><span class="wk-st">' + (savedAt ? '저장됨 ' + esc(savedAt) : '정기 청구로 채운 상태 — 고치면 저절로 저장됩니다') + '</span></span></div>' +
+      '<span><button class="btn btn-solid" data-savenow style="padding:3px 14px;font-size:.84rem;margin-right:6px" title="고친 내용을 지금 바로 저장합니다">저장하기</button><button class="btn btn-line" id="wkHistBtn" style="padding:2px 10px;font-size:.78rem;margin-right:8px" title="이 결의서를 누가 언제 어떻게 고쳤는지">고친 기록</button><span class="wk-st">' + (savedAt ? '저장됨 ' + esc(savedAt) : '정기 청구로 채운 상태 — 고치면 저절로 저장됩니다') + '</span></span></div>' +
       (pend ? '<div class="wk-pends"><b>확인 기다리는 청원 ' + online.pending.length + '건</b> — 확인하면 그 주 결의서에 들어갑니다. <button class="btn btn-line" data-goto="claims" style="padding:3px 10px;font-size:.8rem;margin-left:6px">금주 청구 내역에서 보기</button></div>' : '') +
       (online.missing ? '<p class="wk-note">온라인 청원 표가 아직 없습니다(데이터베이스 준비 전). 정기 청구와 직접 적은 줄만 나옵니다.</p>' : '') +
       '<div style="overflow:auto"><table class="fin-table wk-pet-ed"><thead><tr><th style="width:58px" title="끌거나 ▲▼ 로 순서 바꾸기">순서</th><th style="width:120px">관</th><th style="width:170px">항(예산 계정)</th><th>지출내역</th><th style="width:110px" class="num">금액</th><th style="width:120px">비고</th><th style="width:150px">예산 집행률</th><th style="width:34px"></th></tr></thead><tbody>' +
       bodyRows + '</tbody><tfoot><tr><td colspan="4" style="text-align:right"><b>합계</b></td><td class="num"><b id="wkPetSum"></b></td><td colspan="3"></td></tr></tfoot></table></div>' +
       '<div class="wk-rm" id="wkPetRm"></div>' +
+      '<div class="wk-pg" id="wkPayG"></div>' +
       '<div class="wk-pe-b"><button class="btn btn-line" id="wkAdd">+ 줄 더하기</button><button class="btn btn-line" id="wkRefill">정기 청구로 다시 채우기</button>' +
+      '<button class="btn btn-solid" data-savenow title="고친 내용을 지금 바로 저장합니다">저장하기</button>' +
       (chairSeal(X) ? '' : '<span class="wk-note" style="margin:0;color:#C62828">당회장 도장 그림이 아직 없습니다 — 재정관리 ▸ 설정 ▸ 「당회장 도장」에서 올려 주세요.</span>') +
-      '<span class="wk-note" style="margin:0">관·항은 2027 예산 계정에서 고릅니다. 집행률 = (회계연도 장부 지출 + 이 결의서) ÷ 연 예산. 고친 내용은 저절로 저장됩니다.</span></div></div>';
+      '<span class="wk-note" style="margin:0">관·항은 2027 예산 계정에서 고릅니다. 집행률 = (회계연도 장부 지출 + 이 결의서) ÷ 연 예산. 고친 내용은 저절로 저장되고, 「저장하기」를 누르면 바로 저장합니다.</span></div></div>';
 
     function refreshRates() {
       var all = petRows(X, online), rt = rates(X, fyR, all), sum = 0;
@@ -1220,12 +1322,38 @@ window.FinWeekly = (function () {
         var w = Math.min(100, o.rate || 0);
         td.innerHTML = '<span class="wk-rt' + (o.rate > 100 ? ' over' : '') + '"><i style="width:' + w + '%"></i><b>' + pct(o.rate) + '</b></span><small>' + won(o.spent + o.pet) + ' / ' + won(o.budget) + '</small>';
       });
+      // 받는 분별 지급 합계(계좌와 함께) — 금액 · 비고를 고치면 바로 따라 바뀐다
+      var pg = box.querySelector('#wkPayG'), gs = payGroups(all);
+      if (pg) pg.innerHTML = !gs.length ? '' :
+        '<div class="wk-pg-h"><b>받는 분별 지급 합계</b><span>비고에 적은 이름으로 묶습니다. 계좌는 청원 계좌 · 「받는 사람 계좌」 장부에서 찾습니다.</span></div>' +
+        '<div style="overflow:auto"><table class="fin-table"><thead><tr><th style="width:150px">받는 분</th><th>내역</th><th style="width:110px" class="num">합계</th><th style="width:270px">계좌</th></tr></thead><tbody>' +
+        gs.map(function (g) {
+          return '<tr><td><b>' + (g.name ? esc(g.name) : '<span class="none">받는 분을 적지 않음</span>') + '</b> <small>' + g.n + '건</small></td>' +
+            '<td class="it">' + g.items.map(function (r) { return esc(r.text || r.hang || '') + ' ' + won(r.amount); }).join(' · ') + '</td>' +
+            '<td class="num"><b>' + won(g.sum) + '</b></td>' +
+            '<td>' + (g.accts.length ? g.accts.map(function (a) { return esc(acctText(a)); }).join('<br>') : '<span class="none">계좌 없음</span>') + '</td></tr>';
+        }).join('') +
+        '</tbody><tfoot><tr><td colspan="2" style="text-align:right"><b>합계</b></td><td class="num"><b>' + won(sum) + '</b></td><td></td></tr></tfoot></table></div>';
     }
     // 고치면 잠시 뒤 저절로 저장한다(저장 단추 없음). 같은 box 를 다시 그려도 이벤트는 한 번만 붙인다.
     var ctx = box._wk = { rows: rows, sun: sun, X: X, dl: dl, refreshRates: refreshRates, preview: preview,
       rerender: function () { editor(box, X, fyR, online, preview, reload); }, reload: reload };
     paintHist(box, X, sun, online);
     var hb = box.querySelector('#wkHistBtn'); if (hb) hb.onclick = function () { histDialog(X, sun, online); };
+    // 「저장하기」(2026-12-25 담임목사: "저장하기 버튼이 없습니다") — 저절로 저장은 그대로 두고, 누르면 기다리지 않고 바로 저장한다
+    Array.prototype.forEach.call(box.querySelectorAll('[data-savenow]'), function (sb) {
+      sb.onclick = function () {
+        var all = box.querySelectorAll('[data-savenow]');
+        Array.prototype.forEach.call(all, function (x) { x.disabled = true; });
+        saveNow(box).then(function (ok) {
+          Array.prototype.forEach.call(box.querySelectorAll('[data-savenow]'), function (x) { x.disabled = false; });
+          if (ok === false) return;
+          var now = box.querySelector('[data-savenow]'); if (!now) return;
+          Array.prototype.forEach.call(box.querySelectorAll('[data-savenow]'), function (x) { x.textContent = ok === 'same' ? '저장되어 있습니다' : '저장했습니다'; });
+          setTimeout(function () { Array.prototype.forEach.call(box.querySelectorAll('[data-savenow]'), function (x) { x.textContent = '저장하기'; }); }, 1600);
+        });
+      };
+    });
     if (!box._wkBound) {
       box._wkBound = true;
       box.addEventListener('input', function (e) {
@@ -1475,23 +1603,44 @@ window.FinWeekly = (function () {
   // 같은 주의 저장은 한 번에 하나씩(2026-11-28). 앞 저장이 끝나기 전에 다음 저장이 나가면, 서버가 「남이 먼저 고쳤다」로 보고
   //   되돌려 버렸다(빠르게 ▲▼ 를 누를 때). 저장 중이면 기다렸다가, 끝나면 그동안 고친 최신 내용을 이어서 저장한다.
   var saving = {};
+  // 지금 바로 저장(「저장하기」 단추 · 「지출에 적용하기」 앞). 끝나면 true(고친 것이 없어 쓰지 않았으면 'same'), 저장하지 못했으면 false.
+  //   고친 것이 없고 화면이 저장본과 같으면 다시 쓰지 않는다(고친 기록에 빈 줄이 쌓이지 않게).
+  function saveNow(box) {
+    var c = box._wk; if (!c) return Promise.resolve(true);
+    if (!box._wkDirty) {
+      if (saving[c.sun]) return saving[c.sun].p;
+      if (sameAsSaved(c.X, c.sun, c.rows)) return Promise.resolve('same');
+      box._wkDirty = { sun: c.sun, rows: c.rows, X: c.X, over: ovrOf(c.X, c.sun), order: ordOf(c.X, c.sun) };
+    }
+    var st = box.querySelector('.wk-st'); if (st) st.textContent = '저장 중…';
+    return flushSave(box);
+  }
+  function sameAsSaved(X, sun, rows) {
+    try {
+      var o = JSON.parse((X.M.settings || {})['petition_' + sun] || 'null');
+      if (!o || !Array.isArray(o.rows)) return false;
+      return JSON.stringify([o.rows, o.over || {}, o.order || []]) === JSON.stringify([rows, ovrOf(X, sun), ordOf(X, sun)]);
+    } catch (e) { return false; }
+  }
+  // 돌려주는 약속: 이 저장(과 기다리던 다음 저장)이 끝나면 true, 저장하지 못했으면 false. 부르는 쪽은 안 받아도 된다.
   function flushSave(box) {
     clearTimeout(box._wkSv);
-    var d = box._wkDirty; if (!d) return;
-    if (saving[d.sun]) { saving[d.sun].again = box; return; }   // 고친 내용(_wkDirty)은 남겨 두고 앞 저장 뒤에
+    var d = box._wkDirty;
+    if (!d) { var cur = box._wk && saving[box._wk.sun]; return cur ? cur.p : Promise.resolve(true); }
+    if (saving[d.sun]) { saving[d.sun].again = box; return saving[d.sun].p; }   // 고친 내용(_wkDirty)은 남겨 두고 앞 저장 뒤에
     box._wkDirty = null;
     var lock = saving[d.sun] = {};
     var at = d.X.today() + ' ' + new Date().toTimeString().slice(0, 5);
     function next() {
       delete saving[d.sun];
-      var b = lock.again; if (b && b._wkDirty) flushSave(b);
+      var b = lock.again; return (b && b._wkDirty) ? flushSave(b) : true;
     }
-    d.X.save('petition_' + d.sun, JSON.stringify({ rows: d.rows, at: at, over: d.over || {}, order: d.order || [] })).then(function () {
+    return (lock.p = d.X.save('petition_' + d.sun, JSON.stringify({ rows: d.rows, at: at, over: d.over || {}, order: d.order || [] })).then(function () {
       var st = box.querySelector('.wk-st'); if (st && box._wk && box._wk.sun === d.sun && !box._wkDirty && !lock.again) st.textContent = '저장됨 ' + at;
       var on = state.online && state.online.sun === d.sun ? state.online.data : null;
       if (on && d.sun === state.sunday && shouldSync(d.X, d.sun)) ledgerSync(d.X, d.sun, petRows(d.X, on));
       forgetHist(d.sun); if (box._wk && box._wk.sun === d.sun) paintHist(box, d.X, d.sun, on || {});
-      next();
+      return next();
     }).catch(function (er) {
       var st = box.querySelector('.wk-st');
       if (er && er.conflict) {   // 남이 먼저 고침 → 내 것은 저장하지 않고 최신을 다시 불러온다(2026-11-25)
@@ -1500,12 +1649,12 @@ window.FinWeekly = (function () {
         if (st) st.textContent = '다른 분이 먼저 고쳐 다시 불러왔습니다';
         forgetWeek(d.sun); alert(er.message);
         if (box._wk && box._wk.reload) box._wk.reload();
-        return;
+        return false;
       }
-      if (st) st.textContent = '저장하지 못했습니다 — 다시 고치면 다시 저장합니다';
+      if (st) st.textContent = '저장하지 못했습니다 — 「저장하기」를 다시 눌러 주세요';
       alert('지출결의서를 저장하지 못했습니다: ' + er.message);
-      next();
-    });
+      return Promise.resolve(next()).then(function () { return false; });
+    }));
   }
   // 당회장 도장: 재정관리 ▸ 설정 ▸ 「당회장 도장」(app_settings.rcp_img_chair). 지출결의서 결재란 당회장 칸에 찍는다.
   function chairSeal(X) { return (X.M.settings || {}).rcp_img_chair || ''; }
@@ -1530,8 +1679,9 @@ window.FinWeekly = (function () {
   function petitionPages(X, fyR, rows) {
     var won = X.won, esc = X.esc, sun = state.sunday, sd = dt(sun);
     var rt = rates(X, fyR, rows), total = rows.reduce(function (s, r) { return s + (Number(r.amount) || 0); }, 0);
-    var pays = rows.filter(function (r) { return r.pay; });
-    var PROWS = Math.max(12, 22 - pays.length), pages = Math.max(1, Math.ceil(rows.length / PROWS)), html = '';
+    var pays = payGroups(rows);   // 받는 분마다 합계 · 계좌(2026-12-25) — 예전에는 청원 계좌가 있는 줄만 한 줄씩 적었다
+    var payLines = pays.reduce(function (a, g) { return a + Math.max(1, g.accts.length); }, 0);
+    var PROWS = Math.max(12, 22 - Math.ceil(payLines * 0.7)), pages = Math.max(1, Math.ceil(rows.length / PROWS)), html = '';
     for (var pp = 0; pp < pages; pp++) {
       var chunk = rows.slice(pp * PROWS, (pp + 1) * PROWS), last = pp === pages - 1, trs = '';
       for (var r = 0; r < PROWS; r++) {
@@ -1551,7 +1701,9 @@ window.FinWeekly = (function () {
         '<thead><tr><th>관</th><th>항</th><th>지출내역</th><th>금액</th><th>집행률</th><th>비고</th></tr></thead><tbody>' + trs +
         // 2026-11-24 담임목사: 목록의 합계는 적는다(목록 금액을 쉽게 파악). 아래 「합 계 금」만 비워 둔다(수기로 더 적을 수 있게).
         '<tr class="tot"><td colspan="3" style="text-align:center">' + (pages > 1 ? '이 쪽 소계' : '합 계') + '</td><td class="n">' + won(pageSum) + '</td><td></td><td></td></tr></tbody></table>' +
-        (last && pays.length ? '<div class="pays"><b>지급 계좌</b>' + pays.map(function (r) { return '<div><span>' + esc(r.hang) + ' · ' + esc(r.text) + ' · ' + won(r.amount) + '원</span><span>' + esc(r.pay) + '</span></div>'; }).join('') + '</div>' : '') +
+        (last && pays.length ? '<div class="pays"><b>받는 분별 지급 내역</b>' + pays.map(function (g) {
+          return '<div><span>' + (g.name ? esc(g.name) : '받는 분 미기재') + ' <i>' + g.n + '건</i></span><span class="am">' + won(g.sum) + '원</span><span class="ac">' + (g.accts.length ? g.accts.map(function (a) { return esc(acctText(a)); }).join('<br>') : '') + '</span></div>';
+        }).join('') + '</div>' : '') +
         (last ? '<div class="sumline">합 계 금 <b>&nbsp;</b> 원</div>' +
           '<div class="rtnote">집행률: 2027 예산 계정의 연 예산 대비 (회계연도 장부 지출 + 이 결의서) 비율</div>' +
           '<div class="plea">위와 같이 재정을 청원하나이다.<br>주후 ' + sd.getFullYear() + '년 ' + (sd.getMonth() + 1) + '월 ' + sd.getDate() + '일<div class="to">운평장로교회 당회장 귀하</div></div>' : '') +
