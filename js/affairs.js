@@ -7803,7 +7803,61 @@ console.log('[affairs.js] v20261125wk1');
         try { var r = document.createRange(); r.setStart(first, 0); r.setEnd(last, last.data.length); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) { }
         try { ed.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }
       }
+      // ── 화면 붙잡기 ──
+      // 쪽 나눔은 쪽 사이 간격(.pg-break-spacer)을 모두 뺐다가 다시 넣는다. 그 사이 원고 높이가 크게 줄었다 늘어나
+      // 브라우저가 스크롤 위치를 제멋대로 옮기고 제자리로 돌려놓지 않는다(엔터 한 번에 화면이 위로 튀던 원인).
+      // 커서 위쪽 글은 나눔을 다시 해도 같은 자리이므로, 하기 전 스크롤 위치를 적어 두었다가 끝나고 그대로 돌려놓는다.
+      function edScrollBox() {   // 원고를 실제로 스크롤하는 상자 — 넓은 화면은 가운데 칸, 좁은 화면은 편집창 전체
+        for (var n = ed.parentElement; n && n !== document.body; n = n.parentElement) {
+          var oy = window.getComputedStyle(n).overflowY;
+          if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1) return n;
+        }
+        return document.scrollingElement || document.documentElement;
+      }
+      function holdView(fn) {
+        var box = edScrollBox(), top = box.scrollTop, left = box.scrollLeft;
+        try { return fn(); }
+        finally { if (box.scrollTop !== top) box.scrollTop = top; if (box.scrollLeft !== left) box.scrollLeft = left; }
+      }
+      function caretLineRect() {   // 커서가 있는 '한 줄'의 화면 위치(빈 줄이면 그 줄의 <br>·문단)
+        var s = window.getSelection(); if (!s || !s.rangeCount || !s.isCollapsed) return null;
+        var r = s.getRangeAt(0), n = r.startContainer; if (!ed.contains(n)) return null;
+        var q = r.getClientRects(); if (q.length) return q[q.length - 1];
+        // 커서가 글자가 아니라 문단에 놓여 있으면(엔터 직후 새 문단 맨 앞 등) 브라우저가 줄 위치를 안 준다 → 바로 옆 글자의 줄로 잰다
+        var c = n, atEnd = false;
+        if (n.nodeType === 1) { c = n.childNodes[r.startOffset]; if (!c) { atEnd = true; c = n.lastChild; } }
+        while (c && c.nodeType === 1 && c.firstChild) c = atEnd ? c.lastChild : c.firstChild;
+        if (c && c.nodeType === 3 && c.data.length) {
+          var t = document.createRange(), k = atEnd ? c.data.length - 1 : 0;
+          t.setStart(c, k); t.setEnd(c, k + 1); q = t.getClientRects();
+          return q.length ? q[atEnd ? q.length - 1 : 0] : null;
+        }
+        var b = c && c.nodeType === 1 ? c.getBoundingClientRect() : null;
+        return b && b.height ? b : null;
+      }
+      // 커서 줄이 화면 밖으로 나갔을 때만, 그 줄이 보일 만큼만 움직인다.
+      // (예전엔 문단 전체를 화면에 넣으려 해서, 커서가 잘 보이는데도 긴 문단이면 화면이 밀려 올라갔다)
+      function keepCaretVisible() {
+        try {
+          var q = caretLineRect(); if (!q) return;
+          var box = edScrollBox(), page = box === (document.scrollingElement || document.documentElement);
+          var top = page ? 0 : box.getBoundingClientRect().top + box.clientTop, bottom = top + box.clientHeight;
+          // 좁은 화면은 위 머리띠·아래 상태바가 원고를 덮고 있으므로 그만큼 뺀다
+          var hd = ov.querySelector('.sed-hd'), hr = hd && hd.getBoundingClientRect(), sb = ov.querySelector('.sed-sb'), sr = sb && sb.getBoundingClientRect();
+          if (hr && hr.height && hr.top <= top + 1 && hr.bottom > top) top = hr.bottom;
+          if (sr && sr.height && sr.top < bottom && sr.bottom >= bottom - 1) bottom = sr.top;
+          if (q.height > bottom - top) return;
+          var pad = Math.min(q.height, (bottom - top - q.height) / 2), dy = 0;   // 나갔으면 한 줄 여유를 두고 들인다
+          if (q.top < top) dy = q.top - top - pad; else if (q.bottom > bottom) dy = q.bottom - bottom + pad;
+          if (dy) box.scrollTop += dy;
+        } catch (e) { }
+      }
       function exec(cmd, val) {
+        if (!BLOCK_CMD_RE.test(cmd)) { execNow(cmd, val); return; }
+        holdView(function () { execNow(cmd, val); });   // 제목·목록·정렬은 쪽을 다시 나누므로 화면을 붙잡고
+        keepCaretVisible();
+      }
+      function execNow(cmd, val) {
         pushUndo(); ed.focus();
         var s0 = window.getSelection();
         if (!s0 || !s0.rangeCount || !ed.contains(s0.anchorNode)) restoreSel();   // 셀렉트·팝업 등으로 선택이 빠졌으면 저장해 둔 선택으로
@@ -7912,7 +7966,8 @@ console.log('[affairs.js] v20261125wk1');
         redoStack.length = 0;
       }
       function schedPushUndo() { clearTimeout(undoT); undoT = setTimeout(pushUndo, 600); }
-      function applySnap(snap) {
+      function applySnap(snap) { holdView(function () { applySnapNow(snap); }); keepCaretVisible(); }
+      function applySnapNow(snap) {
         ed.innerHTML = snap.html;
         absorbStyleRoot();   // 스냅샷 HTML 의 줄간격·자간 래퍼를 풀어 ed 스타일로
         if (typeof wdRepaginate === 'function') wdRepaginate();
@@ -8045,6 +8100,7 @@ console.log('[affairs.js] v20261125wk1');
         }
         saveSel(); syncContent();
         if (typeof wdRepaginate === 'function') wdRepaginate();   // 여러 문단이 한 번에 들어오므로 전체 페이지 나눔 재계산
+        keepCaretVisible();
       });
       // 선택 앞뒤로 남는 글이 없으면(전체 선택이거나 원고가 비어 있으면) 붙여넣기가 원고 전체를 바꾸는 것
       function pasteReplacesAll() {
@@ -8889,7 +8945,8 @@ console.log('[affairs.js] v20261125wk1');
               if (t.normalize) t.normalize();
             });
           }
-          function repaginate(force) {
+          function repaginate(force) { return holdView(function () { return repaginateNow(force); }); }
+          function repaginateNow(force) {
             var m = metrics(), ph = m.ph, mg = m.mg;
             var pageInnerH = ph - 2 * mg;
             var startNode = null, pageEndY = mg + pageInnerH, totalPages = 1, partial = false;
@@ -8972,7 +9029,8 @@ console.log('[affairs.js] v20261125wk1');
             return true;
           }
           // Ctrl+Enter — 커서 다음의 글 전체가 다음 페이지로 넘어가도록 수동 페이지 나눔 삽입
-          function insertManualBreak() {
+          function insertManualBreak() { holdView(insertManualBreakNow); keepCaretVisible(); }
+          function insertManualBreakNow() {
             pushUndo();   // 나눔 전 상태를 undo 한 단계로
             document.execCommand('insertParagraph');   // 커서 위치에서 문단을 정확히 둘로 나눔(브라우저 기본 동작 재사용 — 서식 보존)
             var sel = window.getSelection();
@@ -9073,14 +9131,16 @@ console.log('[affairs.js] v20261125wk1');
           }
           function structuralEdit(kind) {   // kind: 'enter' | 'backspace' | 'forward'
             pushUndo();               // 편집 전(깨끗한) 상태를 undo 한 단계로
-            cleanForEdit();
-            try {
-              if (kind === 'enter') document.execCommand('insertParagraph');
-              else if (kind === 'backspace') { if (!mergeAtCaret('backspace')) document.execCommand('delete'); }   // Backspace = 앞 글자/문단 병합(서식 유지)
-              else if (!mergeAtCaret('forward')) document.execCommand('forwardDelete');                             // Delete = 뒷 글자/문단 병합(서식 유지)
-            } catch (e) { }
-            syncContent();
-            safeRepaginate(true);     // 논리 편집 결과를 다시 페이지로 나눔(동기 — 깜빡임·경쟁 없음)
+            holdView(function () {    // 간격을 뺐다 넣는 동안 화면이 튀지 않게
+              cleanForEdit();
+              try {
+                if (kind === 'enter') document.execCommand('insertParagraph');
+                else if (kind === 'backspace') { if (!mergeAtCaret('backspace')) document.execCommand('delete'); }   // Backspace = 앞 글자/문단 병합(서식 유지)
+                else if (!mergeAtCaret('forward')) document.execCommand('forwardDelete');                             // Delete = 뒷 글자/문단 병합(서식 유지)
+              } catch (e) { }
+              syncContent();
+              safeRepaginate(true);   // 논리 편집 결과를 다시 페이지로 나눔(동기 — 깜빡임·경쟁 없음)
+            });
             keepCaretVisible();
             try { ed.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }   // 미리보기·자동저장 갱신
           }
@@ -9149,22 +9209,12 @@ console.log('[affairs.js] v20261125wk1');
           try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { repaginate(true); }); } catch (e) { }
           // 원고를 입력할 때마다(디바운스) 페이지 나눔·페이지 번호를 다시 계산
           var rpgT = null;
-          // 페이지 나눔이 방금 커서 위치 바로 앞에 '간격(spacer)'을 끼워 넣으면, 화면은 그대로인데 실제 내용은 그 아래로 밀려나
-          // 마치 '글이 사라진 것처럼' 보임 — 다시 계산한 뒤 커서 위치를 화면 안으로 스크롤해 맞춰줌(내용은 그대로, 위치만 보정)
-          function keepCaretVisible() {
-            try {
-              var s = window.getSelection();
-              if (!s || !s.rangeCount) return;
-              var node = s.focusNode; if (!node) return;
-              var el = node.nodeType === 3 ? node.parentElement : node;
-              if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            } catch (e) { }
-          }
           // 한글 IME 조합 중에는 DOM을 건드리면 조합이 깨지므로 페이지 나눔을 미룸
           var composing = false;
           function runRepaginate() {
             if (composing) { clearTimeout(rpgT); rpgT = setTimeout(runRepaginate, 200); return; }   // 조합 끝날 때까지 대기
-            if (safeRepaginate()) keepCaretVisible();   // 실제로 재구성했을 때만 커서 위치 보정
+            // 페이지 나눔이 커서 바로 앞에 간격을 끼우면 커서 줄이 다음 장으로 밀려 화면에서 사라져 보인다 → 실제로 재구성했을 때만 커서 줄을 따라간다
+            if (safeRepaginate()) keepCaretVisible();
           }
           // 입력이 멈춘 뒤 다음 프레임에 페이지 나눔 — 유효하면 읽기만 하고 끝나므로 짧게 기다려도 부담 없음(워드처럼 즉각 반영)
           function schedRepaginate() { clearTimeout(rpgT); rpgT = setTimeout(function () { (window.requestAnimationFrame || window.setTimeout)(runRepaginate); }, 160); }
