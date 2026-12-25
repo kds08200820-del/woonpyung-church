@@ -4,6 +4,8 @@
 //   보는 것: 헌금전표입력 · 일반전표입력 목록의 「고침 · 누가 · 언제」 · 「고친 · 지운 기록」 · 온라인 표시(js/finance.js)
 //            지출결의서 줄마다 고친 기록 · 결의서 화면에 재정보고서 쪽 · 계정 없는 줄도 종이에(js/finance-weekly.js)
 import { JSDOM } from 'jsdom'; import fs from 'fs'; import { createRequire } from 'module';
+// 화면은 보는 사람 컴퓨터의 시각으로 적는다 → 한국 시각으로 고정(GitHub 자동 검사는 세계 표준시라 9시간 어긋났다, 2026-12-25)
+process.env.TZ = 'Asia/Seoul';
 const ROOT = process.argv[2];
 const src = f => fs.readFileSync(ROOT + '/js/' + f, 'utf8');
 // jsdom 안의 JSZip 은 비동기 차례(setImmediate 흉내)가 돌지 않아 멈춘다 → 저장소의 jszip.min.js 를 Node 쪽에서 불러 창에 넣는다
@@ -16,6 +18,7 @@ function win(body, url) {
   const w = dom.window; w.__alerts = [];
   w.confirm = () => true; w.alert = m => { w.__alerts.push(String(m)); };
   w.console.log = () => { };
+  if (!w.TextDecoder) w.TextDecoder = TextDecoder;   // 브라우저에는 다 있지만 jsdom 25 에는 없다 → .csv 를 못 읽었다
   return w;
 }
 const pad = n => String(n).padStart(2, '0');

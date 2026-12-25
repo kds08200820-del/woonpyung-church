@@ -1,12 +1,28 @@
 // 2027 예산 넣기(20261129_2300) 마이그레이션 시험 — PGlite. 교인 자료 없음(예산 계정표 + 가짜 전표 2건 + 정기 지출 예).
 //   빈 폴더에서 npm i @electric-sql/pglite@0.2 후
-//   node budget_2027.test.mjs <저장소 경로> <실행 전 budget 목록 파일(코드|이름|구분|예산;…)>
+//   node budget_2027.test.mjs <저장소 경로> [실행 전 budget 목록 파일(코드|이름|구분|예산;…)]
+//   목록 파일을 주지 않으면 바로 앞 예산 SQL(20261110_1700, 오직 3기 예산)을 가짜 DB 에 돌린 결과를 「실행 전」으로 쓴다
+//   (2026-12-25: 파일이 있어야만 돌아서 자동 검사가 11/30 부터 늘 실패했다).
 import { PGlite } from '@electric-sql/pglite';
 import fs from 'fs';
 import path from 'path';
 
 const [ROOT, BEFORE] = process.argv.slice(2);
-const before = fs.readFileSync(BEFORE, 'utf8').trim().split(';').map((p, i) => { const [code, name, atype, b] = p.split('|'); return { id: i + 1, code, name, atype, budget: Number(b) }; });
+// 오직에 없던 홈페이지 계정 7개(20261110_1700 의 3) 에 적힌 이름 · 그때 예산) — 그 SQL 이 예산만 0 으로 만든다
+const HOME_ONLY = [['2030400', '강습회', 0], ['2050600', '적십자비', 100000], ['2060300', '시설비', 10000000], ['2070300', '인쇄비', 1000000],
+  ['2070400', '신문광고비', 0], ['2090500', '당회 재정부', 500000], ['2090900', '기관선교비', 300000]];
+async function budgetBefore() {
+  if (BEFORE) return fs.readFileSync(BEFORE, 'utf8').trim().split(';').map((p) => { const [code, name, atype, b] = p.split('|'); return { code, name, atype, budget: Number(b) }; });
+  const d = new PGlite();
+  await d.exec(`create table public.budget (id bigint generated always as identity primary key, code text, name text, atype text,
+    prev_budget bigint default 0, prev_actual bigint default 0, budget bigint default 0);
+  insert into public.budget (code, name, atype, budget) values ${HOME_ONLY.map(([c, n, b]) => `('${c}', '${n}', '지출', ${b})`).join(', ')};`);
+  await d.exec(fs.readFileSync(path.join(ROOT, 'supabase/20261110_1700_budget_sync_ohjic.sql'), 'utf8'));
+  const rows = (await d.query('select code, name, atype, budget from public.budget order by id')).rows;
+  await d.close();
+  return rows.map((r) => ({ ...r, budget: Number(r.budget) }));
+}
+const before = await budgetBefore();
 const sql = fs.readFileSync(path.join(ROOT, 'supabase/20261129_2300_budget_2027.sql'), 'utf8');
 const db = new PGlite();
 let pass = 0, fail = 0;
@@ -34,6 +50,8 @@ const claims = [
 ];
 await db.exec(`insert into public.app_settings (key, value) values ('recurring_claims', ${q(JSON.stringify(claims))});`);
 
+const leafOf = (t) => before.filter((r) => r.atype === t && !/0000$/.test(r.code)).reduce((s, r) => s + r.budget, 0);
+ok('실행 전 = 2026 예산(수입 · 지출 각 1억 8천만)', leafOf('수입') === 180000000 && leafOf('지출') === 180000000, [before.length, leafOf('수입'), leafOf('지출')]);
 ok('파괴적 구문 없음', !/\b(drop|delete|truncate)\b/i.test(sql.replace(/--.*$/gm, '')));
 const nBefore = before.length;
 for (let run = 1; run <= 2; run++) {
