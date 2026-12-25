@@ -3618,19 +3618,40 @@ console.log('[affairs.js] v20261125wk1');
     var gaeyeok = iGae >= 0 ? block(iGae, iWoo >= 0 ? iWoo : (iSummary >= 0 ? iSummary : -1)).filter(function (l) { return l.trim(); }).join('\n') : '';
     var woorimal = iWoo >= 0 ? block(iWoo, iNasb >= 0 ? iNasb : (iSummary >= 0 ? iSummary : -1)).filter(function (l) { return l.trim(); }).join('\n') : '';
     var iGuide = findEq('설교 길잡이'), titleIdx = -1, title = '';
+    if (iGuide < 0) iGuide = findEq('본문이 이끄는 설교');   // 2027년 1월호부터 갈래 이름이 바뀜(설교 길잡이 → 본문이 이끄는 설교)
     if (iGuide >= 0) { for (i = iGuide + 1; i < trim.length; i++) { if (trim[i]) { titleIdx = i; title = trim[i]; break; } } }
     var iJit = findEq('본문과 설교 잇기', iGuide >= 0 ? iGuide : 0), iApply = findEq('적용', iGuide >= 0 ? iGuide : 0);
     var sermonEnd = iJit >= 0 ? iJit : (iApply >= 0 ? iApply : -1);
-    var sermonLines = titleIdx >= 0 ? block(titleIdx, sermonEnd) : [];
+    // 새 양식: 제목 아래 「본문 유형 · 중심 메시지(CMT) · 설교 형식」 안내(이름 줄 + 값 줄)는 원고에 넣지 않고 그 뒤부터 원고로 삼는다
+    var bodyFrom = titleIdx;
+    if (titleIdx >= 0) {
+      var META = { '본문 유형': 1, '중심 메시지(CMT)': 1, '중심 메시지': 1, '설교 형식': 1 }, k = titleIdx + 1;
+      while (k < trim.length) {
+        while (k < trim.length && !trim[k]) k++;
+        if (k >= trim.length || !META[trim[k]]) break;
+        k++; while (k < trim.length && !trim[k]) k++;
+        if (k < trim.length && (sermonEnd < 0 || k < sermonEnd)) { bodyFrom = k; k++; }
+      }
+    }
+    var sermonLines = titleIdx >= 0 ? block(bodyFrom, sermonEnd) : [];
     var iSunday = findEq('주일설교');   // 주일 QT에만 있는 별도 설교 블록(예화 클립 뒤)
-    var iYehwa = findEq('예화 클립'), illusLines = iYehwa >= 0 ? block(iYehwa, iSunday >= 0 ? iSunday : -1) : [];
-    function toHtml(arr) {
+    // 예화 클립은 「연결 콘텐츠」(새 양식의 책 안내 상자)나 「주일설교」 앞에서 끝난다
+    var iYehwa = findEq('예화 클립'), iLink = iYehwa >= 0 ? findEq('연결 콘텐츠', iYehwa + 1) : -1;
+    var illusEnd = (iLink >= 0 && (iSunday < 0 || iLink < iSunday)) ? iLink : (iSunday >= 0 ? iSunday : -1);
+    var illusLines = iYehwa >= 0 ? block(iYehwa, illusEnd) : [];
+    // heads: 주일설교 — 빈 줄로 나뉜 덩어리의 첫 줄이 짧은 소제목이면 <h3>, 나머지는 줄마다 한 문단
+    function toHtml(arr, heads) {
       var chunks = [], cur = [];
       arr.forEach(function (l) { if (!l.trim()) { if (cur.length) { chunks.push(cur); cur = []; } } else cur.push(l); });
       if (cur.length) chunks.push(cur);
       return chunks.map(function (c) {
         var first = c[0].trim();
-        if (/\(\s*\d+[~\-]?\d*\s*절\s*\)\s*\.?\s*$/.test(first)) { var rest = c.slice(1).join(' ').trim(); return '<h3>' + esc(first) + '</h3>' + (rest ? '<p>' + esc(rest) + '</p>' : ''); }
+        // 「대지 (6~7절)」 꼴의 짧은 줄만 소제목 — 「…하더라”(20절).」처럼 절 표시로 끝나는 보통 문단은 소제목이 아니다
+        if (first.length <= 60 && /[^.!?”"’'\s]\s*\(\s*\d+[~\-]?\d*\s*절\s*\)\s*\.?\s*$/.test(first) && !/다\s*\(\s*\d+[~\-]?\d*\s*절\s*\)\s*\.\s*$/.test(first)) { var rest = c.slice(1).join(' ').trim(); return '<h3>' + esc(first) + '</h3>' + (rest ? '<p>' + esc(rest) + '</p>' : ''); }
+        if (heads && c.length > 1) {
+          var isHead = first.length <= 40 && !/[.。”"’']$/.test(first);
+          return (isHead ? '<h3>' + esc(first) + '</h3>' : '') + c.slice(isHead ? 1 : 0).map(function (l) { return '<p>' + esc(l.trim()) + '</p>'; }).join('');
+        }
         return '<p>' + esc(c.join(' ').trim()) + '</p>';
       }).join('');
     }
@@ -3647,7 +3668,7 @@ console.log('[affairs.js] v20261125wk1');
         else { sBodyStart = si - 1; break; }          // 성구 없이 둘째 줄 → 그 줄부터 본문
       }
       var sBody = sBodyStart >= 0 ? block(sBodyStart, -1) : [];
-      if (sTitle || sBody.length) sunday = { title: sTitle, scripture: sScr, sermonHtml: toHtml(sBody) };
+      if (sTitle || sBody.length) sunday = { title: sTitle, scripture: sScr, sermonHtml: toHtml(sBody, true) };
     }
     return { date: date, scripture: scripture, gaeyeok: gaeyeok, woorimal: woorimal, title: title, sermonHtml: toHtml(sermonLines), illustration: illusLines.join('\n').trim(), sunday: sunday };
   }
