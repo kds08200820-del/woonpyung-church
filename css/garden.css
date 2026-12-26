@@ -1232,3 +1232,25 @@ body.garden .g-banner, body.garden .g-preach, body.garden .g-bcast { display: no
    표시만 끈다(js 는 그대로 — 요소가 있어도 보이지 않음). 교회 그림은 fitChurch 가 서재 없이 가운데로 맞춘다. */
 #gStudy { display: none !important; }
 @media (min-width: 1001px) { .g-rotate { left: 16px; } }
+
+/* 처음 배우기 — 새 가입자 열흘 (2026-12-27) js/garden/learn.js */
+.g-learn { margin: 0 0 14px; }
+.g-learn .g-stitle small { font-weight: 600; color: var(--g-fg2); }
+.g-learn .g-mission-m { margin-bottom: 10px; }
+.g-learn[hidden] { display: none; }
+.gl-pic { display: flex; align-items: flex-end; justify-content: center; }
+.gl-pic img { width: 100%; margin: 0; }
+.gl-xp { margin: 4px 0 0; font-size: .86rem; font-weight: 700; color: var(--g-fg2); }
+.gl-xp[hidden], .gl-acts [hidden] { display: none; }
+.gl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+.gl-acts .g-btn { min-height: 46px; flex: 1 1 100%; }
+.gl-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--g-line); }
+.gl-i { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--g-line2); color: var(--g-fg3); }
+.gl-i.is-done, .gl-i.is-now { color: var(--g-fg); }
+.gl-i.is-now .gl-name { font-weight: 800; }
+.gl-n { flex: 0 0 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 2px; font-size: .8rem; font-weight: 700; }
+.gl-i.is-done .gl-n { background: var(--g-fg); color: #fff; border-color: var(--g-fg); }
+.gl-name { flex: 1 1 auto; min-width: 0; word-break: keep-all; }
+.gl-i .g-link { min-height: 40px; margin: 0; }
+#gmLearn .g-link { border: 0; }
+.gl-mark { outline: 3px solid #C98A2B; outline-offset: 4px; }

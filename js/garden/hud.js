@@ -30,6 +30,7 @@ window.GardenHud = (function () {
 
   /* ── 토스트(한 번에 하나, 새것이 오면 교체) ── */
   var toastT = 0;
+  function learned(k) { document.dispatchEvent(new CustomEvent('g-learn', { detail: k })); }   // 처음 배우기(learn.js)에 알린다
   function toast(msg, ms) {
     var el = $('gToast'); if (!el) return;
     el.textContent = msg; el.hidden = false;
@@ -219,7 +220,7 @@ window.GardenHud = (function () {
     if (r.talent_balance != null) setTalent(r.talent_balance);
     if (r.watered && +r.gain > 0) { SCENE.floatXp(0, '+' + fmtTal(r.gain) + ' ' + H.talentLabel); SCENE.sparkle(10); toast(t('water.thanks', { n: fmtTal(r.gain) })); }
     else toast(t('water.done.msg'));
-    renderWaterBtn(); renderTodo();
+    renderWaterBtn(); renderTodo(); learned('water');
   }
   function renderRail() {
     var st = H.state || {}, g = garden(), ch = st.church || {};
@@ -455,7 +456,7 @@ window.GardenHud = (function () {
       busy = true; chk.disabled = true; box.classList.add('is-busy');
       SDK.amen(H.qtDate).then(function () {
         H.amenDone = true; H.doneKinds.qt_amen = true;
-        renderAmen(); renderQtDone(); renderTodo(); toast(t('amen.saved'));
+        renderAmen(); renderQtDone(); renderTodo(); toast(t('amen.saved')); learned('qt');
         return SDK.sync().then(applySync).catch(function () { });
       }).catch(function (e) {
         chk.disabled = false; chk.checked = false; busy = false; box.classList.remove('is-busy');
@@ -489,7 +490,7 @@ window.GardenHud = (function () {
       var sum = '<div class="g-wl-sum"><div><span>' + esc(t('wallet.earned')) + '</span><b>' + esc(fmtTal(w.earned)) + '</b></div>' +
         '<div><span>' + esc(t('wallet.spent')) + '</span><b>' + esc(fmtTal(w.spent)) + '</b></div>' +
         '<div><span>' + esc(t('wallet.month')) + '</span><b>' + esc(fmtTal(w.month)) + '</b></div></div>';
-      var rules = (w.rules || []).map(function (r) {
+      var rules = (w.rules || []).filter(function (r) { return r.kind !== 'tutorial'; }).map(function (r) {
         var v = r.kind === 'edu_done' ? t('wallet.rule.edu') : r.kind === 'ss_talent' ? t('wallet.rule.ss') : (+r.talent ? '+' + fmtTal(r.talent) + ' ' + L : '');
         if (+r.xp) v += (v ? ' · ' : '') + t('wallet.rule.xp', { n: r.xp });
         return '<li><span>' + esc(label(r.label) || r.kind) + (r.daily_cap ? ' <small>' + esc(t('wallet.cap', { n: r.daily_cap })) + '</small>' : '') + '</span><b>' + esc(v) + '</b></li>';
@@ -677,6 +678,9 @@ window.GardenHud = (function () {
       var btn = $('gObPlant'), orig = t('onboard.plant'); btn.disabled = true; btn.textContent = t('onboard.planting'); $('gObErr').hidden = true;
       SDK.setProfile({ nickname: nick, avatar_key: ob.avatar })   /* 내 모습은 키(설정값 20자, avatar.js)로 저장 — avatar_url 은 https 사진용 */
         .then(function (r) { if (r && r.ok === false) throw new Error(r.why || 'profile'); if (r && r.me && H.state) H.state.me = r.me; return SDK.setPlant(ob.species, name); })
+        .then(function (r) {   /* 처음 온 사람은 정원 자리가 아직 없다(why:sync) → 만들고 한 번 더 심는다 (2026-12-27) */
+          return r && r.why === 'sync' ? SDK.sync().then(function () { return SDK.setPlant(ob.species, name); }) : r;
+        })
         .then(function (r) {
           if (!r || r.ok === false) throw new Error((r && r.why) || 'plant');
           if (r.state) { H.state = r.state; SDK.saveState(H.state); }
@@ -1002,7 +1006,7 @@ window.GardenHud = (function () {
   function init(o) {
     I = o.i18n; SDK = o.sdk; SCENE = o.scene; t = I.t; P = o.params || {};
     I.apply(document);
-    ['gmQt', 'gmStore', 'gmPlant', 'gmShop', 'gmStorage', 'gmInvite', 'gmVisit', 'gmGuide', 'gmWeather'].forEach(function (id) { if ($(id)) bindModal(id); });
+    ['gmQt', 'gmStore', 'gmPlant', 'gmShop', 'gmStorage', 'gmInvite', 'gmVisit', 'gmGuide', 'gmLearn', 'gmWeather'].forEach(function (id) { if ($(id)) bindModal(id); });
     $('gTalentBtn').addEventListener('click', openStore);
     $('gQtOpen').addEventListener('click', function () { openQt(); });
     $('gmStoreMore').addEventListener('click', loadMore);

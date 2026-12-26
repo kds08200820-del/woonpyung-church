@@ -31,7 +31,7 @@
       if (!raw) return null;
       var s = JSON.parse(raw); s = (s && s.currentSession) ? s.currentSession : s;
       if (!s || !s.access_token || !s.user) return null;
-      return { uid: s.user.id, token: s.access_token };
+      return { uid: s.user.id, token: s.access_token, user: s.user };
     } catch (e) { return null; }
   }
   var refreshing = null;
@@ -157,6 +157,11 @@
   function adminChurchStop() { return rpc('garden_admin_church_stop', { p_church: SLUG }); }
   function history(limit, offset) { return rpc('garden_history', { p_church: SLUG, p_limit: Math.min(Math.max(+limit || 30, 1), 100), p_offset: Math.max(+offset || 0, 0) }); }
 
+  /* 처음 배우기 — 새 가입자 열흘 (20261227_0100_garden_tutorial.sql) */
+  function learn() { return rpc('garden_tutorial', { p_church: SLUG }); }
+  function learnDo(step, act) { return rpc('garden_tutorial_do', { p_church: SLUG, p_step: step, p_act: act }); }
+  function learnSet(act) { return rpc('garden_tutorial_set', { p_church: SLUG, p_act: act }); }
+
   /* ── 큐티 (dashboard.js 897 방식: 오늘 이전 최근 1건) ── */
   function qtToday(today) {
     return pub('qt_published?select=*&sermon_date=lte.' + encodeURIComponent(today) + '&order=sermon_date.desc&limit=1')
@@ -241,6 +246,7 @@
 
   window.GardenSDK = {
     init: init, slug: function () { return SLUG; }, session: sess, hasConfig: function () { return !!(SB && AK); },
+    learn: learn, learnDo: learnDo, learnSet: learnSet,
     state: state, sync: sync, setPlant: setPlant, setProfile: setProfile, history: history,
     farm: farm, farmBuy: farmBuy, farmPlant: farmPlant, farmPick: farmPick, pickFruit: pickFruit,
     notices: notices, forecast: forecast, myRegion: myRegion, visitSet: visitSet, visitList: visitList, visitView: visitView, guestbookPost: guestbookPost, guestbookHide: guestbookHide,

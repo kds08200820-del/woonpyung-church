@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=20261217del1" />
-  <link rel="stylesheet" href="css/garden.css?v=20261121st1" />
+  <link rel="stylesheet" href="css/garden.css?v=20261227nl1" />
 </head>
 <body class="garden" data-church="woonpyung">
 
@@ -85,6 +85,12 @@
         <button type="button" class="g-btn g-btn-line g-visit-b" id="gInviteBtn" aria-haspopup="dialog"><span data-i18n="invite.open"></span><span class="g-vbadge" id="gInviteBadge" hidden></span></button>
         <button type="button" class="g-btn g-btn-line g-visit-b" id="gVisitBtn" aria-haspopup="dialog" data-i18n="visit.open"></button>
       </div>
+      <!-- 처음 배우기: 새 가입자에게만 (2026-12-27 담임목사) — learn.js -->
+      <section class="g-mission g-learn" id="gLearn" hidden aria-labelledby="gLearnT">
+        <h3 class="g-stitle" id="gLearnT"><span data-i18n="learn.title"></span> <small id="gLearnN"></small></h3>
+        <p class="g-mission-m" id="gLearnM"></p>
+        <button type="button" class="g-btn g-btn-line" id="gLearnBtn" aria-haspopup="dialog" data-i18n="learn.open"></button>
+      </section>
       <div class="g-chips">
         <button type="button" class="g-pill g-pill-talent" id="gTalentBtn" aria-haspopup="dialog" data-i18n-title="talent.open"><span class="g-pill-ic" aria-hidden="true">🪙</span><b id="gTalentNum">0</b><span class="g-pill-unit" id="gTalentUnit"></span></button>
         <div class="g-chip g-chip-streak" id="gStreak" hidden><span class="g-chip-ic" aria-hidden="true">🔥</span><span id="gStreakText"></span></div>
@@ -258,6 +264,26 @@
     </div>
   </div>
 
+  <!-- 처음 배우기 (새 가입자 열흘) -->
+  <div class="g-modal" id="gmLearn" hidden>
+    <div class="g-backdrop" data-close></div>
+    <div class="g-mbox g-mbox-guide" role="dialog" aria-modal="true" aria-labelledby="gmLearnTitle">
+      <span class="g-grab" aria-hidden="true"></span>
+      <button type="button" class="g-mclose" data-close data-i18n-aria="common.close">&times;</button>
+      <div class="gd-head">
+        <div class="gd-pic gl-pic" id="glPic" aria-hidden="true"></div>
+        <div class="gd-say"><span class="g-step" id="glStep"></span><h2 class="g-mtitle" id="gmLearnTitle"></h2><p class="gd-lead" id="glLead"></p><p class="gl-xp" id="glXp" hidden></p></div>
+      </div>
+      <div class="gl-acts">
+        <button type="button" class="g-btn g-btn-primary" id="glGo" hidden></button>
+        <button type="button" class="g-btn g-btn-primary" id="glOk" data-close data-i18n="learn.ok"></button>
+        <button type="button" class="g-link" id="glSkip" data-i18n="learn.skip" hidden></button>
+        <button type="button" class="g-link" id="glStop" data-i18n="learn.stop" hidden></button>
+      </div>
+      <ol class="gl-list" id="glList"></ol>
+    </div>
+  </div>
+
   <!-- 주간 날씨 (날씨 칩을 누르면) -->
   <div class="g-modal" id="gmWeather" hidden>
     <div class="g-backdrop" data-close></div>
@@ -318,13 +344,13 @@
   <script src="js/config.js?v=20261211jwt1"></script>
   <script src="js/bulletins.js?v=20261227pub1"></script>
   <script src="js/bulletins-live.js?v=20261227pub1"></script>
-  <script src="js/layout.js?v=20261227form1"></script>
+  <script src="js/layout.js?v=20261227nl1"></script>
   <script src="js/main.js?v=20261227b1"></script>
-  <script src="js/garden/i18n.js?v=20261111m1"></script>
-  <script src="js/garden/sdk.js?v=20261025tg1"></script>
+  <script src="js/garden/i18n.js?v=20261227nl1"></script>
+  <script src="js/garden/sdk.js?v=20261227nl1"></script>
   <script src="js/garden/avatar.js?v=20261111m12"></script>
   <script src="js/garden/scene.js?v=20261121ch1"></script>
-  <script src="js/garden/hud.js?v=20261227pub1"></script>
+  <script src="js/garden/hud.js?v=20261227nl1"></script>
   <script src="js/garden/plantsim.js?v=20261024mg1"></script>
   <script src="js/garden/shop.js?v=20261024mg1"></script>
   <script src="js/garden/farm.js?v=20261025sp1"></script>
@@ -333,8 +359,10 @@
   <script src="js/garden/garden3d.js?v=20261121mn1"></script>
   <script src="js/garden/visit.js?v=20261025av1"></script>
   <script src="js/garden/guide.js?v=20261025tg1"></script>
+  <script src="js/newcomer.js?v=20261227nl1"></script>
+  <script src="js/garden/learn.js?v=20261227nl1"></script>
   <script src="js/garden/region.js?v=20261023wx1"></script>
   <script src="js/garden/weather.js?v=20261023wx1"></script>
-  <script src="js/garden/main.js?v=20261111m13"></script>
+  <script src="js/garden/main.js?v=20261227nl1"></script>
 </body>
 </html>

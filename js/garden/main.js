@@ -177,7 +177,9 @@
       // 교회(첫 화면 언덕)·지은 집 — 내 땅을 부르면 함께 받고, 아니면 따로 (서버에 기능이 없으면 조용히 숨는다)
       if (!farmP && window.GardenBuild && !M.offline) window.GardenBuild.load();
       // 안내 도우미: 하루 처음 들어올 때(밭·날씨를 받은 뒤, 첫 심기 창이 없을 때)
-      if (window.GardenGuide) Promise.all([farmP, M.wx ? null : refreshWeather()]).then(function () { window.GardenGuide.daily(); }, function () { window.GardenGuide.daily(); });
+      if (window.GardenGuide) Promise.all([farmP, M.wx ? null : refreshWeather()]).then(daily, daily);
+      // 새 가입자의 열흘 동안은 '처음 배우기'가 '오늘의 안내'를 대신한다 (2026-12-27 담임목사)
+      function daily() { (window.GardenLearn && !M.offline ? window.GardenLearn.start() : Promise.resolve(false)).then(function (on) { if (!on) window.GardenGuide.daily(); else { var b = document.getElementById('gGuideBtn'); if (b) b.hidden = false; } }); }
     });
   }
   function boot() {
@@ -195,6 +197,7 @@
     }
     if (window.GardenWeather) window.GardenWeather.init({ i18n: I, sdk: SDK, hud: HUD, region: window.GardenRegion, place: function () { var c = M.church || {}; return { lat: c.lat != null ? +c.lat : 37.09, lng: c.lng != null ? +c.lng : 126.80, name: c.name || '' }; } });
     if (window.GardenGuide) window.GardenGuide.init({ i18n: I, sdk: SDK, hud: HUD, scene: SCENE, farm: window.GardenFarm, ctx: function () { return { wx: M.wx, church: M.church, offline: M.offline }; } });
+    if (window.GardenLearn) window.GardenLearn.init({ i18n: I, sdk: SDK, hud: HUD, scene: SCENE, sync: doSync });
     if (reduceMotion()) document.documentElement.classList.add('g-reduce');
     M.bootDay = I.todayStr();
     if (/(^|[#&])access_token=/.test(location.hash || '')) { signing(); return; }

@@ -235,7 +235,9 @@
       if (liked) { myLikes.add(id); p.like_count = (p.like_count || 0) + 1; }
       else { myLikes.delete(id); p.like_count = Math.max(0, (p.like_count || 0) - 1); }
       alert("좋아요 오류: " + e.message);
+      return myLikes.has(id);
     }
+    if (!liked) window.dispatchEvent(new CustomEvent("wp-learn", { detail: "heart" }));   // 처음 배우기(js/newcomer.js)
     return myLikes.has(id);
   }
   async function loadComments(id) {

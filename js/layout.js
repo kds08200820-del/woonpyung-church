@@ -593,6 +593,12 @@
       const auth = document.createElement("script");
       auth.src = "js/auth.js?v=20260812pw";
       document.body.appendChild(auth);
+      // 처음 배우기(2026-12-27): 새로 만든 계정(또는 방금 로그인해 돌아온 때)만 부른다 — js/newcomer.js 가 다시 가린다
+      if (!window.WPLearn && !document.getElementById("gRoot") && ((cachedUser && String(cachedUser.created_at || "") >= "2026-12-26") || (!cachedUser && /(^|[#&])access_token=/.test(location.hash)))) {
+        const nl = document.createElement("script");
+        nl.src = "js/newcomer.js?v=20261227nl1";
+        document.body.appendChild(nl);
+      }
     };
     // SDK 로드 실패 시에도 버튼은 유지(클릭 시 모달은 위 핸들러가 처리)
     document.head.appendChild(sdk);
