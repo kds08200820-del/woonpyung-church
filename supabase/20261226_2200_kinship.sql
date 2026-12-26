@@ -78,11 +78,14 @@ create table if not exists public.kin_skips (
 );
 
 -- 직접 읽고 쓰는 것은 교적과 같은 기준(is_finance)
+alter table public.kin_people enable row level security;
+alter table public.kin_parents enable row level security;
+alter table public.kin_couples enable row level security;
+alter table public.kin_skips enable row level security;
 do $$
 declare t text;
 begin
   foreach t in array array['kin_people','kin_parents','kin_couples','kin_skips'] loop
-    execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on table public.%I from public, anon, authenticated', t);
     execute format('grant select, insert, update on table public.%I to authenticated', t);
     if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t and policyname = t || '_office') then
