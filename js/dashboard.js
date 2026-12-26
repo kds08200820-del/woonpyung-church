@@ -1588,7 +1588,30 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
   function loadFamily(me) {
     var el = document.getElementById('familyTree'); if (!el) return;
     if (!(window.WPF && WPF.call)) return;
-    famMembers().then(function (ms) {
+    /* 새 가계도(20261226_2200_kinship.sql). SQL 을 실행하기 전이면 옛 화면을 그린다 */
+    brFetch('rpc/my_kin_tree', { method: 'POST', body: '{}' }).then(function (d) {
+      if (!d) { el.innerHTML = ''; return; }                                    /* 준회원 */
+      if ((d.people || []).length < 2) { el.innerHTML = famCard('<p style="margin:0;font-size:.92rem;color:var(--ink-soft)">아직 이어진 가족이 없습니다.</p>'); return; }
+      return kinLoad().then(function () {
+        el.innerHTML = famCard('<div class="fam-kin"></div>');
+        var f = WPKin.fromServer(d); WPKinTree.mount(el.querySelector('.fam-kin'), f, { me: f.me, save: ['png'] });
+      });
+    }).catch(function (e) {
+      if (/PGRST202|42883|HTTP 404/.test(e.message || '')) return famOld(el, me);
+      el.innerHTML = famCard('<p style="margin:0;font-size:.92rem;color:var(--ink-soft)">가계도를 불러오지 못했습니다. 새로고침해 주세요.</p>');
+    });
+  }
+  function famCard(body) { return '<div class="form-card" style="padding:16px 18px;"><h3 style="margin:0 0 10px;color:var(--accent,#111111);font-size:1rem">우리 가족 가계도</h3>' + body + '</div>'; }
+  function kinLoad() {
+    return ['kinship-terms', 'kinship', 'kinship-tree'].reduce(function (p, n, i) {
+      return p.then(function () {
+        if ([window.WPKinTerms, window.WPKin, window.WPKinTree][i]) return;
+        return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'js/' + n + '.js?v=20261226kin1'; s.onload = ok; s.onerror = function () { s.remove(); no(new Error(n)); }; document.body.appendChild(s); });
+      });
+    }, Promise.resolve());
+  }
+  function famOld(el, me) {
+    return famMembers().then(function (ms) {
       if (!ms.length) { el.innerHTML = ''; return; }
       el.innerHTML = renderFamilyTree(ms, me);
     }).catch(function () { el.innerHTML = ''; });

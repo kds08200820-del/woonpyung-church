@@ -5,12 +5,13 @@
  *  · 아무것도 저장하거나 보내지 않는다. 그림 저장은 사용자가 단추를 눌렀을 때 그 기기에만 내려받는다.
  *  쓰는 법   var t = WPKinTree.mount(칸, { persons, relations }, { me: 구별번호, onSelect: function (id) {} });
  *            t.setMe(id) · t.setFilter('paternal') · t.fit() · t.toSVG() · t.destroy()
- *            옵션: showChon(false) · labelMode('call' 부르는 말 | 'ref' 가리키는 말) · modern(false, 2020년 자료의 대안 말)
+ *            옵션: showChon(false) · labelMode('ref' 가리키는 말 | 'call' 부르는 말) · modern(false, 2020년 자료의 대안 말)
+ *                  save(['svg','png'] 저장 단추) · maxHeight(620)
  */
 (function (root) {
   'use strict';
   var KIN = root.WPKin || (typeof require === 'function' ? require('./kinship.js') : null);
-  var W = 108, H = 54, HC = 70, MATE = 22, GAP = 18, LANE = 11, TOP = 24, PAD = 24;
+  var W = 120, H = 54, HC = 70, MATE = 22, GAP = 18, LANE = 11, TOP = 24, PAD = 24;
   var FONT = "'Pretendard Variable',Pretendard,'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif";
   function esc(s) {
     return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
@@ -20,7 +21,7 @@
   /* ── 1. 세대별 자리 잡기 ── */
   function layout(K, opt) {
     var cardH = opt && opt.showChon ? HC : H, N = [], at = new Map(), fams = new Map(), i;
-    K.persons.forEach(function (p) { var n = { i: N.length, id: p.id, name: p.name || '', y0: p.birthDate ? parseInt(p.birthDate, 10) : p.birthYear || 0, ord: p.birthOrder || 0, up: [], fam: [], mates: [], lv: 0, x: 0 }; at.set(p.id, n); N.push(n); });
+    K.persons.forEach(function (p) { var n = { i: N.length, id: p.id, name: p.name || '', g: p.gender === 'M' ? 0 : 1, y0: p.birthRank != null ? +p.birthRank : p.birthDate ? +String(p.birthDate).replace(/\D/g, '').slice(0, 8) : (p.birthYear || 0) * 1e4, ord: p.birthOrder || 0, up: [], fam: [], mates: [], lv: 0, x: 0 }; at.set(p.id, n); N.push(n); });
     var par = N.map(function () { return []; }), step = [], couples = new Map();
     function pk(a, b) { return a.i < b.i ? a.i + '-' + b.i : b.i + '-' + a.i; }
     K.relations.forEach(function (r) {
@@ -81,7 +82,7 @@
       if (n.unit) return;
       var mem = [], q = [n], seen = new Set([n]);
       while (q.length) { var x = q.shift(); mem.push(x); x.mates.forEach(function (m) { if (!seen.has(m)) { seen.add(m); q.push(m); } }); }
-      var start = mem.filter(function (m) { return m.mates.length < 2; }).sort(function (a, b) { return a.i - b.i; })[0] || mem[0], row = [], used = new Set();
+      var start = mem.filter(function (m) { return m.mates.length < 2; }).sort(function (a, b) { return a.g - b.g || a.i - b.i; })[0] || mem[0], row = [], used = new Set();
       (function walk(m) {
         if (used.has(m)) return; used.add(m); row.push(m);
         m.mates.slice().sort(function (a, b) { return a.mates.length - b.mates.length; }).forEach(walk);
@@ -109,7 +110,7 @@
         m.fam.forEach(function (f) { f.kids.forEach(function (c) { links.forEach(function (l) { if (l.f === f && l.c === c) l.via.forEach(function (d) { place(d.unit); }); }); down(c); }); });
       });
     }
-    N.filter(function (n) { return !n.up.length; }).sort(function (a, b) { return a.lv - b.lv || a.i - b.i; }).forEach(function (n) { if (n.unit.mem.every(function (m) { return !m.up.length; })) down(n); });
+    N.filter(function (n) { return !n.up.length; }).sort(function (a, b) { return a.lv - b.lv || a.y0 - b.y0 || a.i - b.i; }).forEach(function (n) { if (n.unit.mem.every(function (m) { return !m.up.length; })) down(n); });
     N.forEach(down);
 
     /* 차례 다듬기: 선이 엇갈리는 수를 줄인다 */
@@ -284,17 +285,17 @@
     return (f === 'paternal' && k.path.length === 1 && k.path[0] === 'father') || (f === 'maternal' && k.path.length === 1 && k.path[0] === 'mother') || ((f === 'husband' || f === 'wife') && k.relationClass === 'spouse');
   }
   function draw(K, L, me, opt) {
-    var kin = K.relateAll(me, { mode: opt.labelMode, modern: opt.modern }), on = L.nodes.map(function (n) { return inFilter(opt.filter, kin.get(n.id) || { path: [] }); });
+    var kin = K.relateAll(me, { mode: opt.labelMode || 'ref', modern: opt.modern }), on = L.nodes.map(function (n) { return inFilter(opt.filter, kin.get(n.id) || { path: [] }); });
     var out = '<g fill="none" stroke="#8A8A86" stroke-width="1.4" stroke-linecap="square">';
     L.lines.forEach(function (l) { out += '<path d="M' + l.x1 + ' ' + l.y1 + 'L' + l.x2 + ' ' + l.y2 + '"' + (l.who.filter(function (i) { return on[i]; }).length > 1 ? '' : ' opacity=".2"') + '/>'; });
     out += '</g>';
     L.nodes.forEach(function (n, i) {
-      var k = kin.get(n.id), self = n.id === me, lab = self ? '나' : k ? k.label : '', nm = fitText(n.name || '이름 없음', n.w - 14, 15, 11), lb = fitText(lab, n.w - 12, 13, 10.5), c = n.x + n.w / 2, sub = '';
+      var k = kin.get(n.id), self = n.id === me, lab = self ? '나' : k ? k.label : '', nm = fitText(n.name || (lab ? '' : '이름 없음'), n.w - 14, 15, 11), lb = fitText(lab, n.w - 12, 13, 10), c = n.x + n.w / 2, sub = '';
       if (opt.showChon && k && !self) sub = [k.chon ? k.chon + '촌' : '', k.relationClass === 'nonkin' && !/^사/.test(k.callLabel) ? '' : CLS[k.relationClass] || ''].filter(Boolean).join(' · ');
-      out += '<g class="wpk-node"' + (opt.live ? ' role="button" tabindex="0" aria-pressed="' + self + '" aria-label="' + esc((n.name || '이름 없음') + (lab ? ', ' + lab : '') + (self ? '' : '. 누르면 이분을 기준으로 봅니다')) + '"' : '') + (on[i] ? '' : ' opacity=".22"') + '>' +
+      out += '<g class="wpk-node"' + (opt.live ? ' role="button" tabindex="0" aria-pressed="' + self + '" aria-label="' + esc([n.name || (lab ? '' : '이름 없음'), lab].filter(Boolean).join(', ') + (self ? '' : '. 누르면 이분을 기준으로 봅니다')) + '"' : '') + (on[i] ? '' : ' opacity=".22"') + '>' +
         '<rect x="' + r1(n.x) + '" y="' + r1(n.y) + '" width="' + n.w + '" height="' + n.h + '" rx="2" fill="' + (self ? '#111111' : '#FFFFFF') + '" stroke="' + (self ? '#111111' : '#BDBCB8') + '"/>' +
-        '<text x="' + r1(c) + '" y="' + r1(n.y + (lab ? 23 : 32)) + '" font-size="' + nm.size + '" font-weight="600" fill="' + (self ? '#FFFFFF' : '#111111') + '">' + esc(nm.s) + '</text>' +
-        (lab ? '<text x="' + r1(c) + '" y="' + r1(n.y + 42) + '" font-size="' + lb.size + '" fill="' + (self ? '#FFFFFF' : '#555555') + '">' + esc(lb.s) + '</text>' : '') +
+        (!nm.s ? '' : '<text x="' + r1(c) + '" y="' + r1(n.y + (lab ? 23 : 32)) + '" font-size="' + nm.size + '" font-weight="600" fill="' + (self ? '#FFFFFF' : '#111111') + '">' + esc(nm.s) + '</text>') +
+        (lab ? '<text x="' + r1(c) + '" y="' + r1(n.y + (nm.s ? 42 : 32)) + '" font-size="' + lb.size + '" fill="' + (self ? '#FFFFFF' : '#555555') + '">' + esc(lb.s) + '</text>' : '') +
         (sub ? '<text x="' + r1(c) + '" y="' + r1(n.y + 60) + '" font-size="11" fill="#6F6E6B">' + esc(sub) + '</text>' : '') + '</g>';
     });
     return { body: out, kin: kin };
@@ -310,10 +311,10 @@
     '.wpk-bar{display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-bottom:1px solid #E6E5E1;align-items:center}' +
     '.wpk-bar button{font:inherit;font-size:.86rem;min-height:40px;min-width:40px;padding:6px 12px;border:1px solid #D9D8D5;border-radius:2px;background:#fff;color:#111;cursor:pointer}' +
     '.wpk-bar button[aria-pressed="true"]{background:#111;border-color:#111;color:#fff}.wpk-bar button:focus-visible{outline:2px solid #111;outline-offset:2px}' +
-    '.wpk-sp{flex:1 1 0}.wpk-box{height:min(66vh,620px);min-height:320px;overflow:hidden}.wpk-box svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}' +
+    '.wpk-sp{flex:1 1 0}.wpk-box{overflow:hidden}.wpk-box svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}' +
     '.wpk-node{cursor:pointer;outline:none}.wpk-node:hover rect{stroke:#111}.wpk-node:focus-visible rect{stroke:#111;stroke-width:3}.wpk-msg{padding:16px;font-size:.92rem}.wpk-err{padding:0 12px 10px;margin:0;font-size:.86rem;color:#A33A2A}.wpk-err:empty{display:none}@media(max-width:640px){.wpk-sp{flex:0 0 100%}.wpk-bar button{padding:6px 10px;font-size:.82rem}}';
   function mount(el, data, opt) {
-    opt = Object.assign({ showChon: false, labelMode: 'call', modern: false, filter: 'all', live: true }, opt);
+    opt = Object.assign({ showChon: false, labelMode: 'ref', modern: false, filter: 'all', live: true, save: ['svg', 'png'], maxHeight: 620 }, opt);
     var doc = el.ownerDocument, win = doc.defaultView, K = data && data.relate ? data : KIN.create(data), me = opt.me, view = { x: 0, y: 0, s: 1 }, off = [];
     if (!doc.getElementById('wpk-css')) { var st = doc.createElement('style'); st.id = 'wpk-css'; st.textContent = CSS; doc.head.appendChild(st); }
     if (K.check.errors.length || !K.persons.length) {
@@ -321,16 +322,19 @@
       return { ok: false, check: K.check, setMe: function () { }, setFilter: function () { }, fit: function () { }, toSVG: function () { return ''; }, destroy: function () { el.innerHTML = ''; } };
     }
     if (!K.persons.some(function (p) { return p.id === me; })) me = K.persons[0].id;
-    var L = layout(K, opt), last;
+    var L = layout(K, opt), last, first = me;
     el.innerHTML = '<div class="wpk"><div class="wpk-bar" role="toolbar" aria-label="가계도 보기"></div><p class="wpk-err" role="alert"></p><div class="wpk-box"><svg xmlns="http://www.w3.org/2000/svg" role="group" aria-label="가계도" text-anchor="middle"><g class="wpk-in"></g></svg></div></div>';
-    var bar = el.querySelector('.wpk-bar'), S = el.querySelector('svg'), IN = el.querySelector('.wpk-in'), errEl = el.querySelector('.wpk-err');
+    var bar = el.querySelector('.wpk-bar'), box = el.querySelector('.wpk-box'), S = el.querySelector('svg'), IN = el.querySelector('.wpk-in'), errEl = el.querySelector('.wpk-err');
     S.setAttribute('font-family', FONT);
     function on(t, e, f, o) { t.addEventListener(e, f, o); off.push(function () { t.removeEventListener(e, f, o); }); }
     function size() { var r = S.getBoundingClientRect(); return { w: r.width || 800, h: r.height || 500, l: r.left, t: r.top }; }
+    /* 칸 높이는 그림에 맞춘다. 그림이 위아래로 다 들어가면 세로로 미는 손짓은 화면을 넘기는 데 쓴다(휴대폰에서 갇히지 않게) */
+    function fitBox() { var vh = win.innerHeight || 800; box.style.height = Math.round(Math.max(200, Math.min(L.height * (size().w < 520 ? .86 : 1) + 8, opt.maxHeight, vh * .7))) + 'px'; }
     function apply() {
       var z = size(), m = 60;
-      view.x = Math.min(z.w - m, Math.max(m - L.width * view.s, view.x)); view.y = Math.min(z.h - m, Math.max(m - L.height * view.s, view.y));
+      view.x = Math.min(z.w - m, Math.max(m - L.width * view.s, view.x)); view.y = L.height * view.s <= z.h + 1 ? (z.h - L.height * view.s) / 2 : Math.min(z.h - m, Math.max(m - L.height * view.s, view.y));
       IN.setAttribute('transform', 'translate(' + r1(view.x) + ' ' + r1(view.y) + ') scale(' + Math.round(view.s * 1000) / 1000 + ')');
+      S.style.touchAction = L.height * view.s <= z.h + 1 ? 'pan-y' : 'none';
     }
     function node(id) { return L.nodes.filter(function (n) { return n.id === id; })[0]; }
     function minS() { var z = size(); return Math.min(1, z.w / L.width, z.h / L.height) * .98; }
@@ -340,12 +344,16 @@
     function sides() {
       var g = (K.persons.filter(function (p) { return p.id === me; })[0] || {}).gender, a = [['all', '전체'], ['paternal', '친가'], ['maternal', '외가']];
       if (g !== 'M') a.push(['husband', '시가']); if (g !== 'F') a.push(['wife', '처가']);
-      return a.concat([['inlaw', '인척'], ['sadon', '사돈']]);
+      var kin = K.relateAll(me);
+      a = a.concat([['inlaw', '인척'], ['sadon', '사돈']]).filter(function (x) {                /* 볼 분이 있는 단추만 */
+        if (x[0] === 'all') return true; var n = 0; kin.forEach(function (k) { if (k.relationClass !== 'self' && k.relationClass !== 'none' && inFilter(x[0], k)) n++; }); return n > 0;
+      });
+      return a.length > 1 ? a : [];
     }
     function paintBar() {
       var f = sides(); if (!f.some(function (x) { return x[0] === opt.filter; })) opt.filter = 'all';
       bar.innerHTML = f.map(function (x) { return '<button type="button" data-f="' + x[0] + '" aria-pressed="' + (opt.filter === x[0]) + '">' + x[1] + '</button>'; }).join('') + '<span class="wpk-sp"></span>' +
-        [['out', '−', '작게'], ['in', '+', '크게'], ['fit', '한눈에', ''], ['me', '나에게로', ''], ['svg', 'SVG 저장', ''], ['png', 'PNG 저장', '']].map(function (x) { return '<button type="button" data-a="' + x[0] + '"' + (x[2] ? ' aria-label="' + x[2] + '"' : '') + '>' + x[1] + '</button>'; }).join('');
+        [['out', '−', '작게'], ['in', '+', '크게'], ['fit', '한눈에', ''], ['me', '나에게로', ''], ['svg', opt.save.length > 1 ? 'SVG 저장' : '그림 저장', ''], ['png', opt.save.length > 1 ? 'PNG 저장' : '그림 저장', '']].filter(function (x) { return (x[0] !== 'svg' && x[0] !== 'png') || opt.save.indexOf(x[0]) >= 0; }).map(function (x) { return '<button type="button" data-a="' + x[0] + '"' + (x[2] ? ' aria-label="' + x[2] + '"' : '') + '>' + x[1] + '</button>'; }).join('');
     }
     function paint() { last = draw(K, L, me, opt); IN.innerHTML = last.body; }
     function setMe(id, focus) {
@@ -368,9 +376,9 @@
     on(bar, 'click', function (e) {
       var b = e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-a'), f = b.getAttribute('data-f'); errEl.textContent = '';
       if (f) { opt.filter = f; Array.prototype.forEach.call(bar.querySelectorAll('[data-f]'), function (x) { x.setAttribute('aria-pressed', x === b); }); paint(); }
-      else if (a === 'in') zoom(1.25); else if (a === 'out') zoom(.8); else if (a === 'fit') fit(); else if (a === 'me') home();
+      else if (a === 'in') zoom(1.25); else if (a === 'out') zoom(.8); else if (a === 'fit') fit(); else if (a === 'me') { setMe(first); home(); }
       else if (a === 'svg') save(new win.Blob([whole()], { type: 'image/svg+xml;charset=utf-8' }), '가계도.svg');
-      else if (a === 'png') { b.disabled = true; toPNG().then(function (x) { save(x, '가계도.png'); }, function () { errEl.textContent = '그림으로 저장하지 못했습니다. SVG 저장을 써 보세요.'; }).then(function () { b.disabled = false; }); }
+      else if (a === 'png') { b.disabled = true; toPNG().then(function (x) { save(x, '가계도.png'); }, function () { errEl.textContent = '그림으로 저장하지 못했습니다.' + (opt.save.indexOf('svg') >= 0 ? ' SVG 저장을 써 보세요.' : ''); }).then(function () { b.disabled = false; }); }
     });
     /* 끌어 옮기기 · 두 손가락 확대 · 누르기 */
     var pts = new Map(), moved = 0, downId = null, dist = 0;
@@ -390,8 +398,10 @@
       var x = view.x + n.x * view.s, y = view.y + n.y * view.s, w = n.w * view.s, h = n.h * view.s;
       if (x < 8) view.x += 8 - x; else if (x + w > z.w - 8) view.x -= x + w - z.w + 8; if (y < 8) view.y += 8 - y; else if (y + h > z.h - 8) view.y -= y + h - z.h + 8; apply();
     });
-    on(win, 'resize', apply);
-    paintBar(); paint(); home();
+    on(win, 'resize', function () { fitBox(); apply(); });
+    paintBar(); paint(); fitBox(); home();
+    /* 숨은 탭 안에서 그려졌으면 보일 때 자리를 다시 잡는다 */
+    if (win.ResizeObserver) { var seen = S.getBoundingClientRect().width > 0, ro = new win.ResizeObserver(function () { var w = S.getBoundingClientRect().width > 0; if (w && !seen) { fitBox(); home(); } seen = w; }); ro.observe(el); off.push(function () { ro.disconnect(); }); }
     return { ok: true, check: K.check, setMe: function (id) { setMe(id); }, getMe: function () { return me; }, setFilter: function (f) { opt.filter = f; paintBar(); paint(); }, fit: fit, home: home, toSVG: whole, toPNG: toPNG, destroy: function () { off.forEach(function (f) { f(); }); el.innerHTML = ''; } };
   }
 

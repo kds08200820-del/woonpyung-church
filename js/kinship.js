@@ -13,6 +13,7 @@
  *  @property {'M'|'F'|null} [gender]     비면 배우자의 성별로 미루고, 그래도 모르면 넓은 말을 쓴다
  *  @property {number} [birthYear]        손위 · 손아래를 가리는 데 쓴다
  *  @property {string} [birthDate]        'YYYY-MM-DD'. 있으면 같은 해 형제도 가린다
+ *  @property {number} [birthRank]        생년 대신 쓰는 「태어난 차례」(작을수록 먼저, 같은 날이면 같은 수). 서버가 날짜를 보내지 않을 때 쓴다
  *  @property {number} [birthOrder]       같은 부모의 형제 가운데 몇째인지(쌍둥이, 생년을 모를 때)
  *  @property {boolean} [isDeceased]
  *  @property {boolean} [married]         혼인한 적이 있는지. 비면 부부 연결이 있는지로 본다
@@ -134,7 +135,7 @@
 
     function build() {
       data.persons.forEach(function (p) {
-        P.set(p.id, { id: p.id, name: p.name || '', g: p.gender || null, year: year(p), date: /^\d{4}-\d{2}-\d{2}/.test(p.birthDate || '') ? p.birthDate.slice(0, 10) : null, order: p.birthOrder == null ? null : +p.birthOrder, dead: !!p.isDeceased, married: typeof p.married === 'boolean' ? p.married : null, up: [], down: [], sp: [] });
+        P.set(p.id, { id: p.id, name: p.name || '', g: p.gender || null, year: year(p), rank: p.birthRank == null ? null : +p.birthRank, date: /^\d{4}-\d{2}-\d{2}/.test(p.birthDate || '') ? p.birthDate.slice(0, 10) : null, order: p.birthOrder == null ? null : +p.birthOrder, dead: !!p.isDeceased, married: typeof p.married === 'boolean' ? p.married : null, up: [], down: [], sp: [] });
       });
       var sp = [], done = new Set();
       data.relations.forEach(function (r, i) {
@@ -169,7 +170,7 @@
         var p = s[0], c = s[1];
         if (c.up.indexOf(p) >= 0 || c.up.some(function (u) { return p.sp.some(function (x) { return x.to === u; }); })) return;
         var mate = c.up.filter(function (u) { return !u.g || !p.g || u.g !== p.g; })[0] || c.up[0];
-        if (!mate) { mate = { id: { ghost: i }, ghost: true, name: '', g: flip(p.g), year: null, date: null, order: null, dead: true, married: true, up: [], down: [c], sp: [] }; c.up.push(mate); }
+        if (!mate) { mate = { id: { ghost: i }, ghost: true, name: '', g: flip(p.g), year: null, rank: null, date: null, order: null, dead: true, married: true, up: [], down: [c], sp: [] }; c.up.push(mate); }
         wed({ a: p, b: mate, active: true });
       });
       /* 성별이 비면 배우자의 성별로 미룬다 */
@@ -177,10 +178,15 @@
     }
 
     function isMarried(p) { return p.married != null ? p.married : p.sp.length > 0; }
-    function cmpYear(a, b) { return a.year && b.year ? (a.year < b.year ? 'older' : a.year > b.year ? 'younger' : 'same') : '?'; }
+    function cmpYear(a, b) {
+      if (a.rank != null && b.rank != null) return a.rank < b.rank ? 'older' : a.rank > b.rank ? 'younger' : 'same';
+      if (a.date && b.date) return a.date < b.date ? 'older' : a.date > b.date ? 'younger' : 'same';
+      return a.year && b.year ? (a.year < b.year ? 'older' : a.year > b.year ? 'younger' : 'same') : '?';
+    }
     function sameParents(a, b) { return a.up.length === b.up.length && a.up.every(function (u) { return b.up.indexOf(u) >= 0; }); }
     /** b 에 견준 a 의 손위 · 손아래. 모르면 '?' */
     function cmpSib(a, b) {
+      if (a.rank != null && b.rank != null && a.rank !== b.rank) return a.rank < b.rank ? 'older' : 'younger';
       if (a.date && b.date && a.date !== b.date) return a.date < b.date ? 'older' : 'younger';
       if (a.year && b.year && a.year !== b.year) return a.year < b.year ? 'older' : 'younger';
       if (a.order != null && b.order != null && a.order !== b.order && sameParents(a, b)) return a.order < b.order ? 'older' : 'younger';
@@ -459,7 +465,18 @@
     return { check: check, persons: data.persons || [], relations: data.relations || [], relate: relate, relateAll: relateAll, label: function (a, b, o) { return P.has(a) && P.has(b) ? labelOf(a, b, o) : ''; } };
   }
 
-  var api = { create: create, validate: validate, chonWord: chonWord };
+  /** 서버(my_kin_tree)가 보내는 묶음을 이 셈의 꼴로 바꾼다. 날짜는 오지 않고 태어난 차례(r)만 온다 */
+  function fromServer(d) {
+    d = d || {};
+    return {
+      me: d.me,
+      persons: (d.people || []).map(function (p) { var o = { id: p.n, name: p.name || '', gender: p.sex || null }; if (p.r != null) o.birthRank = p.r; if (p.o != null) o.birthOrder = p.o; if (p.m) o.married = true; return o; }),
+      relations: (d.couples || []).map(function (c) { return { type: 'SPOUSE', personA: c.a, personB: c.b }; })
+        .concat((d.parents || []).map(function (l) { return { type: 'PARENT_CHILD', parentId: l.p, childId: l.c, subtype: l.k === 's' ? 'step' : l.k === 'a' ? 'adoptive' : 'biological' }; }))
+    };
+  }
+
+  var api = { fromServer: fromServer, create: create, validate: validate, chonWord: chonWord };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.WPKin = api;
 })(typeof window !== 'undefined' ? window : globalThis);

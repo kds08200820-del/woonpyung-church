@@ -8,7 +8,7 @@
  *  비어 있어 아무것도 안 열린다). 그래서 화면 안에서는 항상 rid(=교적ID,
  *  없으면 불러온 순번)로 사람을 찾는다.
  */
-console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · 식탁교제 담당 · 재정부장 · 교사 · 오직 교적처럼: 홈 · 성도관리 · 출석 · 심방 · 가계도 · 권한 관리)');
+console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · 식탁교제 담당 · 재정부장 · 교사 · 오직 교적처럼: 홈 · 성도관리 · 출석 · 심방 · 가족관계 · 가계도 · 권한 관리)');
 
 (function () {
   var root = document.getElementById('gjRoot');
@@ -39,13 +39,14 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
   function render() {
     var X = window.GJX && GJX.ext;   // js/gyojeok-ohjic.js (오직 교적처럼) 가 있으면 홈·출석·심방 탭을 더한다
     if (!X && (tab === 'home' || tab === 'attend' || tab === 'visit')) tab = 'members';
-    root.innerHTML = '<div class="fin-tabs">' + (X ? '<button data-t="home">홈</button>' : '') + '<button data-t="members">성도관리</button>' + (X ? '<button data-t="attend">출석</button><button data-t="visit">심방</button>' : '') + '<button data-t="family">가계도</button><button data-t="access">권한 관리</button></div><div id="gjPanel"></div>';
+    root.innerHTML = '<div class="fin-tabs">' + (X ? '<button data-t="home">홈</button>' : '') + '<button data-t="members">성도관리</button>' + (X ? '<button data-t="attend">출석</button><button data-t="visit">심방</button>' : '') + '<button data-t="family">가족관계</button><button data-t="kin">가계도</button><button data-t="access">권한 관리</button></div><div id="gjPanel"></div>';
     Array.prototype.forEach.call(root.querySelectorAll('.fin-tabs button'), function (b) {
       if (b.dataset.t === tab) b.classList.add('active');
       b.onclick = function () { tab = b.dataset.t; render(); };
     });
     var p = document.getElementById('gjPanel');
     if (tab === 'access') renderAccess(p); else if (tab === 'family') renderFamily(p);
+    else if (tab === 'kin') { if (window.WPKinAdmin) WPKinAdmin.mount(p); else p.innerHTML = msgCard('가계도', '새로고침해 주세요.'); }   // js/kinship-admin.js
     else if (X && tab === 'home') X.home(p); else if (X && tab === 'attend') X.attend(p); else if (X && tab === 'visit') X.visit(p);
     else renderMembers(p);
   }
@@ -852,7 +853,7 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
     load();
   }
 
-  /* ── 가족관계: 드래그 가계도 구성 ── */
+  /* ── 가족관계: 드래그로 가정 구성 ── */
   function renderFamily(panel) {
     var REL = ['세대주', '배우자', '부', '모', '조부', '조모', '장남', '차남', '삼남', '아들', '장녀', '차녀', '삼녀', '딸', '자녀', '형제', '자매', '손자', '손녀', '사위', '며느리', '기타'];
     var ORD = {}; REL.forEach(function (r, i) { ORD[r] = i + 1; });
@@ -940,7 +941,7 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
     }
     function rightHTML() {
       if (!activeHead) {
-        return '<div id="fam_canvas" style="border:2px dashed #D9D8D5;border-radius:2px;padding:34px 16px;text-align:center;color:#A7A6A3;font-size:.9rem;min-height:160px;display:flex;align-items:center;justify-content:center">이름을 여기로 <b style="margin:0 4px">드래그</b>하면 그 사람이 <b style="margin:0 4px">세대주</b>가 되어 가계도가 시작됩니다.<br>또는 왼쪽 <b style="margin:0 4px">‘세대주’</b> 탭에서 가정을 선택하세요.</div>';
+        return '<div id="fam_canvas" style="border:2px dashed #D9D8D5;border-radius:2px;padding:34px 16px;text-align:center;color:#A7A6A3;font-size:.9rem;min-height:160px;display:flex;align-items:center;justify-content:center">이름을 여기로 <b style="margin:0 4px">드래그</b>하면 그 사람이 <b style="margin:0 4px">세대주</b>가 되어 가정이 시작됩니다.<br>또는 왼쪽 <b style="margin:0 4px">‘세대주’</b> 탭에서 가정을 선택하세요.</div>';
       }
       var fam = familyOf(activeHead);
       var headM = byName(fam, activeHead);
@@ -984,8 +985,8 @@ console.log('[gyojeok.js] v20261224mus1 (권한 관리에 성가곡 선정 · �
     function draw() {
       var ch = changes().length;
       panel.innerHTML =
-        '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px"><b>가계도</b><span style="display:flex;gap:10px;align-items:center"><span class="fin-msg" id="fam_msg" style="font-size:.84rem"></span><button class="btn btn-solid" id="fam_save">💾 저장하기' + (ch ? ' (' + ch + ')' : '') + '</button><button class="btn btn-line" id="fam_revert">되돌리기</button></span></div>' +
-        '<p style="color:var(--ink-soft);font-size:.83rem;margin:0 0 12px">왼쪽 <b>이름/세대주</b> 탭에서 사람을 골라 오른쪽으로 <b>드래그</b>합니다. 빈 칸에 놓으면 <b>세대주</b>가 되어 가계도가 시작되고, 가정이 열린 뒤 이름을 놓으면 그 가정에 <b>관계</b>로 추가됩니다. 다 한 뒤 <b>저장하기</b>를 누르면 모두에게 반영됩니다.</p>' +
+        '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px"><b>가족관계</b><span style="display:flex;gap:10px;align-items:center"><span class="fin-msg" id="fam_msg" style="font-size:.84rem"></span><button class="btn btn-solid" id="fam_save">💾 저장하기' + (ch ? ' (' + ch + ')' : '') + '</button><button class="btn btn-line" id="fam_revert">되돌리기</button></span></div>' +
+        '<p style="color:var(--ink-soft);font-size:.83rem;margin:0 0 12px">왼쪽 <b>이름/세대주</b> 탭에서 사람을 골라 오른쪽으로 <b>드래그</b>합니다. 빈 칸에 놓으면 <b>세대주</b>가 되어 가정이 시작되고, 가정이 열린 뒤 이름을 놓으면 그 가정에 <b>관계</b>로 추가됩니다. 다 한 뒤 <b>저장하기</b>를 누르면 모두에게 반영됩니다.</p>' +
         '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">' +
         '<div style="flex:0 0 280px;max-width:100%">' +
         '<div style="display:flex;gap:4px;margin-bottom:8px"><button class="fam-tab btn ' + (leftTab === 'name' ? 'btn-solid' : 'btn-line') + '" data-tab="name" style="flex:1;padding:6px 0;font-size:.84rem">이름</button><button class="fam-tab btn ' + (leftTab === 'head' ? 'btn-solid' : 'btn-line') + '" data-tab="head" style="flex:1;padding:6px 0;font-size:.84rem">세대주</button></div>' +

@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>가계도 시험 화면(가짜 가족)</title>
   <!-- 시험용. 모두 지어낸 가족이며 다른 화면에서 이어 주지 않는다. 로컬 서버로 열어 본다.
-       ?me=c1  기준 인물 · ?chon=1 촌수 보이기 · ?label=ref 가리키는 말 · ?modern=1 2020년 대안 말 · ?small=1 작은 가족 -->
+       ?me=c1  기준 인물 · ?chon=1 촌수 보이기 · ?label=call 부르는 말 · ?modern=1 2020년 대안 말 · ?small=1 작은 가족 -->
   <link rel="stylesheet" href="../../css/style.css" />
 </head>
 <body>
@@ -21,7 +21,7 @@
     import { family } from './kinship_family.mjs';
     const q = new URLSearchParams(location.search), small = ['m1', 'm2', 'g1', 'g2', 'f1', 'f1w', 'f2', 'f2w', 'f3', 'f3h', 'u1', 'u1w', 'c1', 'c1w', 'c2', 'k1', 'k2', 'kc', 'e1', 'e2', 'x1'];
     const data = !q.get('small') ? family : { persons: family.persons.filter((p) => small.includes(p.id)), relations: family.relations.filter((r) => [r.parentId || r.personA, r.childId || r.personB].every((i) => small.includes(i))) };
-    window.tree = WPKinTree.mount(document.getElementById('tree'), data, { me: q.get('me') || 'c1', showChon: !!q.get('chon'), labelMode: q.get('label') || 'call', modern: !!q.get('modern') });
+    window.tree = WPKinTree.mount(document.getElementById('tree'), data, { me: q.get('me') || 'c1', showChon: !!q.get('chon'), labelMode: q.get('label') || 'ref', modern: !!q.get('modern') });
     if (q.get('fit')) window.tree.fit();
   </script>
 </body>

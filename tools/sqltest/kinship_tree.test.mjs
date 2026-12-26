@@ -49,7 +49,7 @@ console.log('2. 보이는 것과 보이지 않는 것');
 const all = TREE.svg(K, 'c1', {});
 ok(family.persons.every((p) => all.includes('>' + p.name + '<')) && all.includes('>큰아버지<'), '모든 이름과 호칭이 있음');
 const words = new Set([...all.matchAll(/>([^<]+)</g)].map((m) => m[1])), kin = K.relateAll('c1');
-ok([...words].every((w) => w === '나' || family.persons.some((p) => p.name === w) || [...kin.values()].some((k) => k.label === w)), '글자는 이름과 호칭뿐');
+ok([...words].every((w) => w === '나' || family.persons.some((p) => p.name === w) || [...kin.values()].some((k) => k.refLabel === w)), '글자는 이름과 호칭뿐');
 const secret = make([['비밀열쇠1', 'M', 1957], ['비밀열쇠2', 'F', 1983, { birthDate: '1983-04-19', note: '적어둔말' }]], [['P', '비밀열쇠1', '비밀열쇠2']]); secret.persons[0].name = '홍'; secret.persons[1].name = '홍이';
 const dom = new JSDOM('<!doctype html><body><div id="t"></div></body>', { pretendToBeVisual: true }), doc = dom.window.document, box = doc.getElementById('t');
 let v = TREE.mount(box, secret, { me: '비밀열쇠2' });
@@ -67,7 +67,7 @@ const ev = (type, o = {}) => Object.assign(new dom.window.MouseEvent(type, { bub
 ok(text('f2') === '한이남/아버지' && text('c1') === '한민수/나', '처음: ' + text('f2'));
 const place = card('f2').querySelector('rect').getAttribute('x');
 card('c1w').querySelector('rect').dispatchEvent(ev('pointerdown')); dom.window.dispatchEvent(ev('pointerup'));
-ok(text('f2') === '한이남/아버님' && text('c1') === '한민수/남편' && picked[0] === 'c1w', '아내를 누르면 모두 다시 셈: ' + text('f2') + ', ' + text('c1'));
+ok(text('f2') === '한이남/시아버지' && text('c1') === '한민수/남편' && picked[0] === 'c1w', '아내를 누르면 모두 다시 셈: ' + text('f2') + ', ' + text('c1'));
 ok(card('f2').querySelector('rect').getAttribute('x') === place, '기준을 바꿔도 카드 자리는 그대로');
 ok([...box.querySelectorAll('[data-f]')].map((b) => b.textContent).join() === '전체,친가,외가,시가,인척,사돈', '아내가 기준이면 처가 대신 시가 단추');
 card('c1').querySelector('rect').dispatchEvent(ev('pointerdown')); dom.window.dispatchEvent(ev('pointermove', { clientX: 60 })); dom.window.dispatchEvent(ev('pointerup', { clientX: 60 }));
