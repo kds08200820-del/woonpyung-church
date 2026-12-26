@@ -18,7 +18,7 @@ function win(body, uid, extra = {}) {
     const r = fn && (/^(my_kin_tree|my_family|kin_)/.test(fn)) ? w.__down ? { status: 500, body: { message: 'x' } } : await kit.rpc(uid, fn, JSON.parse(o.body || '{}')) : { status: 404, body: { code: 'PGRST205', message: 'none' } };
     return { ok: r.status < 300, status: r.status, text: async () => JSON.stringify(r.body ?? null), json: async () => r.body };
   };
-  w.WPF = { token: () => 't', call: async (a) => { if (a === 'listGyojeok') return kit.list(); if (a === 'myFamily') { const r = await kit.rpc(uid, 'my_family', {}); return { members: r.body }; } if (a === 'me') return extra.me; throw new Error('404 ' + a); } };
+  w.WPF = { token: () => 't', call: async (a, b) => { if (a === 'listGyojeok') return kit.list(); if (a === 'updateGyojeok') { const F = { '세대주': 'head', '관계': 'relation', '배우자': 'spouse', '배우자매칭키': 'spouse_key', '부모세대': 'origin_head' }; for (const k in b.fields) await kit.db.query(`update public.gyojeok set ${F[k]} = $1 where id = $2`, [b.fields[k], b.id]); return { ok: true }; } if (a === 'myFamily') { const r = await kit.rpc(uid, 'my_family', {}); return { members: r.body }; } if (a === 'me') return extra.me; throw new Error('404 ' + a); } };
   return w;
 }
 const type = (w, el, v) => { el.focus(); el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
@@ -72,7 +72,7 @@ await kit.office('select public.kin_link($1,$2,$3,$4)', ['g' + H.wi, 'parent', '
 
 /* 교인 아닌 분을 자녀 · 부모로 더하기, 고치기, 끊기 */
 $('.ka-add[data-role="child"]').click(); await until(() => $('.ka-nm')); ok('자녀 더하기: 배우자의 자녀로도', /채새댁의 자녀로도/.test($('.ka-both').parentNode.textContent) && $('.ka-both').checked);
-ok('숨긴 칸은 보이지 않음', w.getComputedStyle($('.ka-outl')).display === 'none' && w.getComputedStyle($('.ka-sexl')).display === 'none');
+ok('숨긴 칸은 보이지 않음', $('.ka-outl').hidden && $('.ka-sexl').hidden && $('#ka-css').textContent.includes('.ka-dlg [hidden]{display:none!important}'));
 $('.ka-ok').click(); ok('빈칸이면 알림', /이름을/.test($('.ka-err').textContent) && !!$('.ka-ov')); type(w, $('.ka-nm'), '노바깥'); $('.ka-ok').click(); ok('목록에 없으면 고르게 함', /목록에서/.test($('.ka-dlg .ka-err').textContent));
 $('.ka-dlg').parentNode.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true })); $('.ka-ov').click(); ok('적던 중에 닫으려 하면 물음', $$('.ka-ov').length === 2 && /버릴까요/.test($$('.ka-ov')[1].textContent)); key(w, D.body, 'Escape'); ok('Esc 는 맨 위 창만 닫음', $$('.ka-ov').length === 1);
 $('.ka-out').click(); $('.ka-sex').value = 'M'; $('.ka-ok').click(); await until(() => !$('.ka-ov')); ok('교인 아닌 자녀가 이어짐', !!await until(() => cards().includes('노바깥/아들')) && /교인 아님/.test($$('.ka-col')[2].textContent), cards());
@@ -101,6 +101,17 @@ $('.ka-add[data-role="parent"]').click(); { const i = $('.ka-nm'); type(w, i, '�
 ok('모두 닫힘', !$('.ka-ov') && D.body.style.overflow === '');
 $('.ka-info').click(); $('.ka-hide').click(); $('.ka-ord').value = '2'; $('.ka-ok').click(); ok('정보: 이름 가림과 순서', !!await until(() => /형제 순서 2 · 이름 가림/.test($('.ka-one h3').textContent)));
 $('.ka-info').click(); $('.ka-hide').click(); $('.ka-ord').value = ''; $('.ka-ok').click(); await until(() => !/가림/.test($('.ka-one h3').textContent));
+/* 「가족관계」에서 이름을 누르면 가정과 가계도 */
+{ const nid = await kit.gj('노하늘', '2015-02-01', '여', { head: '노하늘', relation: '' });
+  $('[data-t="family"]').click(); await until(() => $$('.fam-chip').length > 5); const chip = (n) => $$('.fam-chip').find((x) => x.querySelector('b').textContent === n), right = () => $('#fam_right').textContent;
+  chip('노하준').click(); await until(() => $('#fam_kin .wpk')); ok('가족관계: 자녀를 누르면 그 집과 그분의 가계도', /노분가님 가정/.test(right()) && /채새댁/.test(right()) && cards().includes('노하준/나') && cards().includes('노분가/아버지'), cards());
+  chip('노분가').click(); await until(() => cards().includes('노분가/나')); ok('가족관계: 다른 이름을 누르면 가계도가 바뀜', $$('#fam_kin .wpk').length === 1 && cards().includes('노하준/아들'));
+  ok('가족관계: 열린 가정에 없는 분만 더하기', !!$('.fam-add', chip('노하늘')) && !$('.fam-add', chip('노하준')));
+  $('.fam-add', chip('노하늘')).click(); await until(() => $('#pr_rel')); $('#pr_rel').value = '차녀'; $('#pr_ok').click(); await until(() => /노하늘/.test(right())); ok('가족관계: 더해도 가계도 그림은 그대로 있음', $$('#fam_kin .wpk').length === 1 && /\(1\)/.test($('#fam_save').textContent));
+  $('#fam_save').click(); await until(() => /저장되었습니다/.test($('#fam_msg') && $('#fam_msg').textContent)); await until(() => cards().includes('노하늘/딸'));
+  ok('가족관계: 저장하면 가계도에도 이어짐(부부 모두)', /가계도에도 2건/.test($('#fam_msg').textContent) && cards().includes('노하늘/딸') && Number((await kit.db.query('select count(*) c from public.kin_parents p join public.kin_people k on k.id = p.child_id where k.gyojeok_id = $1 and p.cut_at is null', [nid])).rows[0].c) === 2, [$('#fam_msg').textContent, cards()]);
+  $('#fam_kin .ka-go2').click(); await until(() => $('.ka-one h3')); ok('가족관계: 가계도 고치기는 그분으로 열림', $('.fin-tabs .active').textContent === '가계도' && $('.ka-one h3').textContent.startsWith('노분가') && $('.ka-find input').value === '노분가'); await until(() => $('.ka-one .wpk'));
+}
 type(w, $('.ka-find input'), '<img src=x>'); ok('적은 글이 태그가 되지 않음', !$('.ka img')); ok('이모지가 없음', !/\p{Extended_Pictographic}/u.test($('.ka').textContent + js('kinship-admin.js'))); ok('사무실 화면 오류 없음', !w.__errors.length, w.__errors);
 
 /* ── 대시보드: 새 가계도 ── */

@@ -2,6 +2,9 @@
  *  · supabase/20261226_2200_kinship.sql 의 kin_* 함수만 부른다. 세대주 · 관계 · 분가(「가족관계」)는 고치지 않는다.
  *  · 그림은 js/kinship-terms.js · kinship.js · kinship-tree.js 가 그린다. 그분이 대시보드에서 볼 것과 같은 묶음이다.
  *  WPKinAdmin.mount(칸)
+ *  WPKinAdmin.show(칸, 'g12', 이름)   그분의 가계도 그림만(「가족관계」 오른쪽)
+ *  WPKinAdmin.open('g12', 이름)       「가계도」 탭을 그분으로 연다
+ *  WPKinAdmin.follow([교적ID …])      방금 고친 분들의 분명한 관계(교적에서 채우기와 같은 규칙)를 가계도에 잇는다 → 이은 수
  */
 (function () {
   'use strict';
@@ -124,8 +127,32 @@
     return { recheck: recheck };
   }
 
+  function css() { if (!document.getElementById('ka-css')) { var st = document.createElement('style'); st.id = 'ka-css'; st.textContent = CSS; document.head.appendChild(st); } }
+  var want = null;
+  function openTab(ref, name) { want = { ref: ref, name: name }; if (window.GJX && GJX.go) GJX.go('kin'); }
+  /* 그림만. 같은 칸에 다시 부르면 앞 그림을 치우고, 늦게 온 앞 답은 버린다 */
+  function show(box, ref, name) {
+    css(); var my = box._kaTurn = (box._kaTurn || 0) + 1; if (box._kaTree) { box._kaTree.destroy(); box._kaTree = null; }
+    box.innerHTML = '<div class="ka"><div class="ka-row" style="margin-bottom:8px"><b style="flex:1 1 0;min-width:0;overflow-wrap:anywhere">' + esc(name) + '님 가계도</b><button type="button" class="btn btn-line ka-go2">가계도 고치기</button></div><div class="ka-tree"><p class="ka-sub" style="margin:0">불러오는 중…</p></div></div>';
+    function line(t) { box.querySelector('.ka-tree').innerHTML = '<p class="ka-sub" style="margin:0">' + esc(t) + '</p>'; }
+    return rpc('kin_person', { p_ref: ref }).then(function (p) {
+      if (my !== box._kaTurn) return;
+      if (!(p.tree && p.tree.people.length > 1 && window.WPKinTree)) { line('아직 이어진 가족이 없습니다.'); return; }
+      var d = WPKin.fromServer(p.tree), t = box.querySelector('.ka-tree'); t.innerHTML = ''; box._kaTree = WPKinTree.mount(t, d, { me: d.me });
+    }, function (e) { if (my === box._kaTurn) line(e.message); });
+  }
+  function follow(ids) {
+    var on = {}; ids.forEach(function (i) { on[String(i)] = 1; });
+    return rpc('kin_fill_preview').then(function (r) {
+      var list = r.sure.filter(function (x) { return on[String(x.a)] || on[String(x.b)]; }), n = 0, last = null;
+      return list.reduce(function (p, x) {
+        return p.then(function () { return rpc('kin_link', { p_a: 'g' + x.a, p_role: x.what === 'couple' ? 'spouse' : 'child', p_b: 'g' + x.b, p_kind: x.what === 'couple' ? 'married' : 'birth', p_year: null }).then(function () { n++; }, function (e) { last = e; }); });   // 하나가 막혀도 나머지는 잇는다
+      }, Promise.resolve()).then(function () { if (!n && last) throw last; return n; });
+    });
+  }
+
   function mount(panel) {
-    if (!document.getElementById('ka-css')) { var st = document.createElement('style'); st.id = 'ka-css'; st.textContent = CSS; document.head.appendChild(st); }
+    css();
     var people = [], others = [], cur = null, tree = null, turn = 0;
     panel.innerHTML = '<p class="qt-loading">불러오는 중…</p>';
     function gone() { return !panel.isConnected || !panel.querySelector('.ka'); }
@@ -145,6 +172,7 @@
       picker(panel.querySelector('.ka-find'), all, function (p) { panel.querySelector('.ka-find input').value = p.name; open(p.ref); }, true);
       panel.querySelector('.ka-new').onclick = function () { info(null); };
       panel.querySelector('.ka-fill').onclick = fill;
+      if (want) { var w = want; want = null; panel.querySelector('.ka-find input').value = w.name; open(w.ref); }
     }
     function open(ref) {
       var my = ++turn, box = panel.querySelector('.ka-one');
@@ -278,5 +306,5 @@
       look();
     }
   }
-  window.WPKinAdmin = { mount: mount };
+  window.WPKinAdmin = { mount: mount, show: show, open: openTab, follow: follow };
 })();

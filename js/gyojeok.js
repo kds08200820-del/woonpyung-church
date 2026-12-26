@@ -858,7 +858,21 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
     var REL = ['세대주', '배우자', '부', '모', '조부', '조모', '장남', '차남', '삼남', '아들', '장녀', '차녀', '삼녀', '딸', '자녀', '형제', '자매', '손자', '손녀', '사위', '며느리', '기타'];
     var ORD = {}; REL.forEach(function (r, i) { ORD[r] = i + 1; });
     var KEYS = ['세대주', '관계', '배우자', '배우자매칭키', '부모세대'];
-    var ALL = [], work = [], selKey = null, dragId = null, q = '', leftTab = 'name', activeHead = null;
+    var ALL = [], work = [], dragId = null, q = '', leftTab = 'name', activeHead = null, kinId = null, kinBox = document.createElement('div');
+    kinBox.id = 'fam_kin'; kinBox.style.cssText = 'margin-top:16px';
+    kinBox.addEventListener('click', function (e) {
+      if (!e.target.closest('.ka-go2')) return; var m = byId(work, kinId);
+      if (m && (!changes().length || confirm('저장하지 않은 변경이 있습니다. 그대로 나갈까요?'))) WPKinAdmin.open('g' + kinId, m['이름']);
+    });
+    /* 이름을 누르면 그분의 가정과 가계도를 함께 연다 */
+    function openFam(head, m) { activeHead = head; showKin(m || byName(familyOf(head), head)); draw();
+      var l = panel.querySelector('#fam_left'), rt = panel.querySelector('#fam_right');   // 좁은 화면에서는 결과가 목록 아래에 있다
+      if (l && rt && rt.scrollIntoView && rt.getBoundingClientRect().top >= l.getBoundingClientRect().bottom && l.getBoundingClientRect().height) rt.scrollIntoView({ block: 'start' });
+    }
+    function showKin(m, again) {
+      var id = m ? m['교적ID'] : null; if (!again && String(id) === String(kinId)) return; kinId = id;
+      if (id != null && window.WPKinAdmin && WPKinAdmin.show) WPKinAdmin.show(kinBox, 'g' + id, m['이름']); else kinBox.innerHTML = '';
+    }
     function headOf(m) { return m['세대주'] || m['이름']; }
     function isHeadM(m) { return headOf(m) === m['이름']; }
     function byId(arr, id) { for (var i = 0; i < arr.length; i++) if (String(arr[i]['교적ID']) === String(id)) return arr[i]; return null; }
@@ -915,23 +929,28 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
     function addToActive(member) {
       if (!activeHead) return;
       if (member['이름'] === activeHead) { flash('세대주 본인입니다.', false); return; }
-      pickRel(member, activeHead, member['배우자'] === activeHead ? '배우자' : '자녀').then(function (rel) { if (!rel) return; assignLocal(member, activeHead, rel); selKey = null; draw(); flash('추가됨 — 저장하기로 반영하세요'); });
+      pickRel(member, activeHead, member['배우자'] === activeHead ? '배우자' : '자녀').then(function (rel) { if (!rel) return; assignLocal(member, activeHead, rel); draw(); flash('추가됨 — 저장하기로 반영하세요'); });
     }
-    function startFamily(member) { set(member['교적ID'], { 세대주: member['이름'], 관계: '세대주' }); activeHead = member['이름']; selKey = null; draw(); flash('「' + member['이름'] + '」 세대주로 시작 — 가족을 드래그해 추가하세요'); }
+    function startFamily(member) { set(member['교적ID'], { 세대주: member['이름'], 관계: '세대주' }); openFam(member['이름'], member); flash('「' + member['이름'] + '」 세대주로 시작 — 가족을 드래그해 추가하세요'); }
     function removeMember(member) { set(member['교적ID'], { 세대주: member['이름'], 관계: '', 배우자: '', 배우자매칭키: '' }); draw(); flash('가족에서 제외 — 저장하기로 반영하세요'); }
     function save() {
       var ch = changes();
       if (!ch.length) { flash('변경된 내용이 없습니다.', true); return; }
       flash('저장 중… (' + ch.length + '건)');
       Promise.all(ch.map(function (c) { return WPF.call('updateGyojeok', { id: c.id, fields: c.fields }); }))
-        .then(function () { flash('✓ ' + ch.length + '건 저장되어 모두에게 반영되었습니다.', true); load(); })
+        .then(function () {
+          /* 분명한 관계는 가계도에도 잇는다. 가계도가 막혀도 교적 저장은 이미 된 것이다 */
+          var kin = window.WPKinAdmin && WPKinAdmin.follow ? WPKinAdmin.follow(ch.map(function (c) { return c.id; })).then(function (n) { return n ? ' 가계도에도 ' + n + '건을 이었습니다.' : ''; }, function () { return ' 가계도에는 잇지 못했습니다.'; }) : Promise.resolve('');
+          return kin.then(function (t) { return load().then(function () { flash('✓ ' + ch.length + '건 저장되었습니다.' + t, true); if (kinId != null) showKin(byId(work, kinId), true); }); });
+        })
         .catch(function (e) { flash('저장 실패: ' + e.message, false); });
     }
     function chip(m) {
       var isH = isHeadM(m);
       var sub = birthOf(m) + (isH ? ' · 세대주' : ' · ' + esc(m['세대주']) + '의 가정');
-      var on = (selKey === m['매칭키']) || (leftTab === 'head' && activeHead === m['이름']);
-      return '<div class="fam-chip" draggable="true" data-id="' + esc(m['교적ID']) + '" style="padding:7px 10px;border:1px solid ' + (on ? '#C2C1BE' : '#F4F3F0') + ';border-radius:2px;margin-bottom:6px;cursor:grab;background:' + (on ? '#FAF9F6' : '#fff') + '">' + (leftTab === 'head' ? '<span style="color:#797875">⌂</span> ' : '') + '<b>' + esc(m['이름']) + '</b> <span style="color:#A7A6A3;font-size:.76rem">' + sub + '</span></div>';
+      var on = leftTab === 'head' ? activeHead === m['이름'] : String(kinId) === String(m['교적ID']);
+      var add = activeHead && headOf(m) !== activeHead;   // 열린 가정에 없는 분: 끌지 못하는 휴대폰에서도 더할 수 있게
+      return '<div class="fam-chip" draggable="true" data-id="' + esc(m['교적ID']) + '" style="padding:7px 10px;border:1px solid ' + (on ? '#C2C1BE' : '#F4F3F0') + ';border-radius:2px;margin-bottom:6px;cursor:grab;background:' + (on ? '#FAF9F6' : '#fff') + '">' + (leftTab === 'head' ? '<span style="color:#797875">⌂</span> ' : '') + '<b>' + esc(m['이름']) + '</b> <span style="color:#A7A6A3;font-size:.76rem">' + sub + '</span>' + (add ? '<button type="button" class="fam-add btn btn-line" data-id="' + esc(m['교적ID']) + '" aria-label="' + esc(m['이름']) + ' 이 가정에 더하기" style="float:right;padding:2px 9px;font-size:.76rem">더하기</button>' : '') + '</div>';
     }
     function leftHTML() {
       var ql = q.trim().toLowerCase();
@@ -941,7 +960,7 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
     }
     function rightHTML() {
       if (!activeHead) {
-        return '<div id="fam_canvas" style="border:2px dashed #D9D8D5;border-radius:2px;padding:34px 16px;text-align:center;color:#A7A6A3;font-size:.9rem;min-height:160px;display:flex;align-items:center;justify-content:center">이름을 여기로 <b style="margin:0 4px">드래그</b>하면 그 사람이 <b style="margin:0 4px">세대주</b>가 되어 가정이 시작됩니다.<br>또는 왼쪽 <b style="margin:0 4px">‘세대주’</b> 탭에서 가정을 선택하세요.</div>';
+        return '<div id="fam_canvas" style="border:2px dashed #D9D8D5;border-radius:2px;padding:34px 16px;text-align:center;color:#6F6E6B;font-size:.9rem">왼쪽에서 이름을 누르세요.</div>';
       }
       var fam = familyOf(activeHead);
       var headM = byName(fam, activeHead);
@@ -977,33 +996,37 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
         c.addEventListener('dragstart', function (e) { dragId = c.dataset.id; e.dataTransfer.setData('text/plain', c.dataset.id); });
         c.addEventListener('click', function () {
           var m = byId(work, c.dataset.id); if (!m) return;
-          if (leftTab === 'head') { activeHead = (activeHead === m['이름']) ? null : m['이름']; selKey = null; draw(); }
-          else { var k = m['매칭키']; selKey = (selKey === k) ? null : k; draw(); }
+          openFam(leftTab === 'head' ? m['이름'] : headOf(m), m);
         });
       });
+      Array.prototype.forEach.call(panel.querySelectorAll('.fam-add'), function (b) { b.onclick = function (e) { e.stopPropagation(); var m = byId(work, b.dataset.id); if (m) addToActive(m); }; });
     }
     function draw() {
-      var ch = changes().length;
+      var ch = changes().length, was = panel.querySelector('#fam_left'), at = was ? was.scrollTop : 0;
       panel.innerHTML =
         '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px"><b>가족관계</b><span style="display:flex;gap:10px;align-items:center"><span class="fin-msg" id="fam_msg" style="font-size:.84rem"></span><button class="btn btn-solid" id="fam_save">💾 저장하기' + (ch ? ' (' + ch + ')' : '') + '</button><button class="btn btn-line" id="fam_revert">되돌리기</button></span></div>' +
-        '<p style="color:var(--ink-soft);font-size:.83rem;margin:0 0 12px">왼쪽 <b>이름/세대주</b> 탭에서 사람을 골라 오른쪽으로 <b>드래그</b>합니다. 빈 칸에 놓으면 <b>세대주</b>가 되어 가정이 시작되고, 가정이 열린 뒤 이름을 놓으면 그 가정에 <b>관계</b>로 추가됩니다. 다 한 뒤 <b>저장하기</b>를 누르면 모두에게 반영됩니다.</p>' +
+        '<p style="color:var(--ink-soft);font-size:.83rem;margin:0 0 12px">이름을 누르면 가정과 가계도가 나옵니다. 가족을 더하려면 오른쪽으로 끌거나 「더하기」를 누르고 저장합니다.</p>' +
         '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">' +
         '<div style="flex:0 0 280px;max-width:100%">' +
         '<div style="display:flex;gap:4px;margin-bottom:8px"><button class="fam-tab btn ' + (leftTab === 'name' ? 'btn-solid' : 'btn-line') + '" data-tab="name" style="flex:1;padding:6px 0;font-size:.84rem">이름</button><button class="fam-tab btn ' + (leftTab === 'head' ? 'btn-solid' : 'btn-line') + '" data-tab="head" style="flex:1;padding:6px 0;font-size:.84rem">세대주</button></div>' +
         '<input type="text" id="fam_q" value="' + esc(q) + '" placeholder="🔍 이름 검색" style="width:100%;padding:8px 11px;border:1px solid #D9D8D5;border-radius:2px;font:inherit;margin-bottom:8px"><div id="fam_left" style="max-height:540px;overflow:auto;padding-right:4px">' + leftHTML() + '</div></div>' +
         '<div style="flex:1;min-width:280px"><div id="fam_right">' + rightHTML() + '</div></div>' +
         '</div></div>';
+      panel.querySelector('#fam_left').scrollTop = at;
       var qel = panel.querySelector('#fam_q');
       qel.oninput = function () { q = qel.value; var le = panel.querySelector('#fam_left'); if (le) { le.innerHTML = leftHTML(); wireLeft(); } };
-      Array.prototype.forEach.call(panel.querySelectorAll('.fam-tab'), function (t) { t.onclick = function () { leftTab = t.dataset.tab; selKey = null; draw(); }; });
+      Array.prototype.forEach.call(panel.querySelectorAll('.fam-tab'), function (t) { t.onclick = function () { leftTab = t.dataset.tab; draw(); }; });
       panel.querySelector('#fam_save').onclick = save;
-      panel.querySelector('#fam_revert').onclick = function () { if (changes().length && !confirm('저장하지 않은 변경을 되돌릴까요?')) return; work = clone(ALL); selKey = null; draw(); };
-      var fc = panel.querySelector('#fam_close'); if (fc) fc.onclick = function () { activeHead = null; selKey = null; draw(); };
+      panel.querySelector('#fam_revert').onclick = function () { if (changes().length && !confirm('저장하지 않은 변경을 되돌릴까요?')) return; work = clone(ALL); if (activeHead && !byName(heads(), activeHead)) { activeHead = null; showKin(null); } draw(); };
+      var fc = panel.querySelector('#fam_close'); if (fc) fc.onclick = function () { activeHead = null; showKin(null); draw(); };
       var os = panel.querySelector('#fam_origin_set'); if (os) os.onclick = function () { var hm = byName(work, activeHead); if (hm) setOrigin(hm); };
       var orm = panel.querySelector('#fam_origin_rm'); if (orm) orm.onclick = function () { var hm = byName(work, activeHead); if (hm) removeOrigin(hm); };
-      var oo = panel.querySelector('#fam_origin_open'); if (oo) oo.onclick = function () { var hm = byName(work, activeHead); if (hm && hm['부모세대']) { activeHead = hm['부모세대']; selKey = null; draw(); } };
-      Array.prototype.forEach.call(panel.querySelectorAll('.fam-kid'), function (b) { b.onclick = function () { activeHead = b.dataset.name; selKey = null; draw(); }; });
+      var oo = panel.querySelector('#fam_origin_open'); if (oo) oo.onclick = function () { var hm = byName(work, activeHead); if (hm && hm['부모세대']) openFam(hm['부모세대']); };
+      Array.prototype.forEach.call(panel.querySelectorAll('.fam-kid'), function (b) { b.onclick = function () { openFam(b.dataset.name); }; });
       wireLeft();
+      if (activeHead) {
+        panel.querySelector('#fam_right').appendChild(kinBox);   // 다시 그려도 가계도 그림은 그대로 옮겨 쓴다
+      }
       // 트리 노드 드래그(가정 내 인물 이동)
       Array.prototype.forEach.call(panel.querySelectorAll('.fam-node[draggable]'), function (n) {
         n.addEventListener('dragstart', function (e) { e.stopPropagation(); dragId = n.dataset.id; e.dataTransfer.setData('text/plain', n.dataset.id); });
@@ -1014,7 +1037,6 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
         canvas.addEventListener('dragover', function (e) { e.preventDefault(); canvas.style.boxShadow = 'inset 0 0 0 2px #A9A8A5'; });
         canvas.addEventListener('dragleave', function () { canvas.style.boxShadow = ''; });
         canvas.addEventListener('drop', function (e) { e.preventDefault(); canvas.style.boxShadow = ''; var m = byId(work, dragId); if (!m) return; if (activeHead) addToActive(m); else startFamily(m); });
-        canvas.addEventListener('click', function (e) { if (e.target.closest('.fam-x')) return; if (!selKey) return; var m = byKey(work, selKey); if (!m) return; if (activeHead) addToActive(m); else startFamily(m); });
       }
       Array.prototype.forEach.call(panel.querySelectorAll('.fam-x'), function (b) {
         b.onclick = function (e) { e.stopPropagation(); var m = byId(work, b.dataset.id); if (m) removeMember(m); };
