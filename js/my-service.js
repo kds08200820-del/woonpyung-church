@@ -317,7 +317,7 @@
       function formOf(b) { return b.parentNode.parentNode.querySelector('.sv-mform'); }
       var sundaysAhead = []; for (var i = 0; i < 12; i++) { var d = at(music.sunday || music.today); d.setDate(d.getDate() + i * 7); sundaysAhead.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)); }
       each('[data-an]', function (b) { b.onclick = function () { var d = music.days.filter(function (x) { return x.day === b.dataset.an; })[0]; musicForm(formOf(b), { kind: 'anthem', day: d.day, cur: d.song, max: 2, listen: true }); }; });
-      each('[data-anclear]', function (b) { b.onclick = function () { if (confirm(md(b.dataset.anclear) + ' 성가곡을 비울까요? 이미 예배 순서에 들어간 곡은 그대로 남습니다.')) act(b, function () { return rpc('worship_music_set', { p_kind: 'anthem', p_input: { day: b.dataset.anclear, clear: true } }); }, '성가곡을 비웠습니다'); }; });
+      each('[data-anclear]', function (b) { b.onclick = function () { if (confirm(md(b.dataset.anclear) + ' 성가곡을 비울까요?')) act(b, function () { return rpc('worship_music_set', { p_kind: 'anthem', p_input: { day: b.dataset.anclear, clear: true } }); }, '성가곡을 비웠습니다'); }; });
       each('[data-ac]', function (b) { b.onclick = function () { var x = music.now[+b.dataset.ac]; musicForm(formOf(b), { kind: 'accomp', label: x.label, slot: x.slot, cur: x, max: 4, memo: true, days: sundaysAhead }); }; });
       each('[data-acnew]', function (b) { b.onclick = function () { var box = el.querySelector('#svAcNew'); box.innerHTML = ''; musicForm(box, { kind: 'accomp', label: b.dataset.acnew, slot: 1, max: 4, memo: true, days: sundaysAhead }); box.firstChild.insertAdjacentHTML('afterbegin', '<div style="font-weight:700;margin-bottom:8px">' + b.dataset.acnew + '</div>'); }; });
     }
