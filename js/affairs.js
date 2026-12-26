@@ -4580,6 +4580,7 @@ console.log('[affairs.js] v20261125wk1');
         listOl: '<line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
         check: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
         minus: '<path d="M5 12h14"/>',
+        sideline: '<path d="M4.5 4v16" stroke-width="3.5"/><path d="M11 7h10"/><path d="M11 12h10"/><path d="M11 17h6"/>',
         plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
         x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
         eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
@@ -5041,7 +5042,7 @@ console.log('[affairs.js] v20261125wk1');
         '<button type="button" data-cmd="undo" title="실행취소" aria-label="실행취소">' + ic('undo') + '</button><button type="button" data-cmd="redo" title="다시실행" aria-label="다시실행">' + ic('redo') + '</button>' +
         '</span><span class="se-sep"></span>' +
         '<span class="se-grp" data-lbl="글꼴">' +
-        '<select id="se_block" class="se-selflat" title="문단 스타일"><option value="p">본문</option><option value="h1">큰제목</option><option value="h2">제목</option><option value="h3">소제목</option><option value="blockquote">인용</option></select>' +
+        '<select id="se_block" class="se-selflat" title="문단 스타일"><option value="p">본문</option><option value="h1">큰제목</option><option value="h2">제목</option><option value="h3">소제목</option><option value="blockquote">옆줄</option></select>' +
         '<select id="se_font" class="se-selflat se-selfont" title="글꼴 · 모두 저작권 없는 오픈폰트">' + fontOptsHtml + '</select>' +
         '<span class="se-size" title="글자 크기(px)"><button type="button" id="se_size_dn" title="작게">−</button><select id="se_size">' + sizeOptsHtml + '</select><button type="button" id="se_size_up" title="크게">+</button></span>' +
         '<select id="se_lh" class="se-selflat" title="줄간격"><option value="" disabled selected>줄간격</option><option value="1.5">1.5</option><option value="1.75">1.75</option><option value="2">2.0</option><option value="2.4">2.4</option><option value="2.8">2.8</option></select>' +
@@ -5060,7 +5061,7 @@ console.log('[affairs.js] v20261125wk1');
         '</span><span class="se-sep"></span>' +
         '<span class="se-grp" data-lbl="스타일">' +
         '<button type="button" data-blk="h1" title="큰제목">H₁</button><button type="button" data-blk="h2" title="제목">H₂</button><button type="button" data-blk="h3" title="소제목">H₃</button>' +
-        '<button type="button" data-blk="blockquote" title="인용구">' + ic('quote') + '<span>인용</span></button>' +
+        '<button type="button" data-blk="blockquote" title="옆줄 — 커서가 있는(또는 고른) 문단 왼쪽에 세로선을 넣습니다. 다시 누르면 빠집니다">' + ic('sideline') + '<span>옆줄</span></button>' +
         '</span><span class="se-sep"></span>' +
         '<span class="se-grp" data-lbl="단락">' +
         '<button type="button" data-cmd="insertUnorderedList" title="글머리 목록">' + ic('list') + '<span>목록</span></button>' +
@@ -7852,6 +7853,91 @@ console.log('[affairs.js] v20261125wk1');
           if (dy) box.scrollTop += dy;
         } catch (e) { }
       }
+      // 원고 구조를 바꾸는 동안(fn) 고른 곳의 시작·끝을 표식으로 붙잡아 둔다. 표식은 cleanHtml 이 걷어내는 것과 같은 종류.
+      // (예전엔 '몇 번째 글자'로 기억해 '윗문단 끝'과 '이 문단 맨 앞'을 구분 못 했다 → 첫 글자부터 고르면 윗문단까지 바뀌었다)
+      function keepSel(fn) {
+        var s = window.getSelection(), r = s && s.rangeCount ? s.getRangeAt(0) : null;
+        if (!r || !ed.contains(r.startContainer) || !ed.contains(r.endContainer)) { try { fn(null, null); } catch (e) { } return; }
+        function isGap(el) { return el.classList.contains('pg-break-spacer') || el.classList.contains('pg-manual-break'); }
+        function put(atStart) {
+          var x = r.cloneRange(), mk = document.createElement('span'); mk.setAttribute('data-caretmk', '1');
+          x.collapse(atStart); x.insertNode(mk);
+          if (mk.parentNode === ed) {   // 문단 밖(최상위)에 놓였으면 가까운 문단 안으로
+            var side = atStart ? 'nextElementSibling' : 'previousElementSibling', b = mk[side];
+            while (b && isGap(b)) b = b[side];
+            if (b) b.insertBefore(mk, atStart ? b.firstChild : null);
+          }
+          return mk;
+        }
+        var one = r.collapsed, mE = one ? null : put(false), mS = put(true);
+        if (mE) {   // 끝이 다음 문단 맨 앞이면(문단을 세 번 눌러 고를 때) 그 문단은 고른 것이 아니다
+          var tb = mE; while (tb.parentNode && tb.parentNode !== ed) tb = tb.parentNode;
+          var h = document.createRange(); h.setStart(tb, 0); h.setEndBefore(mE);
+          var pv = tb.previousElementSibling; while (pv && isGap(pv)) pv = pv.previousElementSibling;
+          if (pv && !tb.contains(mS) && !h.toString()) pv.appendChild(mE);
+        }
+        try { fn(mS, mE); } catch (e) { }
+        try {
+          var q = document.createRange(); q.setStartAfter(mS);
+          if (mE && ed.contains(mE)) q.setEndBefore(mE); else q.collapse(true);
+          s.removeAllRanges(); s.addRange(q);
+        } catch (e) { }
+        [mE, mS].forEach(function (m) { var par = m && m.parentNode; if (par) { par.removeChild(m); par.normalize(); } });
+      }
+      // ── 옆줄(왼쪽 세로선) 넣기·빼기 ──
+      // 저장 모양은 붙여넣은 인용과 같은 <blockquote><p>…</p><p>…</p></blockquote> — PDF·발표자 모드·인쇄가 이미 같은 선으로 그린다.
+      // 브라우저 formatBlock('blockquote') 은 다시 눌러도 안 빠지고, 두 겹이 되고, 엔터를 치면 선이 끊어져서 쓰지 않는다.
+      var SIDE_BLOCK_RE = /^(P|DIV|H[1-6]|UL|OL|BLOCKQUOTE|HR|TABLE|FIGURE|PRE)$/;
+      function sideTidy(q) {   // 옆줄 안에 맨몸으로 있는 글자를 <p> 로 감싼다
+        var run = null, n = q.firstChild;
+        while (n) {
+          var nx = n.nextSibling;
+          if (n.nodeType === 1 && SIDE_BLOCK_RE.test(n.tagName)) run = null;
+          else if (n.nodeType === 3 && !n.data.trim() && !run) q.removeChild(n);
+          else { if (!run) { run = document.createElement('p'); q.insertBefore(run, n); } run.appendChild(n); }
+          n = nx;
+        }
+        if (!q.firstChild) { run = document.createElement('p'); run.appendChild(document.createElement('br')); q.appendChild(run); }
+      }
+      function sideOpen(q, to) {   // 옆줄 상자를 풀어 안의 문단들을 to 앞(없으면 그 자리)에 늘어놓는다
+        sideTidy(q);
+        while (q.firstChild) { var c = q.firstChild; if (c.nodeType === 1 && c.tagName === 'BLOCKQUOTE') sideOpen(c); else if (to) to.appendChild(c); else q.parentNode.insertBefore(c, q); }
+        q.remove();
+      }
+      function sideAt(node) { while (node && node !== ed) { if (node.tagName === 'BLOCKQUOTE') return node; node = node.parentNode; } return null; }
+      function sideLine(on) {   // on: true 넣기 · false 빼기 · 없으면 번갈아
+        ed.focus();
+        var s0 = window.getSelection();
+        if (!s0 || !s0.rangeCount || !ed.contains(s0.anchorNode)) restoreSel();
+        if (!ed.firstElementChild) ed.innerHTML = '<p>' + (ed.innerHTML || '<br>') + '</p>';   // 빈 원고
+        pushUndo();
+        holdView(function () {
+          keepSel(function (mS, mE) {
+            if (typeof wdCleanForEdit === 'function') wdCleanForEdit();
+            if (!mS) return;
+            var a = mS, b = mE || mS;
+            while (a.parentNode && a.parentNode !== ed) a = a.parentNode;
+            while (b.parentNode && b.parentNode !== ed) b = b.parentNode;
+            var list = []; for (var n = a; n; n = n.nextElementSibling) { list.push(n); if (n === b) break; }
+            function isGap(el) { return el.classList.contains('pg-manual-break'); }
+            function full(el) { return !isGap(el) && !!(el.textContent.trim() || el.querySelector('img,video,iframe,table') || /^(HR|TABLE)$/.test(el.tagName)); }
+            if (list.some(full)) { while (!full(list[0])) list.shift(); while (!full(list[list.length - 1])) list.pop(); }   // 앞뒤 빈 줄까지 선을 긋지 않는다
+            var body = list.filter(function (el) { return full(el) || (list.length === 1 && !isGap(el)); });
+            if (!body.length) return;
+            if (on == null) on = !body.every(function (el) { return el.tagName === 'BLOCKQUOTE'; });
+            if (!on) { body.forEach(function (el) { if (el.tagName === 'BLOCKQUOTE') sideOpen(el); }); return; }
+            var box = null;
+            list.forEach(function (el) {
+              if (isGap(el)) { box = null; return; }   // 수동 쪽 나눔은 옆줄 안에 넣지 않는다 — 그 뒤는 새 옆줄
+              if (!box) { box = document.createElement('blockquote'); ed.insertBefore(box, el); }
+              if (el.tagName === 'BLOCKQUOTE') sideOpen(el, box); else box.appendChild(el);
+            });
+          });
+          if (typeof wdRepaginate === 'function') wdRepaginate();
+        });
+        keepCaretVisible(); saveSel(); syncContent();
+        try { ed.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }   // 직접 바꾸면 input 이 안 생김 → 미리보기·자동저장 갱신
+      }
       function exec(cmd, val) {
         if (!BLOCK_CMD_RE.test(cmd)) { execNow(cmd, val); return; }
         holdView(function () { execNow(cmd, val); });   // 제목·목록·정렬은 쪽을 다시 나누므로 화면을 붙잡고
@@ -7864,7 +7950,7 @@ console.log('[affairs.js] v20261125wk1');
         var isBlock = BLOCK_CMD_RE.test(cmd);
         if (isBlock && typeof wdCleanForEdit === 'function') {
           // 페이지 경계에서 둘로 쪼개진 문단(.pg-cont)에 제목·목록을 먹이면 반쪽만 바뀌므로, 먼저 조각을 합친 뒤 명령 실행
-          saveSel(); try { wdCleanForEdit(); } catch (e) { } restoreSel();
+          keepSel(wdCleanForEdit);
         }
         var tog = INLINE_TOGGLE[cmd], want = tog ? !selAll(tog.is) : null;   // 굵게·기울임: 선택이 전부 그 서식이면 끄고, 아니면 켠다(워드와 같음)
         try { document.execCommand(cmd, false, val == null ? null : val); } catch (e) {}
@@ -7887,7 +7973,11 @@ console.log('[affairs.js] v20261125wk1');
       function selToGlobal(container, offset) { var pre = document.createRange(); pre.selectNodeContents(ed); try { pre.setEnd(container, offset); } catch (e) { return -1; } return pre.toString().length; }
       function globalToPos(g) { if (g < 0) return null; var w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT, null), acc = 0, x, last = null; while (x = w.nextNode()) { last = x; if (acc + x.data.length >= g) return { node: x, offset: g - acc }; acc += x.data.length; } return last ? { node: last, offset: last.data.length } : null; }
       function saveSel() { var s = window.getSelection(); if (s && s.rangeCount && ed.contains(s.anchorNode)) { var r = s.getRangeAt(0); savedSel = { s: selToGlobal(r.startContainer, r.startOffset), e: selToGlobal(r.endContainer, r.endOffset) }; } }
-      function restoreSel() { if (!savedSel || savedSel.s < 0) return; var a = globalToPos(savedSel.s), b = globalToPos(savedSel.e); if (!a || !b) return; try { var r = document.createRange(); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) { } }
+      function restoreSel() {
+        if (!savedSel || savedSel.s < 0) return;
+        var s1 = window.getSelection();   // 고른 곳이 그대로 살아 있으면 건드리지 않는다(글자 수로 되찾으면 문단 맨 앞이 윗문단 끝으로 바뀐다)
+        if (s1 && s1.rangeCount && ed.contains(s1.anchorNode)) { var r1 = s1.getRangeAt(0); if (selToGlobal(r1.startContainer, r1.startOffset) === savedSel.s && selToGlobal(r1.endContainer, r1.endOffset) === savedSel.e) return; }
+        var a = globalToPos(savedSel.s), b = globalToPos(savedSel.e); if (!a || !b) return; try { var r = document.createRange(); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) { } }
       ed.addEventListener('mouseup', saveSel);
       ed.addEventListener('keyup', function (e) {   // 키 입력마다 원고 전체를 직렬화하던 부담 제거 — 선택 이동 키에서만 저장
         var k = e.key || '';
@@ -7900,7 +7990,7 @@ console.log('[affairs.js] v20261125wk1');
         var stateBtns = {};
         ['bold', 'italic', 'underline', 'strikeThrough', 'superscript'].forEach(function (c) { var b = tb.querySelector('[data-cmd="' + c + '"]'); if (b) stateBtns[c] = b; });
         var blockS = ov.querySelector('#se_block'), sizeS = ov.querySelector('#se_size'), fontS = ov.querySelector('#se_font');
-        var BLK_RE = /^(P|H1|H2|H3|H4|H5|H6|BLOCKQUOTE|LI|DIV)$/;
+        var BLK_RE = /^(P|H1|H2|H3|H4|H5|H6|BLOCKQUOTE|LI|DIV)$/, sideBtn = tb.querySelector('[data-blk="blockquote"]');
         function firstFamily(ff) { return String(ff || '').split(',')[0].replace(/["']/g, '').trim().toLowerCase(); }
         function sync() {
           var s = window.getSelection();
@@ -7908,12 +7998,15 @@ console.log('[affairs.js] v20261125wk1');
           saveSel();
           var node = s.anchorNode.nodeType === 3 ? s.anchorNode.parentNode : s.anchorNode;
           if (!node || node === ed) return;
+          var inSide = !!sideAt(node);
+          if (sideBtn) sideBtn.classList.toggle('on', inSide);
           // 문단 종류(조각 .pg-cont 는 원래 문단과 같은 태그라 그대로 읽으면 됨)
           if (blockS) {
             var blk = node; while (blk && blk !== ed && !BLK_RE.test(blk.tagName)) blk = blk.parentNode;
             var tg = (blk && blk !== ed) ? blk.tagName.toLowerCase() : 'p';
             if (tg === 'li' || tg === 'div') tg = 'p';   // 목록 항목·div 는 셀렉트 옵션에 없음 → 본문으로 표시
             else if (/^h[4-6]$/.test(tg)) tg = 'h3';
+            if (tg === 'p' && inSide) tg = 'blockquote';
             var hasOpt = false; Array.prototype.forEach.call(blockS.options, function (o) { if (o.value === tg) hasOpt = true; });
             if (hasOpt && blockS.value !== tg) blockS.value = tg;
           }
@@ -8137,7 +8230,13 @@ console.log('[affairs.js] v20261125wk1');
 
       // 셀렉트는 명령 후 '본문'으로 되돌리지 않는다 — 커서 위치의 실제 문단 종류는 selectionchange 동기화가 보여 준다
       var blockSel = ov.querySelector('#se_block');
-      if (blockSel) blockSel.onchange = function () { ed.focus(); restoreSel(); exec('formatBlock', this.value === 'p' ? 'P' : this.value.toUpperCase()); };
+      if (blockSel) blockSel.onchange = function () {
+        var v = this.value; ed.focus(); restoreSel();
+        if (v === 'blockquote') { sideLine(true); return; }
+        var s = window.getSelection();
+        if (v === 'p' && s && s.rangeCount && sideAt(s.anchorNode)) sideLine(false);   // 옆줄 안에서 「본문」 = 옆줄 빼기
+        exec('formatBlock', v.toUpperCase());
+      };
 
       // 글꼴 (모두 오픈폰트 라이선스)
       var fontSel = ov.querySelector('#se_font');
@@ -8429,7 +8528,7 @@ console.log('[affairs.js] v20261125wk1');
         // ── 툴바 확장: H1~H3·인용·체크·줄간격·자간·메모·이미지·영상·폰트초기화·예화 ──
         Array.prototype.forEach.call(ov.querySelectorAll('#se_tb [data-blk]'), function (b) {
           b.onmousedown = function (e) { e.preventDefault(); };
-          b.onclick = function () { exec('formatBlock', b.dataset.blk.toUpperCase()); };
+          b.onclick = function () { if (b.dataset.blk === 'blockquote') sideLine(); else exec('formatBlock', b.dataset.blk.toUpperCase()); };
         });
         var chkBtn = ov.querySelector('#se_chk');
         // 체크 항목: 클릭으로 ☐/☑ 를 오가는 인라인 요소(편집 불가 span) — 예전에 넣은 평문 '☐ ' 는 그대로 남아 있어도 무방
@@ -9144,6 +9243,26 @@ console.log('[affairs.js] v20261125wk1');
             keepCaretVisible();
             try { ed.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }   // 미리보기·자동저장 갱신
           }
+          // ── 옆줄 안의 엔터 ── 글이 있으면 같은 옆줄 안에서 줄이 바뀌고, 맨 아래 빈 줄에서 치면 옆줄 밖으로 나온다. 밖으로 나왔으면 true
+          function sideEnter() {
+            var s = window.getSelection(); if (!s || !s.rangeCount || !s.isCollapsed) return false;
+            var q = sideAt(s.getRangeAt(0).startContainer); if (!q || q.parentNode !== ed) return false;
+            if (!q.firstElementChild || !SIDE_BLOCK_RE.test(q.firstElementChild.tagName)) keepSel(function () { sideTidy(q); });   // 예전 인용(맨몸 글자) — 그냥 두면 엔터에 선이 끊어진다
+            var ln = s.getRangeAt(0).startContainer; while (ln && ln.parentNode !== q) ln = ln.parentNode;
+            if (!ln || ln.tagName !== 'P' || !blockEmpty(ln) || ln !== q.lastElementChild) return false;
+            pushUndo();
+            holdView(function () {
+              ed.insertBefore(ln, q.nextSibling);
+              if (!q.firstElementChild) q.remove();
+              var r = document.createRange(); r.setStart(ln, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+              safeRepaginate(true);
+            });
+            keepCaretVisible(); syncContent();
+            try { ed.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }
+            return true;
+          }
+          // 한글을 조합하던 중의 엔터는 keydown 으로 못 잡으므로 실제로 문단이 나뉘기 직전에 본다
+          ed.addEventListener('beforeinput', function (e) { if (e.inputType === 'insertParagraph' && !e.isComposing && sideEnter()) e.preventDefault(); });
           ed.addEventListener('keydown', function (e) {
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); insertManualBreak(); return; }
             if (e.isComposing || e.keyCode === 229) return;   // 한글 조합 중엔 관여하지 않음(조합 깨짐 방지)
@@ -9151,6 +9270,7 @@ console.log('[affairs.js] v20261125wk1');
             if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
               var s = window.getSelection();
               if (!s || !s.rangeCount) return;
+              if (sideEnter()) { e.preventDefault(); return; }
               var eb = topBlockOf(s.getRangeAt(0).startContainer);
               if (!eb || eb.nodeType !== 1 || isBreakEl(eb)) return;
               var nearBoundary = isBreakEl(eb.previousElementSibling) || isBreakEl(eb.nextElementSibling)
