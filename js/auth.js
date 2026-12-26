@@ -57,6 +57,9 @@
     if (/email not confirmed/i.test(m)) return "이메일 인증이 완료되지 않았습니다. 가입 확인 메일을 확인해 주세요.";
     if (/already registered/i.test(m)) return "이미 가입된 이메일입니다. 로그인해 주세요.";
     if (/password should be at least/i.test(m)) return "비밀번호는 8자 이상이어야 합니다.";
+    const wait = m.match(/only request this after (\d+) second/i);
+    if (wait) return "메일을 방금 보냈습니다. 메일함과 스팸함을 확인해 주세요. (" + wait[1] + "초 뒤 다시 보낼 수 있습니다)";
+    if (/email rate limit/i.test(m)) return "지금은 메일을 더 보낼 수 없습니다. 한 시간쯤 뒤에 다시 하시거나 카카오로 시작해 주세요.";
     if (/rate limit|too many/i.test(m)) return "요청이 너무 잦습니다. 잠시 후 다시 시도해 주세요.";
     return m || "다시 시도해 주세요.";
   }
@@ -147,7 +150,7 @@
           if (wantChannel) {
             try { window.open("https://pf.kakao.com/" + KAKAO_CHANNEL + "/friend", "_blank", "noopener"); } catch (e) {}
           }
-          showMsg("가입 확인 메일을 보냈습니다. 메일의 링크를 눌러 인증해 주세요." + (wantChannel ? " 카카오톡 채널 추가 창도 함께 열었습니다." : ""), true);
+          showMsg("가입 확인 메일을 보냈습니다. 메일의 링크를 눌러 인증해 주세요. 안 보이면 스팸함도 확인해 주세요." + (wantChannel ? " 카카오톡 채널 추가 창도 함께 열었습니다." : ""), true);
         } else {
           const { error } = await sb.auth.signInWithPassword({ email, password });
           if (error) throw error;
