@@ -190,6 +190,7 @@
   }
 
   function renderGroup(areaEl, cats, rows) {
+    const wasOpen = [...areaEl.querySelectorAll(".res-cat.open")].map((c) => c.dataset.cat);   // 올리거나 지운 뒤 다시 그려도 보던 칸은 열어 둔다
     const byCat = {};
     cats.forEach((c) => (byCat[c.id] = []));
     (rows || []).forEach((r) => { if (byCat[r.category]) byCat[r.category].push(r); });
@@ -217,7 +218,7 @@
     areaEl.querySelectorAll(".res-cat").forEach((card) => {
       const head = card.querySelector(".res-cat-head");
       const body = card.querySelector(".res-cat-body");
-      if(card.dataset.cat==="bulletins"){card.classList.add("open");body.hidden=false;}head.addEventListener("click", () => { card.classList.toggle("open"); body.hidden = !body.hidden; });
+      if(card.dataset.cat==="bulletins"||wasOpen.includes(card.dataset.cat)){card.classList.add("open");body.hidden=false;}head.addEventListener("click", () => { card.classList.toggle("open"); body.hidden = !body.hidden; });
     });
 
     // 다운로드 / 삭제
@@ -278,7 +279,7 @@
     await freshToken();
     const me = currentUser();
     if (!me || !me.id) { loginPrompt(); return; }
-    GROUPS.forEach((g) => (g.el.innerHTML = '<p class="qt-loading">불러오는 중…</p>'));
+    GROUPS.forEach((g) => { if (!g.el.querySelector(".res-cat")) g.el.innerHTML = '<p class="qt-loading">불러오는 중…</p>'; });
     admin = await isAdminUser(me.id);
     try {
       const rows = await listRows();
