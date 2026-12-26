@@ -8,19 +8,21 @@ let pass = 0, fail = 0;
 const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('FAIL', n, JSON.stringify(x)); } };
 const W = '　';
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
-const { BULLETIN_NOTES, BulletinDawn } = new Function(rd('bulletin-notes.js') + 'return { BULLETIN_NOTES, BulletinDawn }')();
+const { BULLETIN_NOTES, BulletinDawn, BulletinSpecial } = new Function(rd('bulletin-notes.js') + 'return { BULLETIN_NOTES, BulletinDawn, BulletinSpecial }')();
 const BULLETINS = [{ date: '2026-12-20', news: [{ title: '지난 안내', detail: '' }], fixed: { info: '지난 교육 안내 양육반' } }];
 const block = (label, detail, aud) => ({ label, detail: detail || '', aud: aud || 'all' });
-let sermons = [], setting = null, settingFails = false;   // setting = 가짜 church_settings.bulletin_dawn
+let sermons = [], setting = null, settingFails = false, spec = null, specWrites = 0;   // setting = 가짜 church_settings.bulletin_dawn
 const api = async (m, p, body) => {
+  if (m === 'POST' && body && body.key === 'bulletin_special') { spec = JSON.parse(JSON.stringify(body.data)); specWrites++; return null; }
+  if (p.includes('eq.bulletin_special')) { if (settingFails) throw new Error('끊김'); return spec ? [{ data: spec }] : []; }
   if (m === 'POST' && p.startsWith('church_settings')) { if (body.key !== 'bulletin_dawn') throw new Error('다른 설정을 건드림'); setting = JSON.parse(JSON.stringify(body.data)); return null; }
   if (p.includes('eq.bulletin_dawn')) { if (settingFails) throw new Error('끊김'); return setting ? [{ data: setting }] : []; }
   return reply(p);
 };
 const reply = (p) => (p.startsWith('sermons?') ? sermons : p.startsWith('rpc/fellowship_board') ? { days: [] } : p.startsWith('rpc/') ? null : []);
 const tax = { news: () => '기부금영수증 신청　시험' };
-const make = (notes, dawn) => new Function('BULLETINS', 'BULLETIN_NOTES', 'BulletinDawn', 'WPCTaxSeason', 'addDays', 'api', 'joySlotKey', 'annualDirectory', 'parkingOn',
-  cut('  function homepageFixed(', '  // 기존 주보 및 게시 내역') + 'return Object.assign(readBulletinSermons, { save: saveBulletinDawn })')(BULLETINS, notes, dawn, tax, addDays, api, () => '', async () => ({ source: '시험' }), () => '');
+const make = (notes, dawn) => new Function('BULLETINS', 'BULLETIN_NOTES', 'BulletinDawn', 'BulletinSpecial', 'WPCTaxSeason', 'addDays', 'api', 'joySlotKey', 'annualDirectory', 'parkingOn',
+  cut('  function homepageFixed(', '  // 기존 주보 및 게시 내역') + 'return Object.assign(readBulletinSermons, { save: saveBulletinDawn, saveSpecial: saveBulletinSpecial })')(BULLETINS, notes, dawn, dawn && BulletinSpecial, tax, addDays, api, () => '', async () => ({ source: '시험' }), () => '');
 const read = make(BULLETIN_NOTES, BulletinDawn), plain = make(undefined, undefined);
 
 const sunday = (order, x) => [{ sermon_date: '2026-12-27', service: '주일 낮 예배', title: '시험 설교(同床異夢)', scripture: '미가 6:6-8', preacher: '시험 목사', worship_order: JSON.stringify(order), ...x }];
@@ -78,7 +80,25 @@ ok('다음 해 여름: 지난여름에 고친 글이 남아 있음', /8월 한 �
 ok('지난 주보의 상태는 바뀌지 않음', (await mode('2026-12-27')) === 'winter' && (await mode('2027-04-04')) === '' && (await mode('2027-08-15')) === 'summer', setting);
 setting = null; await read.save('2026-12-27', '');
 ok('이번 주를 평소대로로 바꾸면 기본값도 꺼짐', (await mode('2026-12-27')) === '' && (await mode('2027-01-03')) === '', setting);
+// 믿음과 책 자리의 성탄 · 송구영신예배 순서 — 저장해 두고 해마다
+const YE = '송구영신예배', XM = '성탄 감사예배', line = (o, k) => o.text.split('\n').find((l) => l.replace(/\s/g, '').startsWith(k));
+r = await read('2026-12-27'); let y = r.special.orders[YE];
+ok('올해 송구영신예배 순서: 머리줄과 14가지', r.special.week === YE && y.text.startsWith('31일 오후 7시 30분' + W + '인도: 김동석 목사\n묵도' + W) && y.text.split('\n').slice(1).filter((l) => l.includes(W)).length === 14, y);
+ok('올해는 주신 본문 · 제목 그대로', line(y, '성경봉독') === '성경 봉독' + W + '시편 42:1-11' && line(y, '말씀선포') === '말씀 선포' + W + '『주님밖에 없습니다』', y.text);
+ok('특별예배가 드는 주만', (await read('2026-12-20')).special.week === XM && (await read('2027-01-03')).special.week === '' && (await read('2026-12-13')).special.week === '');
+ok('성탄절이 주일인 주는 송구영신', BulletinSpecial.week('2033-12-25') === YE && BulletinSpecial.week('2026-12-31') === '');
+r = await read('2027-12-26'); y = r.special.orders[YE];
+ok('다음 해: 설교 기록이 없으면 본문 · 제목은 빈칸, 나머지 순서는 그대로', line(y, '성경봉독') === '성경 봉독' + W && line(y, '말씀선포') === '말씀 선포' + W && line(y, '묵도').includes('감사함으로') && r.special.week === YE, y.text);
+const keepS = sermons; sermons = [{ sermon_date: '2027-12-31', service: '송구영신예배', title: '새 제목', scripture: '시편 90:1-12', worship_order: null }];
+y = (await read('2027-12-26')).special.orders[YE]; ok('다음 해: 그해 설교의 본문 · 제목', line(y, '성경봉독').endsWith('시편 90:1-12') && line(y, '말씀선포').endsWith('『새 제목』'), y.text); sermons = keepS;
+ok('바뀐 것이 없으면 저장하지 않음', await read.saveSpecial(YE, '2026-12-27', r.special && (await read('2026-12-27')).special.orders[YE].text, null) === false && specWrites === 0);
+ok('고친 순서 저장', await read.saveSpecial(YE, '2026-12-27', (await read('2026-12-27')).special.orders[YE].text.replace('552장', '550장'), null) === true && spec[YE].on === '2026-12-31');
+await read.saveSpecial(XM, '2026-12-20', '25일 오전 11시' + W + '인도: 시험\n경배' + W + '시험', null);
+r = await read('2027-12-26'); ok('다음 해에도 고친 순서 · 두 예배가 서로 안 지움', /550장/.test(r.special.orders[YE].text) && /인도: 시험/.test(r.special.orders[XM].text), spec);
+await read.saveSpecial(YE, '2027-12-26', '31일 오후 11시' + W + '인도: 시험\n묵도' + W, null); const w0 = specWrites;
+ok('지난해 주보를 다시 저장해도 새 순서를 덮지 않음', await read.saveSpecial(YE, '2026-12-27', '옛 글', null) === false && specWrites === w0 && /오후 11시/.test(spec[YE].text));
 settingFails = true; r = await read('2026-12-27');
+ok('설정을 못 읽으면 순서를 넣지 않음', r.special === null, r.special);
 ok('설정을 못 읽으면 안내를 넣지 않고 알림', r.dawn === null && /새벽기도회 자율 설정 조회 실패/.test(r.status) && r.rows.length === 1, r.status);
 let blocked = false; try { await read.save('2026-12-27', 'winter'); } catch { blocked = true; }
 ok('설정을 못 읽었으면 저장도 하지 않음', blocked);

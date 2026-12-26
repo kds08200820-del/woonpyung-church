@@ -3,7 +3,12 @@
 *{box-sizing:border-box}body{margin:0;background:#eeeef4;color:#242442;font:14px 'Malgun Gothic',sans-serif}header,nav{display:flex;align-items:center;gap:9px;padding:12px 20px}header{background:#1d1e42;color:white;height:66px}header b{font-size:19px;margin-right:auto}nav,aside{background:white}button,input,select,textarea{font:inherit;border:1px solid #d2d3df;border-radius:6px;padding:8px;background:white;color:#212448;max-width:100%}button,select{cursor:pointer}button:hover,.on{background:#42458a;color:white}header button{border:none}nav{height:58px;border-bottom:1px solid #d2d3df}main{display:grid;grid-template-columns:minmax(0,1fr) 344px;height:calc(100vh - 124px)}aside{padding:18px;overflow:auto}section{overflow:auto;padding:25px}small,#status{color:#565979}#stage{margin:22px auto}article{position:relative;background:white;width:379mm;height:200mm;transform-origin:0 0;overflow:hidden;box-shadow:0 5px 22px #12163421}article:after{content:'';position:absolute;left:33.333%;width:33.333%;height:100%;border-inline:1px dashed #87879b88;pointer-events:none}
 .box{position:absolute;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.62;cursor:move;touch-action:none;user-select:none;padding:2mm;color:#222342}.box h2{font-size:1.5em;margin:0 0 4mm;color:var(--ink);border-top:2px solid;padding-top:3mm;line-height:1.35}.cover{text-align:center;background:var(--ink);color:white;padding:12mm 5mm}.cover h2{color:white;font-size:2em;border:0;margin:28mm 0 12mm}.cover:before{content:none}.book{font-family:Batang,serif;background:#fffaf0}.book h2{border-block:1px solid;padding-block:3mm}.modern h2{background:var(--ink);color:white;border:none;padding:3mm}.modern .cover{border-radius:20mm 0}.selected{outline:2px solid #5f60bc}.overflow{outline:3px solid #d45635}.handle{position:absolute;bottom:0;right:0;width:15px;height:15px;background:#5f60bc;cursor:nwse-resize}aside input,textarea,aside select{width:100%;margin:5px 0 10px}textarea{height:190px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}hr{border:0;border-top:1px solid #ddd;margin:16px 0}h3{margin:0 0 14px}summary{cursor:pointer;font-weight:bold;margin:10px 0}#status{float:right}#prints{display:none}
 @page{size:379mm 200mm;margin:0}@media print{header,nav,main,.handle,article:after{display:none!important}#prints{display:block}article{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}article+article{break-before:page}.box{outline:none}}
-.art{padding:0!important;background:white}.art img{display:block;width:100%;height:100%}.cover{background:white;color:var(--ink);padding:4mm}.cover:before{display:none}.cover h2{color:var(--ink);font-size:1.5em;margin:0 0 6mm}.box:not(.art){background:white}.modern .cover h2{color:white}#replace{margin-bottom:12px}header,nav{min-width:870px}.selected{outline-offset:-2px}article:after{display:none}.safeGuide,.foldGuide{position:absolute;pointer-events:none;z-index:10}.foldGuide{top:0;height:100%;border-left:1px dashed #7381a4}.safeGuide{border:1px dashed #4873c9aa}.safeGuide span{position:absolute;width:100%;border-top:1px dashed #4873c9aa}#showGuides{width:auto}#gridInputs{margin-top:8px}.typeset{display:flex;flex-direction:column;white-space:pre-wrap;word-break:keep-all;padding:0;background:white;color:#202128;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;letter-spacing:-.025em}.typeset>*{flex:none}.running,.issueRow,.entry{display:flex;align-items:center;justify-content:space-between}.running{font-size:7.5pt;font-weight:600;letter-spacing:.08em;color:var(--ink);border-bottom:.3mm solid var(--ink);padding-bottom:1mm}.folio{font:bold 10pt Georgia;color:#365a92}.sectionName{align-self:flex-start;font-size:17pt;font-weight:800;line-height:1.25;padding:4mm 0 1mm;border-bottom:1mm solid #e6c477;margin-bottom:3.8mm;letter-spacing:-.055em}.subName{font-size:13pt;padding:0 0 .7mm;margin-bottom:2.4mm}.bodyText{flex:1 0 auto;display:flex;flex-direction:column}.bodyText>*{flex-shrink:0}.entry{border-bottom:.2mm solid #dedfe3;gap:1.5mm;flex-grow:1;padding:.65mm 0}.orderLine .c0,.newsLine .c0{font:bold .92em Georgia;color:#375fa3;min-width:6mm}.orderLine .c1{width:24mm;font-weight:600}.orderLine .c2{flex:1;text-align:right}.leadBox{padding:1mm 0 1.5mm 3mm;border-left:.65mm solid #345994;margin:0 0 3mm}.leadTitle,.bookTitle,.heroTitle{font-family:'Noto Serif KR',Batang,serif;font-weight:bold;color:var(--ink)}.leadTitle{font-size:1.36em}.leadRef{font-size:.93em;margin-top:1mm}.giftLabel{font-weight:700;color:#2a5088;margin-top:2mm;border-top:.2mm solid #dadce3;padding-top:1.25mm}.giftLabel:first-child{border:0;padding-top:0;margin-top:0}.givers{flex-grow:1;line-height:1.68}.prose{margin-bottom:2mm;text-align:justify;word-break:normal}.bookTitle{font-size:1.3em;line-height:1.6;margin-bottom:5mm}.smallLine .c0,.dayLine .c0{color:#30558a;font-weight:bold;min-width:21mm}.smallLine .c1,.newsLine .c1{flex:1}.dayLine .c1{flex:1}.smallLine{padding:.35mm 0}.opening{font-weight:700;font-size:1.15em;margin-bottom:1mm}.plain{margin-top:.6mm}.hero{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;color:var(--ink)}.cross{font:23pt Georgia;color:#ac7c31}.heroOver{font-size:10pt;font-weight:700;color:#31598c;letter-spacing:.25em;margin:4mm 0 5mm}.heroTitle{font-size:1.42em;letter-spacing:-.045em}.heroRef{font-size:10pt;line-height:1.7;margin-top:4mm}.footerText{border-top:.25mm solid #b89758;text-align:center;padding-top:2mm;line-height:1.8}.issueRow{font-size:8pt;margin-top:1mm}.book .typeset{font-family:'Noto Serif KR',Batang,serif}.modern .sectionName{border-color:#5471ae}.typeset .handle{z-index:5}.typeset.selected{outline:1px dashed #637bc4}.art img{display:block}.typeset.overflow{outline:2px solid #c64625}article.book{background:white}@media print{.safeGuide,.foldGuide{display:none}.typeset.selected{outline:none}}.teamPanel .entry,.infoPanel .entry{padding:.15mm 0;line-height:1.3}.doubleRow>div{width:50%}.typeset .roleTint{color:var(--ink);font-weight:bold}.footPeople{text-align:center;line-height:1.35;padding-bottom:1.1mm}.footWeb{display:flex;justify-content:center;align-items:center;gap:4mm}.ctsMark{display:block;flex:none;height:5.2mm;width:27.5mm}.giftPanel .giftLabel{margin-top:1mm;padding-top:.7mm}.giftPanel .givers{line-height:1.5}.infoPanel .giftLabel{margin-top:1mm;padding-top:.6mm}.typeset .newsLine{padding:.4mm 0;line-height:1.45}.teamPanel .smallLine .c0{flex:0 0 21mm;min-width:0}
+.art{padding:0!important;background:white}.art img{display:block;width:100%;height:100%}.cover{background:white;color:var(--ink);padding:4mm}.cover:before{display:none}.cover h2{color:var(--ink);font-size:1.5em;margin:0 0 6mm}.box:not(.art){background:white}.modern .cover h2{color:white}#replace{margin-bottom:12px}header,nav{min-width:870px}.selected{outline-offset:-2px}article:after{display:none}.safeGuide,.foldGuide{position:absolute;pointer-events:none;z-index:10}.foldGuide{top:0;height:100%;border-left:1px dashed #7381a4}.safeGuide{border:1px dashed #4873c9aa}.safeGuide span{position:absolute;width:100%;border-top:1px dashed #4873c9aa}#showGuides{width:auto}#gridInputs{margin-top:8px}.typeset{display:flex;flex-direction:column;white-space:pre-wrap;word-break:keep-all;padding:0;background:white;color:#202128;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;letter-spacing:-.025em}.typeset>*{flex:none}.running,.issueRow,.entry{display:flex;align-items:center;justify-content:space-between}.running{font-size:7.5pt;font-weight:600;letter-spacing:.08em;color:var(--ink);border-bottom:.3mm solid var(--ink);padding-bottom:1mm}.folio{font:bold 10pt Georgia;color:#365a92}.sectionName{align-self:flex-start;font-size:17pt;font-weight:800;line-height:1.25;padding:4mm 0 1mm;border-bottom:1mm solid #e6c477;margin-bottom:3.8mm;letter-spacing:-.055em}.subName{font-size:13pt;padding:0 0 .7mm;margin-bottom:2.4mm}.bodyText{flex:1 0 auto;display:flex;flex-direction:column}.bodyText>*{flex-shrink:0}.entry{border-bottom:.2mm solid #dedfe3;gap:1.5mm;flex-grow:1;padding:.65mm 0}.orderLine .c0,.newsLine .c0{font:bold .92em Georgia;color:#375fa3;min-width:6mm}.orderLine .c1{width:24mm;font-weight:600}
+.specialOrder .specialHead{font-weight:600;color:var(--ink);border-bottom:.35mm solid var(--accent);justify-content:space-around;flex-grow:0;padding:0 0 1.6mm}
+.specialOrder .specialLine .c0{flex:none;width:8.6em;font-weight:700;text-wrap:balance}
+.specialOrder .specialLine .c1{flex:1;text-align:center}
+.specialOrder .listed .c1{text-align:left}
+.specialOrder .preach .c1{font-weight:700}.orderLine .c2{flex:1;text-align:right}.leadBox{padding:1mm 0 1.5mm 3mm;border-left:.65mm solid #345994;margin:0 0 3mm}.leadTitle,.bookTitle,.heroTitle{font-family:'Noto Serif KR',Batang,serif;font-weight:bold;color:var(--ink)}.leadTitle{font-size:1.36em}.leadRef{font-size:.93em;margin-top:1mm}.giftLabel{font-weight:700;color:#2a5088;margin-top:2mm;border-top:.2mm solid #dadce3;padding-top:1.25mm}.giftLabel:first-child{border:0;padding-top:0;margin-top:0}.givers{flex-grow:1;line-height:1.68}.prose{margin-bottom:2mm;text-align:justify;word-break:normal}.bookTitle{font-size:1.3em;line-height:1.6;margin-bottom:5mm}.smallLine .c0,.dayLine .c0{color:#30558a;font-weight:bold;min-width:21mm}.smallLine .c1,.newsLine .c1{flex:1}.dayLine .c1{flex:1}.smallLine{padding:.35mm 0}.opening{font-weight:700;font-size:1.15em;margin-bottom:1mm}.plain{margin-top:.6mm}.hero{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;color:var(--ink)}.cross{font:23pt Georgia;color:#ac7c31}.heroOver{font-size:10pt;font-weight:700;color:#31598c;letter-spacing:.25em;margin:4mm 0 5mm}.heroTitle{font-size:1.42em;letter-spacing:-.045em}.heroRef{font-size:10pt;line-height:1.7;margin-top:4mm}.footerText{border-top:.25mm solid #b89758;text-align:center;padding-top:2mm;line-height:1.8}.issueRow{font-size:8pt;margin-top:1mm}.book .typeset{font-family:'Noto Serif KR',Batang,serif}.modern .sectionName{border-color:#5471ae}.typeset .handle{z-index:5}.typeset.selected{outline:1px dashed #637bc4}.art img{display:block}.typeset.overflow{outline:2px solid #c64625}article.book{background:white}@media print{.safeGuide,.foldGuide{display:none}.typeset.selected{outline:none}}.teamPanel .entry,.infoPanel .entry{padding:.15mm 0;line-height:1.3}.doubleRow>div{width:50%}.typeset .roleTint{color:var(--ink);font-weight:bold}.footPeople{text-align:center;line-height:1.35;padding-bottom:1.1mm}.footWeb{display:flex;justify-content:center;align-items:center;gap:4mm}.ctsMark{display:block;flex:none;height:5.2mm;width:27.5mm}.giftPanel .giftLabel{margin-top:1mm;padding-top:.7mm}.giftPanel .givers{line-height:1.5}.infoPanel .giftLabel{margin-top:1mm;padding-top:.6mm}.typeset .newsLine{padding:.4mm 0;line-height:1.45}.teamPanel .smallLine .c0{flex:0 0 21mm;min-width:0}
 .teamPanel .dualStaff{display:grid;grid-template-columns:21mm minmax(0,1fr) 21mm minmax(0,1fr);text-align:left}
 .teamPanel .dualStaff .c2,.serviceGrid .c0{font-weight:bold;color:var(--ink)}
 .serviceGrid{display:grid;grid-template-columns:21mm repeat(2,minmax(0,1fr));padding:.35mm 0;line-height:1.25;font-size:.94em;text-align:left}
@@ -38,7 +43,7 @@ nav button,nav select,#paperPanel button{font-size:13px;padding:5px 8px;border-r
 .fWeek{display:grid;grid-template-columns:54px 1fr 92px;gap:3px 4px;font-size:12px;color:#5d5c58}.fAdd{display:flex;flex-wrap:wrap;gap:5px}.fAdd button{margin:0}
 #formNote{margin:4px 0 8px;font-size:12.5px;line-height:1.5;color:#5d5c58}#formNote:empty{display:none}#rawBox.only summary{display:none}#formRows[hidden]{display:none}#rawBox summary{font-weight:400;font-size:13px;color:#5d5c58}
 @media print{header.sedHd,nav.ribbon,.ribbon2{display:none!important}}</style>
-<header class="sedHd"><div id="hdLeft"></div><div class="hdTitle"><b>주보 편집실</b><small>주보를 만들고 · 인쇄용 PDF로 내보냅니다</small></div><div id="hdRight"><button id="connectAI"><span id="aiLight"></span><span id="aiState">CLI 확인 중</span> · AI 연결하기</button><button id="save">작업 저장</button><button id="printBtn" class="solid">인쇄용 PDF</button></div></header><nav class="ribbon"><span class="grp" data-lbl="실행취소"><button id="undo" title="되돌리기">↶</button></span><span class="grp" data-lbl="보기"><button id="outer">겉면</button><button id="inner">안쪽면</button><select id="zoom"><option value="0">화면 맞춤</option><option>75%</option><option>100%</option><option>125%</option></select></span><span class="grp" data-lbl="자동 채우기"><button id="autoMake" hidden title="설교·헌금·봉사자·명단, 한 주의 소식, 믿음과 책을 한 번에 채웁니다">주보 자동생성</button></span><div id="wordBar" class="grp" data-lbl="글자"><button data-mark="bold"><b>굵게</b></button><button data-mark="italic"><i>기울임</i></button><button data-mark="underline"><u>밑줄</u></button><select id="wordFont"><option value="Noto Sans KR">본고딕</option><option value="Noto Serif KR">본명조</option><option value="Malgun Gothic">맑은 고딕</option><option value="Batang">바탕</option><option>Georgia</option></select><input id="wordSize" type="number" value="10" min="6" max="48" step="0.5" title="선택 글자 크기">pt<input id="wordColor" type="color" title="선택 글자 색상"><button data-mark="clear">서식 지우기</button><button id="restoreCell">원문 복구</button></div><span class="grp" data-lbl="디자인"><select id="theme"><option>정갈한 고딕</option><option>전통 명조</option><option>모던</option></select><input id="ink" type="color" title="테마 색상"><button id="newTheme">테마 변경</button></span><span class="grp" data-lbl="배치"><button id="add">＋ 글상자</button><button id="layoutBtn">3단 설정</button><button id="paperToggle">표지 인쇄선</button></span><span class="grp" data-lbl="도서 코너"><select id="bookMode" aria-label="도서 코너"><option>믿음과 책</option><option>한 주간의 묵상</option></select></span><span class="grp" data-lbl="파일"><button id="openBtn">주보 JSON 열기</button><input type=file hidden id="file" accept=".json"></span></nav><div class="ribbon2"><small id="wordHint">본문을 클릭해 바로 수정</small><div id="zoomBar"><button id="minusZoom">−</button><input id="zoomSlide" type="range" min="20" max="250" step="1" aria-label="주보 확대 축소"><button id="plusZoom">＋</button><output id="zoomText"></output><button id="fitZoom">맞춤</button></div></div>
+<header class="sedHd"><div id="hdLeft"></div><div class="hdTitle"><b>주보 편집실</b><small>주보를 만들고 · 인쇄용 PDF로 내보냅니다</small></div><div id="hdRight"><button id="connectAI"><span id="aiLight"></span><span id="aiState">CLI 확인 중</span> · AI 연결하기</button><button id="save">작업 저장</button><button id="printBtn" class="solid">인쇄용 PDF</button></div></header><nav class="ribbon"><span class="grp" data-lbl="실행취소"><button id="undo" title="되돌리기">↶</button></span><span class="grp" data-lbl="보기"><button id="outer">겉면</button><button id="inner">안쪽면</button><select id="zoom"><option value="0">화면 맞춤</option><option>75%</option><option>100%</option><option>125%</option></select></span><span class="grp" data-lbl="자동 채우기"><button id="autoMake" hidden title="설교·헌금·봉사자·명단, 한 주의 소식, 믿음과 책을 한 번에 채웁니다">주보 자동생성</button></span><div id="wordBar" class="grp" data-lbl="글자"><button data-mark="bold"><b>굵게</b></button><button data-mark="italic"><i>기울임</i></button><button data-mark="underline"><u>밑줄</u></button><select id="wordFont"><option value="Noto Sans KR">본고딕</option><option value="Noto Serif KR">본명조</option><option value="Malgun Gothic">맑은 고딕</option><option value="Batang">바탕</option><option>Georgia</option></select><input id="wordSize" type="number" value="10" min="6" max="48" step="0.5" title="선택 글자 크기">pt<input id="wordColor" type="color" title="선택 글자 색상"><button data-mark="clear">서식 지우기</button><button id="restoreCell">원문 복구</button></div><span class="grp" data-lbl="디자인"><select id="theme"><option>정갈한 고딕</option><option>전통 명조</option><option>모던</option></select><input id="ink" type="color" title="테마 색상"><button id="newTheme">테마 변경</button></span><span class="grp" data-lbl="배치"><button id="add">＋ 글상자</button><button id="layoutBtn">3단 설정</button><button id="paperToggle">표지 인쇄선</button></span><span class="grp" data-lbl="도서 코너"><select id="bookMode" aria-label="도서 코너"><option>믿음과 책</option><option>한 주간의 묵상</option><option value="송구영신예배">송구영신예배 순서</option><option value="성탄 감사예배">성탄 감사예배 순서</option></select></span><span class="grp" data-lbl="파일"><button id="openBtn">주보 JSON 열기</button><input type=file hidden id="file" accept=".json"></span></nav><div class="ribbon2"><small id="wordHint">본문을 클릭해 바로 수정</small><div id="zoomBar"><button id="minusZoom">−</button><input id="zoomSlide" type="range" min="20" max="250" step="1" aria-label="주보 확대 축소"><button id="plusZoom">＋</button><output id="zoomText"></output><button id="fitZoom">맞춤</button></div></div>
 <style>
 article[data-stock=full] .issueBox .issueRow{font-size:8.5pt;line-height:1.25;margin:0;padding:0}
 article[data-stock=full] .footPeople,article[data-stock=full] .footerText{margin:0;line-height:1.28;padding-block:.4mm}
@@ -631,6 +636,11 @@ function missionLine(line){
  const [org,...desc]=parts.join(' ').split(/\s*·\s*/)
  return org.trim()?[org.trim(),[who.trim(),...desc].join(' · ')].join('　'):line
 }
+// 「믿음과 책」 자리에 넣는 성탄 · 송구영신예배 순서 (2026-12-26 목사님)
+const SPECIAL_ORDERS={'송구영신예배':'WATCHNIGHT SERVICE','성탄 감사예배':'CHRISTMAS SERVICE'}
+let specialSet=null   // 이 날짜에 쓸 성탄 · 송구영신예배 순서 {week, orders:{이름:{text,words}}} — 설교관리 자료와 함께 온다
+const isSpecial=b=>b?.role==='book'&&Object.hasOwn(SPECIAL_ORDERS,b.title)
+const formOf=b=>isSpecial(b)?'special':b.role
 const weekLine=l=>/^[월화수목금토] \d{1,2}　/.test(l)
 function compose(el,b){
  if(b.role==='partners')b={...b,text:b.text.split('\n').map(missionLine).join('\n')}
@@ -654,7 +664,7 @@ function compose(el,b){
   if(paper().upper===0&&['order','wed','offering'].includes(role)){
    h.style.cssText='height:'+g.head+'mm;flex:none;align-items:flex-start;justify-content:flex-end;gap:4mm;text-align:right;line-height:1.2;padding-top:0.8mm'
   }
-  make('',role==='issue'?'WOONPYUNG  ·  SINCE 1964':b.title+'    /    '+(b.title==='한 주간의 묵상'?'WEEKLY REFLECTION':tags[role]||'SUNDAY'),h)
+  make('',role==='issue'?'WOONPYUNG  ·  SINCE 1964':b.title+'    /    '+(b.title==='한 주간의 묵상'?'WEEKLY REFLECTION':isSpecial(b)?SPECIAL_ORDERS[b.title]:tags[role]||'SUNDAY'),h)
   if(role!=='issue')make('folio',String(({book:4,news:5,order:1,wed:2,offering:3,cover:6})[role]||'').padStart(2,'0'),h)
  }
  if(role==='issue'){
@@ -702,6 +712,16 @@ function compose(el,b){
  }else if(role==='dawn'&&lines.filter(weekLine).length===6){
   // 요일별 본문 여섯 칸과, 그 앞뒤의 안내 줄(혹한기 자율 · QT 안내)
   body.classList.add('readingWeek');body.classList.toggle('noted',lines.length>6);lines.forEach(l=>weekLine(l)?row(l.split('　'),'weekDay'):make('weekNote',l,body))
+ }else if(isSpecial(b)){
+  body.classList.add('specialOrder')
+  const [when,...who]=lines[0].split('　');row([when,who.join(' ')],'specialHead')
+  let prev
+  for(const l of lines.slice(1)){
+   const i=l.indexOf('　')
+   if(i<0&&prev){prev.lastChild.textContent+='\n'+l;continue}
+   const t=i<0?l:l.slice(0,i),d=i<0?'':l.slice(i+1).replaceAll('　',' ')
+   prev=row([t,d],'specialLine'+(/^말씀/.test(t)?' preach':'')+(/^1\.\s/.test(d)?' listed':''))
+  }
  }else if(role==='book'){
   if(typeof b.bookCover==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(b.bookCover)){
    el.classList.add('bookEntry')
@@ -984,6 +1004,17 @@ const FORMS={
    const p=X.filter(x=>x.y==='p'&&hasText(x)).map(x=>(one(x.t).trim()+' '+one(x.d).trim()).trim()).join(' · ')
    return [p,...X.filter(x=>x.y!=='p').map(x=>x.y==='addr'?[one(x.a),one(x.t)].filter(v=>v.trim()).join(WS):one(x.d))].filter(v=>v.trim()).join('\n')
   }},
+ special:{types:{lead:{name:'예배',fix:true,fields:[['t','일시'],['d','인도']]},item:{num:true,fields:[['t','순서'],['d','곡 · 본문 · 맡은 이',0,1]]}},add:[['item','순서 추가']],
+  parse(L){
+   const h=pairOf(L[0]||''),X=[{y:'lead',t:h.t||h.d,d:h.t?h.d:''}]
+   for(const l of L.slice(1)){
+    const i=l.indexOf(WS)
+    if(i<0&&X.length>1)X.at(-1).d+='\n'+l
+    else X.push({y:'item',t:i<0?l:l.slice(0,i),d:i<0?'':l.slice(i+1).replaceAll(WS,' ')})
+   }
+   return X
+  },
+  build:X=>[one(X[0].t)+WS+one(X[0].d),...X.slice(1).filter(hasText).map(x=>one(x.t)+WS+many(x.d))].join('\n')},
  book:{types:{book:{name:'책',fix:true,fields:[['t','책 제목',0,2],['a','저자',0,2],['p','출판사 · 연도',0,2]]},issue:{name:'이번 주 소식',fix:true,fields:[['d','소식 (다른 색으로 인쇄)',0,1],['q','묵상 질문 (물음표로 끝나게)',0,2]]},sec:{num:true,fields:[['t','소제목 (없어도 됩니다)'],['d','글',0,1]]}},add:[['sec','문단 추가']],
   parse(L,b){
    const m=L[1]&&!/^■|　|^이번 주 이슈/.test(L[1])&&!bookHead(L[1])&&L[1].length<90&&(b.bookCover||L[1].includes(' · ')),p=m?L[1].split(' · '):[]
@@ -1087,7 +1118,7 @@ function fieldForm(){
  const b=current(),host=$('formRows'),raw=$('rawBox')
  if(!b)return
  if(form&&form.b===b&&form.text===b.text&&form.title===b.title)return formNote(b)
- const moved=form?.b!==b,spec=!b.pic&&b.role&&Object.hasOwn(FORMS,b.role)?FORMS[b.role]:null
+ const moved=form?.b!==b,spec=!b.pic&&b.role&&Object.hasOwn(FORMS,formOf(b))?FORMS[formOf(b)]:null
  form={b,text:b.text,title:b.title,armed:true,items:null}
  if(spec&&!(b.role==='foot'&&b.text===FOOT_OLD))try{
   const L=(b.role==='offering'?orderedGifts(b.text):b.text).split('\n').filter(x=>x.trim())
@@ -1107,7 +1138,7 @@ function fieldForm(){
  formNote(b)
 }
 function formNote(b){
- const spec=form?.items&&FORMS[b.role],n=Object.values(b.words||{}).filter(w=>w.date===$('date').value).length
+ const spec=form?.items&&FORMS[formOf(b)],n=Object.values(b.words||{}).filter(w=>w.date===$('date').value).length
  $('formNote').textContent=[spec?.note||'',n?'화면에서 바로 고친 칸이 '+n+'곳 있습니다. 그 칸은 화면에서 고친 글로 인쇄되고, 여기서 같은 칸을 고치면 여기 글로 바뀝니다.':''].filter(Boolean).join(' ')
 }
 // 오른쪽 칸에서 줄을 더하거나 옮겨도, 화면에서 바로 고친 글(b.words)이 제 칸을 따라가게 한다. 글이 바뀐 칸의 것만 버린다
@@ -1125,7 +1156,7 @@ function keepWords(b){
  }
  if(Object.keys(out).length)b.words=out;else delete b.words
 }
-function render(){closeWord();freshFoot();$('bookMode').value=doc.pages[0].find(b=>b.role==='book')?.title==='한 주간의 묵상'?'한 주간의 묵상':'믿음과 책';designPanel();orderBulletinGifts();paperUI();layoutPanel();$('reach').checked=!!doc.reach;$('reachText').value=doc.reachText??comfort;reachForm();$('topMode').value=doc.topMode||'note';
+function render(){closeWord();freshFoot();$('bookMode').value=bookKind(doc.pages[0].find(b=>b.role==='book'));designPanel();orderBulletinGifts();paperUI();layoutPanel();$('reach').checked=!!doc.reach;$('reachText').value=doc.reachText??comfort;reachForm();$('topMode').value=doc.topMode||'note';
 $('outer').classList.toggle('on',!side);$('inner').classList.toggle('on',!!side);$('legend').textContent=sideName(side)
 $('theme').selectedIndex=doc.theme;seasonUI()
 $('list').replaceChildren(...page().map((b,i)=>new Option((i+1)+'　'+(b.title||'본문'),i)));$('list').selectedIndex=index
@@ -1236,7 +1267,13 @@ $('weeklyFile').onchange=async e=>{
  side=n;index=page().indexOf(b);render()
  }catch(err){alert('그림을 열지 못했습니다. '+err.message)}
 }
-function connectSermons(read,readDirectory,saveDawn){
+let keepSpecial=null   // 「작업 저장」 때 고친 특별예배 순서를 다음 해에도 쓰게 남긴다
+function connectSermons(read,readDirectory,saveDawn,saveSpecial){
+ if(saveSpecial)keepSpecial=async()=>{
+  const b=doc.pages[0].find(isSpecial),date=$('date').value;if(!b||b.pic||!b.text.trim())return ''
+  const words=Object.fromEntries(Object.entries(b.words||{}).filter(([,w])=>w.date===date))
+  try{return await saveSpecial(b.title,date,b.text,Object.keys(words).length?words:null)?b.title+' 순서도 저장(다음 해에도 씁니다)':''}catch(e){return b.title+' 순서는 다음 해 몫으로 저장하지 못함('+e.message+')'}
+ }
  function fillDirectory(data,date){
    if(!data)return
    for(const b of doc.pages[0]){
@@ -1277,8 +1314,9 @@ function connectSermons(read,readDirectory,saveDawn){
   status.textContent=said+' · 설교 · 헌금 자료를 새로 받으려면 「'+$('pull').textContent.trim()+'」'
   try{
    const r=await read(date);if(doc!==mine||id!==seq)return
-   serviceRows=r.rows;dawnPanel(r.dawn)
-   if(r.notes&&doc.notes!==r.notes.id)status.textContent=said+' · 이번 주 광고 '+r.notes.count+'건이 아직 들어 있지 않습니다. 「'+$('pull').textContent.trim()+'」을 누르면 들어갑니다'
+   serviceRows=r.rows;specialSet=r.special||null;dawnPanel(r.dawn)
+   const more=[r.notes&&doc.notes!==r.notes.id?'이번 주 광고 '+r.notes.count+'건':'',r.special?.week&&doc.special!==date&&bookKind(doc.pages[0].find(x=>x.role==='book'))!==r.special.week?r.special.week+' 순서':''].filter(Boolean)
+   if(more.length)status.textContent=said+' · '+more.join(' · ')+' 아직 없음 · 「'+$('pull').textContent.trim()+'」을 누르면 들어갑니다'
   }catch{}
  }
  // 새벽기도회 자율 기간 — 해마다 혹한기와 여름 휴가기. 적용한 주보부터 다시 바꿀 때까지 이어진다 (2026-12-26 목사님)
@@ -1330,7 +1368,7 @@ function connectSermons(read,readDirectory,saveDawn){
    
    if(sun.length>1)throw Error('같은 날짜의 주일 낮 예배가 여러 건입니다. 설교관리를 확인하세요.')
    if(historyStack.length!==changes){status.textContent='편집 중입니다. 다시 불러오세요.';return null}
-   serviceRows=rows;const kind=specialKind(date,rows),r=kind?specialRow(kind,date):sun[0]||{order:[]},wedDay=new Date(Date.parse(date)+(3-new Date(date).getUTCDay()+7)%7*86400000).toISOString().slice(0,10),wed=rows.find(x=>x.service==='수요기도회'&&x.date===wedDay)
+   serviceRows=rows;specialSet=result.special||null;const kind=specialKind(date,rows),r=kind?specialRow(kind,date):sun[0]||{order:[]},wedDay=new Date(Date.parse(date)+(3-new Date(date).getUTCDay()+7)%7*86400000).toISOString().slice(0,10),wed=rows.find(x=>x.service==='수요기도회'&&x.date===wedDay)
    const lines=(kind&&(!r.order?.length||kind==='성찬예배'&&!r.order.some(x=>/^성찬/.test(x)))?specialPlan(kind,r):r.order).map((x,i)=>String(i+1).padStart(2,'0')+'　'+x)
    const values={order:join(r.title,[r.scripture,r.preacher].filter(Boolean).join(' · '),' ',...lines),cover:join('주일예배　'+date,r.title,r.scripture,r.preacher)}
    values.offering=result.names;values.service=result.service;values.issue='Since. 1964.3.1　'+date+'\nSunday';if(kind)values.issue=date+'\n'+kind;values.wed='';values.dawn='';if(wed)values.wed=join(wed.title,wed.scripture,wed.preacher)
@@ -1349,14 +1387,19 @@ function connectSermons(read,readDirectory,saveDawn){
     b.text=values[key]
     if(key==='order'){b.title=kind||'주일 낮 예배';delete b.words;b.size=10;b.line=1.55}
    }
+   const bk0=doc.pages[0].find(x=>x.role==='book')?.title
    // 목사님이 따로 주신 그 주 광고(js/bulletin-notes.js)는 한 번만 넣는다 — 그 뒤에 고친 것은 다시 갱신해도 덮지 않는다
    const fresh=!!result.notes&&(doc.notes!==result.notes.id||doc.date!==date)
    const carried=carryFixed(date,result,prev,fresh)
    if(fresh){if(result.news?.lines?.length&&!fillAll)fillNews(result.news);doc.notes=result.notes.id}else if(!result.notes)delete doc.notes
+   // 성탄 · 송구영신예배가 드는 주는 믿음과 책 자리에 그 예배 순서를 한 번 넣는다. 지난 주의 순서는 책 글로 되돌린다
+   const week=specialSet?.week,bk=doc.pages[0].find(x=>x.role==='book'),moved=doc.date!==date
+   if(week&&(fillAll||moved||doc.special!==date)){if(moved||bk?.title!==week)putSpecial(week,moved||!bk?.variants?.[week]);doc.special=date}
+   else if(!week&&moved&&isSpecial(bk))bookMode(bk,'믿음과 책')
    doc.date=date;show(1)
    const ord=page().findIndex(b=>b.key==='order')
    if(ord>=0){index=ord;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}}
-   result.wedNote=wedNote;status.textContent=(wedNote?wedNote+' · ':'')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(fresh&&!fillAll?' · 한 주의 소식 '+result.news.lines.length+'건':'')+(carried?' · '+carried:'')
+   result.wedNote=wedNote;status.textContent=(wedNote?wedNote+' · ':'')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(fresh&&!fillAll?' · 한 주의 소식 '+result.news.lines.length+'건':'')+(week&&bk0!==week&&bookKind(doc.pages[0].find(x=>x.role==='book'))===week?' · '+week+' 순서':'')+(carried?' · '+carried:'')
    return result
   }catch(e){if(id===seq)status.textContent=e.message;return null}
  }
@@ -1425,7 +1468,9 @@ function connectSermons(read,readDirectory,saveDawn){
     remember();fillNews(news)
     notes.push('소식 '+news.lines.length+'건('+news.source+')')
    }else notes.push('소식 자료 없음 · 「일정 붙여넣기」로 넣으세요')
-   if(window.BulletinBooks){
+   const spec=doc.pages[0].find(isSpecial)
+   if(spec)notes.push(spec.title+' 순서(믿음과 책 자리)')
+   else if(window.BulletinBooks){
     await $('booksLoad').onclick()
     if(reading){
      const t=reading.title;applyBook()
@@ -1568,6 +1613,8 @@ function specialKind(date,rows=[]){
  return ''
 }
 function specialPlan(kind,r={}){
+ const mine=specialSet?.orders?.[kind==='성탄감사예배'?'성탄 감사예배':kind]?.text.split('\n').slice(1)
+ if(mine?.length)return mine.reduce((a,l)=>{if(l.includes('　')||!a.length)a.push(l.replace(/　$/,''));else a[a.length-1]+='\n'+l;return a},[])
  const base=['경배와 찬양','목회기도　사회자','송영','성시교독','공동체 고백','신앙고백　사도신경','찬송','기도','성경봉독','성가대 찬양','말씀강해','헌금봉헌　신령과 진정으로','교회소식　사회자','기도　사회자']
  let a=base
  if(kind==='성탄감사예배'){
@@ -1590,17 +1637,36 @@ $('applyService').onclick=()=>{
  b.text=[r.title,[r.scripture,r.preacher].filter(Boolean).join(' · '),...specialPlan(kind,r).map((x,i)=>String(i+1).padStart(2,'0')+'　'+x)].filter(Boolean).join('\n')
  show(1);index=page().indexOf(b);render()
 }
+function bookKind(b){return isSpecial(b)||b?.title==='한 주간의 묵상'?b.title:'믿음과 책'}
 function bookMode(b,mode){
  if(!b)return
- const old=b.title==='한 주간의 묵상'?'한 주간의 묵상':'믿음과 책'
+ const old=bookKind(b)
  if(old===mode)return
- b.variants??={};b.variants[old]={text:b.text,words:b.words}
- const next=b.variants[mode]
- b.title=mode;b.text=next?.text??b.text;b.words=next?.words
+ b.variants??={};b.variants[old]={text:b.text,words:b.words,size:b.size,line:b.line}
+ const next=b.variants[mode],mixed=Object.hasOwn(SPECIAL_ORDERS,old)||Object.hasOwn(SPECIAL_ORDERS,mode)
+ b.title=mode;b.text=next?.text??(mixed?'':b.text);b.words=next?.words
+ if(mixed){b.size=next?.size??10;b.line=next?.line??(Object.hasOwn(SPECIAL_ORDERS,mode)?1.45:1.58)}
 }
+// 도서 코너를 특별예배 순서로 — 있던 글은 「도서 코너」에서 다시 고르면 돌아온다
+function putSpecial(name,again){
+ let b=doc.pages[0].find(x=>x.role==='book')
+ if(!b){b=box('book','믿음과 책','',0);doc.pages[0].push(b);arrange()}
+ const o=specialSet?.orders?.[name],date=$('date').value
+ delete b.pic;bookMode(b,name)
+ if(!again&&b.text.trim())return b
+ b.text=o?.text||'일시　인도: '
+ delete b.words
+ if(o?.words){b.words=Object.fromEntries(Object.entries(o.words).map(([k,w])=>[k,{...w,date}]));keepWords(b)}
+ return b
+}
+// 책 글을 새로 쓸 때: 특별예배 순서는 치워 두기만 하고 책을 보인다
+const bookGoal=()=>Object.hasOwn(SPECIAL_ORDERS,$('bookMode').value)?'믿음과 책':$('bookMode').value
+const specialKept=b=>Object.fromEntries(Object.entries({...b?.variants,...(isSpecial(b)?{[b.title]:{text:b.text,words:b.words,size:b.size,line:b.line}}:{})}).filter(([k])=>Object.hasOwn(SPECIAL_ORDERS,k)))
 $('bookMode').onchange=e=>{
+ const mode=e.target.value;closeWord();remember();doc.special=$('date').value
+ if(Object.hasOwn(SPECIAL_ORDERS,mode)){const b=putSpecial(mode);side=0;index=page().indexOf(b);return render()}
  const b=doc.pages[0].find(b=>b.role==='book');if(!b)return
- const mode=e.target.value;closeWord();remember();bookMode(b,mode);show(0)
+ bookMode(b,mode);show(0)
 }
 function reflection(r){
  const story=bookString(r.issue),src=bookString(r.source)
@@ -1653,7 +1719,7 @@ $('booksLoad').onclick=async()=>{
 $('bookApply').onclick=()=>{if(reading){applyBook();if($('bookMode').value==='한 주간의 묵상')writeReflection()}}
 function applyBook(){
  if(!reading)return
- const r=reading,mode=$('bookMode').value,lines=['『'+r.title+'』',r.meta,bookString(r.summary)||bookString(r.reason)]
+ const r=reading,mode=bookGoal(),lines=['『'+r.title+'』',r.meta,bookString(r.summary)||bookString(r.reason)]
  let points=[]
  for(let k of ['핵심','인용','질문']){
   const selected=Array.from($('pointList').querySelectorAll('input:checked')).filter(x=>x.dataset.kind===k)
@@ -1664,8 +1730,9 @@ function applyBook(){
  remember()
  let b=doc.pages[0].find(x=>x.role==='book')
  if(!b){b=box('book','믿음과 책','',0);doc.pages[0].push(b);arrange()}
+ const kept=specialKept(b)
  delete b.pic;delete b.words;Object.assign(b,{title:'믿음과 책',text:lines.filter(Boolean).join('\n'),bookCover:r.cover,line:1.58,size:10})
- b.variants={'한 주간의 묵상':{text:[lines[0],lines[1],...reflection(r),'책으로 생각하기',bookString(r.summary)||bookString(r.reason),...lines.slice(3),'이번 주 실천　책에서 마음에 남은 한 가지를 골라 이웃을 위해 실천해 보세요.'].filter(Boolean).join('\n')}}
+ b.variants={...kept,'한 주간의 묵상':{text:[lines[0],lines[1],...reflection(r),'책으로 생각하기',bookString(r.summary)||bookString(r.reason),...lines.slice(3),'이번 주 실천　책에서 마음에 남은 한 가지를 골라 이웃을 위해 실천해 보세요.'].filter(Boolean).join('\n')}}
  bookMode(b,mode)
  side=0;index=page().indexOf(b);render()
 }
@@ -1696,11 +1763,11 @@ async function writeFromLibrary(){
   let b=doc.pages[0].find(x=>x.role==='book')
   if(!b){b=box('book','믿음과 책','',0);doc.pages[0].push(b);arrange()}
   const essay=['『'+r.title+'』',r.meta,'함께 생각해 볼 질문　'+question,...paras].filter(Boolean).join('\n')
-  const keep=b.title==='한 주간의 묵상'?{text:b.text,words:b.words}:b.variants?.['한 주간의 묵상']
+  const goal=bookGoal(),kept=specialKept(b),keep=b.title==='한 주간의 묵상'?{text:b.text,words:b.words}:b.variants?.['한 주간의 묵상']
   delete b.pic;delete b.words
   Object.assign(b,{title:'믿음과 책',text:essay,bookCover:r.cover||b.bookCover,line:1.58,size:10})
-  b.variants={...(keep?{'한 주간의 묵상':keep}:{})}
-  bookMode(b,$('bookMode').value)
+  b.variants={...kept,...(keep?{'한 주간의 묵상':keep}:{})}
+  bookMode(b,goal)
   side=0;index=page().indexOf(b);render()
   const n=paras.join(' ').length
   info.textContent='『'+r.title+'』을 나의 서재에서 읽고 쓴 글 · '+n+'자 · 인용 '+quotes+'곳\n인쇄 전에 인용 문장과 쪽수를 확인하세요. 쪽수는 서재(PDF) 기준이라 책에 인쇄된 쪽과 조금 다를 수 있습니다.'
@@ -1993,6 +2060,7 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
   try{
    await vaultOp('readwrite',s=>s.put({id,data:JSON.parse(snapshot)}));stored=true
    await listEditions()
+   const also=await keepSpecial?.()||''
    if(!local&&!official){archiveLabel.textContent='이 브라우저에 보관 완료 · 홈페이지에서 열어 자료실에 등록하세요.';return true}
    if(local&&!handoff)throw Error('팝업 차단을 해제한 후 다시 저장하세요.')
    const bytes=await outputPDF(true)
@@ -2003,7 +2071,7 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
     await Promise.race([ready,new Promise((_,no)=>setTimeout(()=>no(Error('홈페이지 연결 시간 초과')),20000))])
     handoff.postMessage({type:'publishBulletin',bytes,date,kind,version},'https://k-logos.com')
     archiveLabel.textContent='브라우저 보관 완료 · 홈페이지 창에서 등록을 확인하세요.'
-   }else archiveLabel.textContent=await putArchive(bytes,date,kind,version)
+   }else archiveLabel.textContent=[await putArchive(bytes,date,kind,version),also].filter(Boolean).join(' · ')
    return true
   }catch(e){
    archiveLabel.textContent=(stored?'브라우저 보관 완료 · ':'보관 실패 · ')+e.message

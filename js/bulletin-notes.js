@@ -6,6 +6,8 @@
      fixed.info(예배 및 교육 안내 — 그 뒤 주보는 지난 보관본에서 저절로 이어받는다)
    · BULLETIN_DAWN: 새벽기도회 자율 기간(해마다 혹한기 · 여름 휴가기)의 기본값. 편집실 「새벽기도회」 칸에서 적용하면
      church_settings.bulletin_dawn 에 저장되고, 그 뒤로는 저장된 것이 먼저다
+   · BULLETIN_SPECIAL: 「믿음과 책」 자리에 넣는 성탄 · 송구영신예배 순서의 기본값. 편집실에서 「작업 저장」을 하면
+     church_settings.bulletin_special 에 저장되고, 그 뒤로는 저장된 것이 먼저다
    ============================================================ */
 const BULLETIN_NOTES = [
   {
@@ -62,5 +64,84 @@ const BulletinDawn = {
     if (mode && text) texts[mode] = { ...texts[mode], lines: (text.lines || []).map(one).filter(Boolean), news: one(text.news) };
     const all = set.changes.filter((x) => x.from !== date).concat({ from: date, mode: mode || "" }).sort((a, b) => (a.from < b.from ? -1 : 1));
     return { changes: all.filter((x, i) => x.mode !== (i ? all[i - 1].mode : "")), texts };
+  },
+};
+const BULLETIN_SPECIAL = {
+  /* 이름 = 상자 제목. day 드리는 날, on 이 글을 쓴 해의 그날(비면 어느 해든 본문 · 설교 제목은 그해 것으로),
+     text 첫 줄은 「일시　인도」, 다음 줄부터 「순서　내용」, 전각 빈칸이 없는 줄은 앞 내용에 이어진다 */
+  "송구영신예배": {
+    day: "12-31",
+    on: "2026-12-31",
+    text: [
+      "31일 오후 7시 30분　인도: 김동석 목사",
+      "묵도　한 해를 인도 하신 하나님 앞에 감사함으로 섭니다.",
+      "목회 기도　사회자",
+      "찬송　254장 “내 주의 보혈은”",
+      "한 해를 보내며 합심 기도　1. 부족과 허물을 하나님 앞에 내려 놓습니다.",
+      "2. 하나님을 사랑하지 못한 삶을 용서하소서.",
+      "3. 여전히 육신의 정욕에 사로잡혀 있는 우리를 불쌍히 여겨 주옵소서.",
+      "찬송　“예수 사랑해요”",
+      "314장 “내 구주 예수를 더욱 사랑”",
+      "성경 봉독　시편 42:1-11",
+      "말씀 선포　『주님밖에 없습니다』",
+      "찬양　94장 “주 예수보다 더 귀한 것은 없네”",
+      "서원과 결단의 기도　‘진실 된 고백과 다짐을 담아 드리는 결단의’ 기도",
+      "헌금봉헌　신령과 진정으로",
+      "교회소식　사회자",
+      "기도　사회자",
+      "찬양　552장 “아침 해가 돋을 때”",
+      "축복기도　김동석 목사",
+    ].join("\n"),
+  },
+  "성탄 감사예배": {
+    day: "12-25",
+    on: "",
+    text: [
+      "25일 오전 11시　인도: 김동석 목사",
+      "경배와 찬양　112장 “그 맑고 환한 밤중에”",
+      "목회 기도　사회자",
+      "송영　10장 “전능왕 오셔서”",
+      "성시교독　교독문 119번 (성탄절 1)",
+      "신앙고백　사도신경",
+      "찬송　122장 “참 반가운 성도여”",
+      "기도　",
+      "성경봉독　",
+      "성가대 찬양　주일학교 찬양 율동",
+      "말씀강해　",
+      "헌금봉헌　신령과 진정으로",
+      "교회소식　사회자",
+      "기도　사회자",
+      "송영　115장 “기쁘다 구주 오셨네”",
+      "축복기도　김동석 목사",
+    ].join("\n"),
+  },
+};
+const BulletinSpecial = {
+  merge(saved) {
+    const out = {};
+    for (const k of Object.keys(BULLETIN_SPECIAL)) out[k] = { ...BULLETIN_SPECIAL[k], ...(saved && saved[k] && saved[k].text ? saved[k] : null), day: BULLETIN_SPECIAL[k].day };
+    return out;
+  },
+  /* 그 날짜 뒤(그날은 빼고) 여섯 날 안에 드는 특별예배 이름 — 성탄절과 섣달그믐이 함께 들면 송구영신 */
+  week(date) {
+    const days = [1, 2, 3, 4, 5, 6].map((n) => new Date(Date.parse(date + "T00:00:00Z") + n * 864e5).toISOString().slice(5, 10));
+    return Object.keys(BULLETIN_SPECIAL).find((k) => days.includes(BULLETIN_SPECIAL[k].day)) || "";
+  },
+  /* 그 날짜부터 처음 오는 그 예배의 날 */
+  dayOf(name, date) {
+    const d = date.slice(0, 5) + BULLETIN_SPECIAL[name].day;
+    return d >= date ? d : +date.slice(0, 4) + 1 + "-" + BULLETIN_SPECIAL[name].day;
+  },
+  /* 그해에 쓸 순서 — 다른 해에 쓴 글이면 본문과 설교 제목만 그해 설교 기록(sermon)으로 바꾸고, 기록이 없으면 비운다 */
+  order(one, on, sermon) {
+    if (one.on === on) return { text: one.text, words: one.words || null };
+    const put = (l) => {
+      const i = l.indexOf("　"), k = l.slice(0, i).replace(/\s/g, "");
+      if (i < 0 || !/^(성경봉독|말씀)/.test(k)) return l;
+      const v = /^말씀/.test(k) ? sermon && sermon.title && "『" + sermon.title + "』" : sermon && sermon.scripture;
+      return l.slice(0, i + 1) + (v || "");
+    };
+    const [head, ...rest] = one.text.split("\n");
+    return { text: [head, ...rest.map(put)].join("\n"), words: one.words || null };
   },
 };
