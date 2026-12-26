@@ -169,6 +169,8 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
       '</div>' +
       /* 신청서에 교회가 보낸 안내(납부 확인 요청 등)가 있으면 맨 위에 한 줄 (2026-10-10) */
       '<div id="formsNotice"></div>' +
+      /* 식탁교제 — 한 달 전부터 그날까지 저절로 (2026-12-26) js/my-service.js */
+      '<div id="mealNotice"></div>' +
       /* 헌금봉투 신청 — 대시보드 상단 (2026-12-07 담임목사) js/env-request.js 가 채운다 */
       '<div id="erTop"></div>' +
       /* 대시보드는 '나' 를 돌보는 곳 — 탭: 나의 신앙생활 / 자녀의 신앙생활 / 교사 생활 (자녀·교사 탭은 해당될 때만, 2026-09-29) */
@@ -213,7 +215,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     loadMyForms();
     loadKids(me);
     loadMyPrayer();
-    if (window.MyService) MyService.load(document.getElementById('myService'), brFetch);
+    if (window.MyService) MyService.load(document.getElementById('myService'), brFetch, { notice: document.getElementById('mealNotice'), show: function () { dashShow('me', false); } });
     loadMyMission();
     loadMyTransfers();
   }
@@ -350,7 +352,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     if (DASH_TABS.some(function (t) { return t.id === id; })) return;
     DASH_TABS.push({ id: id, label: label });
     DASH_TABS.sort(function (x, y) { return DASH_ORDER[x.id] - DASH_ORDER[y.id]; });
-    var want = /teacher/.test(location.hash) ? 'teach' : /kids/.test(location.hash) ? 'kids' : dashSaved();
+    var want = /teacher/.test(location.hash) ? 'teach' : /kids/.test(location.hash) ? 'kids' : /^#meal/.test(location.hash) ? 'me' : dashSaved();
     if (want === id) dashShow(id, false); else dashTabs();
   }
 

@@ -51,17 +51,30 @@ window.ChurchNotices = (function () {
   let loaded = false;
   const mounts = [];   // [{el, compact, limit}]
 
+  // 식탁교제 봉사 신청 — 담당이 정한 날의 한 달 전부터 그날까지 저절로(서버가 셈한다). 관리자가 같은 날 안내를 직접 올렸으면 겹쳐 띄우지 않는다
+  function mealNotices(days, list) {
+    return (Array.isArray(days) ? days : []).map((d) => {
+      const md = Number(d.day.slice(5, 7)) + "월 " + Number(d.day.slice(8, 10)) + "일";
+      if (list.some((n) => /식탁\s*교제/.test(n.title || "") && (n.title || "").includes(md) && String(n.created_at || "").slice(0, 10) >= d.from)) return null;
+      return { id: "meal-" + d.day, auto: true, pinned: true, author_name: "운평장로교회", created_at: d.from, title: md + " 식탁교제 신청",
+        body: "봉사하실 분은 해 오실 메뉴를 골라 주세요.", link: "dashboard.html#meal", linkText: "메뉴 고르기" };
+    }).filter(Boolean);
+  }
+
   async function fetchAll() {
     if (!ready()) { notices = []; return; }
+    const mealP = api("POST", "rpc/fellowship_notice", {}).catch(() => []);   // SQL(20261226_2300) 실행 전 · 오류면 없는 것으로
     try { notices = await api("GET", "notices?select=*&order=pinned.desc,created_at.desc&limit=100") || []; loaded = true; }
     catch (e) { notices = []; loaded = true; }  // 테이블 미생성 등 → 빈 목록
+    const meals = mealNotices(await mealP, notices);
     const auto = window.WPCTaxSeason && WPCTaxSeason.notice(notices);   // 12월 셋째 주일부터 한 달: 기부금영수증 신청 안내(js/tax-season.js)
     if (auto) notices.unshift(auto);
+    notices.unshift(...meals);
   }
 
   function renderInto(m, admin) {
     const el = m.el; if (!el) return;
-    const list = m.compact ? notices.slice(0, m.limit || 3) : notices;
+    const list = m.compact ? notices.slice(0, (m.limit || 3) + notices.filter((n) => n.auto).length) : notices;
     // 홈(compact): 공지가 없고 관리자도 아니면 섹션 자체를 숨김(빈 섹션 방지)
     if (m.compact) {
       const sec = el.closest("section");

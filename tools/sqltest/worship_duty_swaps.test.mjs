@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 const ROOT = process.argv[2];
 const read = (f) => fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8');
-const S1 = read('20261224_0800_worship_duty_swaps.sql'), S2 = read('20261224_0830_fellowship_meals.sql'), S3 = read('20261224_0930_fellowship_paper_signup.sql'), S4 = read('20261224_1000_fellowship_manager_role.sql');
+const S1 = read('20261224_0800_worship_duty_swaps.sql'), S2 = read('20261224_0830_fellowship_meals.sql'), S3 = read('20261224_0930_fellowship_paper_signup.sql'), S4 = read('20261224_1000_fellowship_manager_role.sql'), S5 = read('20261226_2300_fellowship_month_notice.sql');
 const db = new PGlite();
 let pass = 0, fail = 0;
 function ok(name, cond, extra) { if (cond) pass++; else { fail++; console.log('FAIL', name, extra === undefined ? '' : JSON.stringify(extra).slice(0, 700)); } }
@@ -30,7 +30,7 @@ await db.exec(`
 `);
 for (const f of ['church_settings.sql', '20261114_0930_worship_rep_prayers.sql', '20261128_1500_rep_prayer_person_override.sql', '20261220_0550_rep_prayer_substitute.sql']) await db.exec(read(f));
 await db.exec(`insert into public.admins values ('${ADM}');` + N.map((n) => `insert into auth.users values ('${id[n]}'); insert into public.gyojeok(name,member_key) values ('시험${n}','시험${n}|1960'); insert into public.member_links values ('${id[n]}','시험${n}|1960','시험${n}','정회원');`).join(''));
-await db.exec(S1); await db.exec(S1); await db.exec(S2); await db.exec(S2); await db.exec(S3); await db.exec(S3); await db.exec(S4); await db.exec(S4);
+await db.exec(S1); await db.exec(S1); await db.exec(S2); await db.exec(S2); await db.exec(S3); await db.exec(S3); await db.exec(S4); await db.exec(S4); await db.exec(S5);
 for (const s of [S1, S2, S3.replace('alter column user_id drop not null', ''), S4]) { ok('파괴적 구문 없음', !/\b(drop\s+\w+|delete\s+from|truncate)\b/i.test(s.replace(/--.*$/gm, ''))); ok('되돌리기 주석', /되돌리기/.test(s)); }
 
 const q1 = async (q) => (await db.query(q)).rows[0];

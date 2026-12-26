@@ -15,7 +15,7 @@
     petition: ['부서 청원', 'finance.html?tab=wk_pet', '승인하거나 돌려보내면 빠집니다'],
     report: ['기관 보고서', 'org-report.html', '승인하거나 돌려보내면 빠집니다'],
     mission: ['구제선교위원회 정회원 가입', 'mission.html#join', '확인하면 빠집니다'],
-    meal: ['식탁교제 봉사 신청', 'dashboard.html', '열어 보면 빠집니다']
+    meal: ['식탁교제 봉사 신청', 'dashboard.html#meal-manage', '열어 보면 빠집니다']
   };
   var bell = document.getElementById('hpAlert'), rows = [], box = null, last = 0;
   if (!bell || !window.SUPABASE_URL) return;
