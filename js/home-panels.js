@@ -1,4 +1,4 @@
-/* home-panels.js — 홈 첫 화면 아래 칸: 최근 사진(3초마다 한 장) · 나의 대시보드 요약 (2026-12-24 담임목사)
+/* home-panels.js — 홈 첫 화면 아래 칸: 최근 사진(3초마다 한 장) · 나의 나무 · 나의 대시보드 요약 (2026-12-24 담임목사)
  *  · 사진: album_feed 에서 최근에 올라온 사진 12장(영상 · 링크 글은 뺀다). 마우스를 올리거나 「멈춤」을 누르면 선다.
  *  · 요약: 로그인한 본인 것만 읽는다(관리자는 남의 것도 읽을 수 있어 user_id 로 꼭 거른다). 헌금은 첫 화면에 내보이지 않는다.
  */
@@ -81,8 +81,30 @@
       el.innerHTML = out.length ? out.join('') : '<p class="h8-wait">요약을 불러오지 못했습니다. <a href="dashboard.html" style="display:inline;border:0;text-decoration:underline">대시보드 열기</a></p>';
     });
   }
-  sum();
+  /* ── 나의 나무 ── 정원에 심은 사람에게는 그 나무를 자란 만큼, 아니면(로그인 전 · 심기 전 · 못 읽음) 올리브나무 그대로 (2026-12-27 담임목사) */
+  var STAGE = ['씨앗', '싹', '어린 나무', '자란 나무', '꽃', '열매'], first = null, turn = 0;
+  function tree() {
+    var box = $('hpPlant'), im = box && box.querySelector('img'), lb = document.querySelector('.h8-tree .h8-label'); if (!im || !lb) return;
+    var b = lb.querySelector('b'), sp = lb.querySelector('span'), s = sess(), uid = s && s.user && s.user.id, me = ++turn;
+    if (!first) first = { src: im.getAttribute('src'), name: b.textContent, sub: sp.textContent };
+    function put(v) {
+      if (im.getAttribute('src') === v.src) { b.textContent = v.name; sp.textContent = v.sub; return; }
+      var pre = new Image();
+      pre.onload = function () { if (me === turn) { im.src = v.src; b.textContent = v.name; sp.textContent = v.sub; } };   // 그림이 없으면 있던 그대로
+      pre.src = v.src;
+    }
+    if (!uid) { put(first); return; }
+    try { var c = JSON.parse(localStorage.getItem('h8_tree') || 'null'); if (c && c.uid === uid) put(c.v); } catch (e) { }   // 지난번 본 나무를 먼저
+    api('rpc/garden_state', { p_church: 'woonpyung' }).then(function (r) {
+      var g = r && r.garden; if (me !== turn) return;
+      if (!g || !g.chosen_at || !/^[a-z-]+$/.test(g.species || '')) { put(first); return; }
+      var n = Math.max(0, Math.min(5, g.stage | 0)), kind = (g.species_name && g.species_name.ko) || '나의 나무';
+      var v = { src: 'images/garden/default/plants/' + g.species + '-' + n + '.webp', name: g.plant_name || kind, sub: (g.plant_name && g.plant_name !== kind ? kind + ' · ' : '') + STAGE[n] };
+      put(v); try { localStorage.setItem('h8_tree', JSON.stringify({ uid: uid, v: v })); } catch (e) { }
+    }).catch(function () { });
+  }
+  sum(); tree();
   var was = !!sess();
-  setInterval(function () { var now = !!sess(); if (now !== was) { was = now; sum(); } }, 2000);   // 이 화면에서 로그인 · 로그아웃하면 다시 그린다
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) sum(); });
+  setInterval(function () { var now = !!sess(); if (now !== was) { was = now; sum(); tree(); } }, 2000);   // 이 화면에서 로그인 · 로그아웃하면 다시 그린다
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { sum(); tree(); } });
 })();
