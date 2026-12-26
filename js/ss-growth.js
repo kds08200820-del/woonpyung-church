@@ -1,6 +1,7 @@
 /* ss-growth.js — 홈 '주일학교 성장기' 섹션
  * 어린이들의 QT·필사 인증 기록을 전용 섹션으로 게시(우리들 소식과 분리).
- * 데이터: rpc/ss_growth_feed — 이름·종류·날짜·사진·❤·확인 여부만(개인정보 없음), 보기는 로그인 불필요.
+ * 데이터: rpc/ss_growth_feed — 이름·종류·날짜·사진·❤·확인 여부. 아이들 정보라 로그인한 교인(정회원)·교사단만 본다.
+ *   · 비회원·준회원에게는 섹션을 통째로 감춘다(서버도 거절한다 — supabase/20261226_1500_ss_growth_members.sql, 2026-12-26).
  * 좋아요: rpc/ss_toggle_like — 로그인한 성도 누구나 누를 수 있다(교사단 전용이 아니다).
  *   · 로그인했으면 내 토큰으로 피드를 불러와 '내가 누른 하트'(mine)를 채워서 보여 준다.
  * 이번주 미션: rpc/ss_current_mission — 있으면 배너로 안내(로그인 불필요).
@@ -11,13 +12,15 @@
  *     게시 직전에도 서버에서 게시 여부를 다시 확인하고, 확인 자체가 실패하면 게시하지 않는다(안전 우선).
  * 지난 기록: '성장 기록 더 보기'를 누르면 rpc/ss_growth_feed(p_limit,p_offset)로 60건씩 이어 받아온다
  *   (예전에는 최신 60건만 받아 와서, 그보다 오래된 인증 사진은 눌러도 볼 수 없었다 — 2026-09-04)
- * 콘솔: [ss-growth.js] v20260908pubonce
+ * 콘솔: [ss-growth.js] v20261226members
  */
-console.log('[ss-growth.js] v20260908pubonce');
+console.log('[ss-growth.js] v20261226members');
 
 (function () {
   var body = document.getElementById('ssGrowthBody');
   if (!body) return;
+  var section = document.getElementById('ssGrowth');
+  function showSection(on) { if (section) section.style.display = on ? '' : 'none'; }
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var SHOW = 8;                       // 처음에 보여줄 카드 수(더 보기로 확장)
   var STEP = 24;                      // '더 보기' 한 번에 늘려 보여줄 카드 수
@@ -349,27 +352,34 @@ console.log('[ss-growth.js] v20260908pubonce');
       method: 'POST',
       headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json' },
       body: JSON.stringify(args || {})
-    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    }).then(function (r) { if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); });
   }
   // 홈을 오랜만에 열면 저장된 로그인 토큰이 만료돼 401이 나면서 성장기가
   // '기록 없음'으로 비어 보이던 문제(2026-08-25) — 실패하면 익명 키로 다시
-  // 시도한다. 피드·미션은 익명으로도 볼 수 있어 화면은 항상 채워진다.
-  // (익명 폴백에서는 '내가 누른 하트' 표시만 빠지며, 토큰이 갱신되면 복원됨)
+  // 시도한다. 미션 안내만 해당한다 — 아이들 기록(피드)은 익명으로 받지 않고, 토큰이 갱신되면(sb-ready) 다시 부른다.
   function rpc(name, args) {
     var tk = token();
     var p = callRpc(name, tk || window.SUPABASE_ANON_KEY, args);
     if (tk) p = p.catch(function () { return callRpc(name, window.SUPABASE_ANON_KEY, args); });
     return p.catch(function () { return null; });   // null = 진짜 실패(빈 배열과 구분)
   }
+  // 피드 — 내 토큰으로만. 401(만료)·403(준회원)이면 denied 를 세운다. null = 실패
+  var denied = false;
+  function feed(args) {
+    var tk = token();
+    if (!tk) { denied = true; return Promise.resolve(null); }
+    return callRpc('ss_growth_feed', tk, args).then(function (res) { denied = false; return res; })
+      .catch(function (e) { if (e && (e.status === 401 || e.status === 403)) denied = true; return null; });
+  }
   // 지난 기록 한 장(page) 받아오기.
   //   서버 함수가 아직 p_offset 없는 예전 판이면 인자를 붙인 호출이 실패하므로,
   //   그때는 인자 없는 예전 방식(최신 60건)으로 한 번만 받아 오고 페이지 넘김을 끈다.
   function fetchPage(offset) {
-    if (!pagingOk) return offset === 0 ? rpc('ss_growth_feed') : Promise.resolve([]);
-    return rpc('ss_growth_feed', { p_limit: PAGE, p_offset: offset }).then(function (res) {
-      if (res !== null) return res;
+    if (!pagingOk) return offset === 0 ? feed() : Promise.resolve([]);
+    return feed({ p_limit: PAGE, p_offset: offset }).then(function (res) {
+      if (res !== null || denied) return res;
       pagingOk = false; hasMore = false;
-      return offset === 0 ? rpc('ss_growth_feed') : [];
+      return offset === 0 ? feed() : [];
     });
   }
   // '더 보기' — 서버에서 다음 장을 받아 이어 붙인다
@@ -389,6 +399,8 @@ console.log('[ss-growth.js] v20260908pubonce');
     if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) { body.innerHTML = ''; return; }
     Promise.all([fetchPage(0), rpc('ss_current_mission'), rpc('ss_qt_streak_current')])
       .then(function (res) {
+        if (denied) { rows = []; body.innerHTML = ''; showSection(false); return; }
+        showSection(true);
         // 네트워크가 잠깐 막힌 경우 — 빈 화면으로 확정하지 말고 잠시 뒤 다시 시도
         if (res[0] === null && retries < 2) { retries++; setTimeout(load, 2000 * retries); return; }
         rows = res[0] || []; mission = res[1] || null; streak = res[2] || null;
@@ -400,7 +412,13 @@ console.log('[ss-growth.js] v20260908pubonce');
       .catch(function () { body.innerHTML = ''; });
   }
 
+  if (!token()) showSection(false);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
   // 로그인 세션이 준비되면(토큰 갱신 포함) 한 번 더 불러와 '내 하트' 표시를 복원
-  window.addEventListener('sb-ready', function () { setTimeout(load, 400); }, { once: true });
+  window.addEventListener('sb-ready', function (ev) {
+    setTimeout(load, 400);
+    // 카카오 로그인 직후 · 토큰 갱신이 늦게 끝난 때 — 감춰 둔 섹션을 다시 부른다
+    var sb = ev && ev.detail && ev.detail.sb;
+    if (sb && sb.auth && sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(function () { setTimeout(function () { if (denied && token()) load(); }, 0); });
+  }, { once: true });
 })();
