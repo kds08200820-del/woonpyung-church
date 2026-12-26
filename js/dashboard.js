@@ -3054,7 +3054,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
           rows.map(function (o) {
             return '<tr><td style="padding:5px 8px;white-space:nowrap;">' + esc(String(o.date || '').slice(0, 10)) + '</td><td style="padding:5px 8px;">' + esc(o.account || '') + (o.service ? ' <span style="color:#A7A6A3;font-size:.76rem;">· ' + esc(o.service) + '</span>' : '') + '</td><td style="padding:5px 8px;text-align:right;font-variant-numeric:tabular-nums;">' + won(o.amount) + '</td></tr>';
           }).join('') + '</tbody></table></div>' +
-          '<p style="color:var(--ink-soft);font-size:.78rem;margin:8px 0 0;">보호자(같은 세대 가족)에게만 표시됩니다.</p>' :
+          '<p style="color:var(--ink-soft);font-size:.78rem;margin:8px 0 0;">세대주와 배우자에게만 표시됩니다.</p>' :
           '<p style="color:#A7A6A3;font-size:.84rem;margin:0">조회된 헌금 내역이 없습니다.</p>';
       }).catch(function () { container.innerHTML = '<p style="color:#A7A6A3;font-size:.84rem;margin:0">헌금을 읽지 못했습니다.</p>'; });
   }

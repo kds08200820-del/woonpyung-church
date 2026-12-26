@@ -1,6 +1,6 @@
 /* tax-request.js — 대시보드 「헌금」 칸의 기부금영수증 신청 (2026-12-24 담임목사 지시)
- *  · 나 / 가족 합산(배우자 · 자녀, 뺄 사람은 뺀다)과 귀속연도를 골라 신청한다. 내 정보의 기부금영수증 신청과 같은 tax_requests 에 쌓이고,
- *    관리자는 내 정보 · 회원 관리의 「기부금영수증 신청」, 재정은 장부관리 ▸ 기부금영수증에서 본다. (supabase/20261224_1300 · 1400 · 1600)
+ *  · 나 / 가족 합산(배우자 · 자녀 · 부모 가운데 고른 사람, 2026-12-26)과 귀속연도를 골라 신청한다. 내 정보의 기부금영수증 신청과 같은 tax_requests 에 쌓이고,
+ *    관리자는 내 정보 · 회원 관리의 「기부금영수증 신청」, 재정은 장부관리 ▸ 기부금영수증에서 본다. (supabase/20261224_1300 · 1400 · 1600, 20261226_2000)
  *  · 주민번호는 뒤 첫자리 하나만 받는다. 알림 메일에는 이름 · 연락처를 넣지 않는다.
  *  WPCTax.mount(칸, me)   me = {memberName, spouse}
  */
@@ -44,10 +44,10 @@
         (open ? '<form class="tx-form" style="border-top:1px solid #F4F3F0;margin-top:12px;padding-top:12px">' +
           '<fieldset style="border:0;padding:0;margin:0 0 12px"><legend style="font-size:.84rem;padding:0;margin-bottom:4px">누구의 헌금으로 받을까요</legend>' +
             '<label style="display:block;padding:6px 0;font-size:.94rem"><input type="radio" name="scope" value="self"' + (fam.length ? '' : ' checked') + '> 나' + (name ? ' (' + esc(name) + ')' : '') + '</label>' +
-            (fam.length ? '<label style="display:block;padding:6px 0;font-size:.94rem"><input type="radio" name="scope" value="family"> 가족 합산 (' + esc([name].concat(fam.map(function (m) { return m.name; })).join(' · ')) + ')</label>' +
-              '<div class="tx-fam" hidden style="padding:2px 0 6px 24px"><div style="font-size:.82rem;color:#6F6E6B">나와 함께 합칠 가족입니다. 따로 연말정산을 하는 가족은 빼 주세요.</div>' +
-                fam.map(function (m, i) { return '<label style="display:inline-block;padding:6px 16px 6px 0;font-size:.92rem"><input type="checkbox" name="fam" value="' + i + '" checked> ' + esc(m.name) + ' <span style="color:#6F6E6B">' + esc(m.rel) + '</span></label>'; }).join('') + '</div>'
-              : '<div style="font-size:.82rem;color:#6F6E6B">교적에 배우자나 자녀가 연결되어 있으면 가족 합산도 고를 수 있습니다.</div>') + '</fieldset>' +
+            (fam.length ? '<label style="display:block;padding:6px 0;font-size:.94rem"><input type="radio" name="scope" value="family"> 가족 합산</label>' +
+              '<div class="tx-fam" hidden style="padding:2px 0 6px 24px"><div style="font-size:.82rem;color:#6F6E6B">나와 함께 합칠 가족을 골라 주세요.</div>' +
+                fam.map(function (m, i) { return '<label style="display:inline-block;padding:6px 16px 6px 0;font-size:.92rem"><input type="checkbox" name="fam" value="' + i + '"> ' + esc(m.name) + ' <span style="color:#6F6E6B">' + esc(m.rel) + '</span></label>'; }).join('') + '</div>'
+              : '<div style="font-size:.82rem;color:#6F6E6B">교적에 배우자 · 자녀 · 부모가 같은 세대로 되어 있으면 가족 합산도 고를 수 있습니다.</div>') + '</fieldset>' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">' +
           '<label style="' + L + '">어느 해 헌금<select name="fy" style="' + F + '">' + [Y, Y - 1].map(function (y) { return '<option value="' + y + '"' + (y === def ? ' selected' : '') + '>' + y + '년</option>'; }).join('') + '</select></label>' +
           '<label style="' + L + '">받는 분 이름<input name="name" maxlength="40" value="' + esc(name) + '" style="' + F + '"></label>' +
