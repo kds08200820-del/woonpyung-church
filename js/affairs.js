@@ -11069,9 +11069,9 @@ console.log('[affairs.js] v20261125wk1');
           apply(r.source||illusBookLine(r)||r.title||'',r.content||'');
         }});
       });
-      if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory);
+      if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory,saveBulletinDawn);
     };
-    frame.src='studio.html?v=roster27a';
+    frame.src='studio.html?v=20261226reopen1';
   }
   // 홈페이지 주보(js/bulletins.js) 한 주의 fixed — 에이전트가 주보 hwpx 를 올릴 때 함께 적는다(2026-12-20)
   // fixed: {team 섬기는 사람, partners 후원 선교지, info 예배 및 교육 안내} — 편집실 글 형식(항목　내용, 한 줄에 하나)
@@ -11101,16 +11101,18 @@ console.log('[affairs.js] v20261125wk1');
   // 그 주일의 홈페이지 주보(js/bulletins.js)에 소식이 있으면 그것, 없으면 2주 안의 지난 주보 소식 가운데 날짜 없는 것(늘 하는 안내)만.
   // 그 주(주일~토)의 특별예배와 드리지 않는 예배는 이미 적혀 있지 않으면 덧붙인다
   function bulletinNewsFor(date){
-    const list=typeof BULLETINS!=='undefined'&&Array.isArray(BULLETINS)?BULLETINS:[];
+    // 담임목사가 따로 주신 그 주 광고(js/bulletin-notes.js)가 있으면 같은 날 홈페이지 주보보다 먼저 쓴다 (2026-12-26)
+    const given=typeof BULLETIN_NOTES!=='undefined'&&Array.isArray(BULLETIN_NOTES)?BULLETIN_NOTES.filter(n=>n.news&&n.news.length):[];
+    const list=given.concat((typeof BULLETINS!=='undefined'&&Array.isArray(BULLETINS)?BULLETINS:[]).filter(b=>!given.some(n=>n.date===b.date)));
     const text=n=>[n.title,n.detail].filter(Boolean).join('　').replace(/\s*\n\s*/g,' ').trim();
     const day=d=>{const t=new Date(d+'T00:00:00');return t.getDate()+'일('+'일월화수목금토'[t.getDay()]+')';};
     let lines=[],source='';
     const same=list.find(b=>b.date===date&&b.news&&b.news.length);
-    if(same){lines=same.news.map(text).filter(Boolean);source='홈페이지 주보 '+date;}
+    if(same){lines=same.news.map(text).filter(Boolean);source=given.includes(same)?'이번 주 광고':'홈페이지 주보 '+date;}
     else{
       const prev=list.filter(b=>b.date<date&&b.date>=addDays(date,-14)&&b.news&&b.news.length).sort((x,y)=>x.date<y.date?1:-1)[0];
       if(prev){
-        lines=prev.news.map(text).filter(t=>t&&!/식탁\s*교제|기부금\s*영수증|\d+\s*일|\d+\s*월|\d+\s*[./]\s*\d+|드리지 않|없습니다/.test(t));
+        lines=prev.news.map(text).filter(t=>t&&!/식탁\s*교제|기부금\s*영수증|연말\s*정산|(?:(?<![가-힣])금|이번|다음|지난)\s*주(?=\s|부터|에|는|의|\(|$)|\d+\s*일|\d+\s*월|\d+\s*[./]\s*\d+|드리지 않|없습니다/.test(t));
         if(lines.length)source='지난 주보('+prev.date+') 가운데 날짜 없는 안내';
       }
     }
@@ -11166,19 +11168,46 @@ console.log('[affairs.js] v20261125wk1');
   // 기부금영수증 신청 광고 — 해마다 12월 셋째 주일부터 네 주(js/tax-season.js). 그 주보에 이미 적혀 있으면 넣지 않는다
   function addTaxNews(news,date){
     const t=typeof WPCTaxSeason!=='undefined'?WPCTaxSeason.news(date):'';
-    if(!t||news.lines.some(x=>/기부금\s*영수증/.test(x)))return news;
+    if(!t||news.lines.some(x=>/기부금\s*영수증|연말\s*정산/.test(x)))return news;
     return {lines:news.lines.concat(t),source:[news.source,'기부금영수증 광고'].filter(Boolean).join(' · ')};
+  }
+  // 설교 매니저는 성경봉독 · 말씀강해 · 축도 칸을 비워 두고 위 칸(본문 · 제목 · 설교자)을 쓴다 — 주보에는 그 내용을 적어 넣는다 (2026-12-26 담임목사)
+  function bulletinOrderBlank(x,r){
+    const name=String(x.label||'').replace(/\s/g,''),one=t=>String(t||'').replace(/\s+/g,' ').trim();
+    if(name==='성경봉독')return one(r.scripture);
+    if(/^말씀(강해|선포|\(설교\))?$|^설교$/.test(name))return one(r.title);
+    if(name==='축도'||name==='축복기도')return one(x.detail)||one(r.preacher);
+    return '';
+  }
+  // 담임목사가 따로 주신 그 주 자료(js/bulletin-notes.js) — 광고와 예배 및 교육 안내
+  function bulletinNotes(){return typeof BULLETIN_NOTES!=='undefined'&&Array.isArray(BULLETIN_NOTES)?BULLETIN_NOTES:[];}
+  // 새벽기도회 자율 기간(해마다 혹한기 · 여름 휴가기) — 편집실 「새벽기도회」 칸에서 고른다 (2026-12-26 담임목사)
+  // church_settings.bulletin_dawn 에 두어 어느 PC 에서나 같다. 저장한 적이 없으면 js/bulletin-notes.js 의 기본값
+  async function bulletinDawnSet(){
+    if(typeof BulletinDawn==='undefined')return null;
+    const rows=await api('GET','church_settings?key=eq.bulletin_dawn&select=data');
+    return BulletinDawn.merge(rows?.[0]?.data);
+  }
+  async function saveBulletinDawn(date,mode,text){
+    const set=BulletinDawn.change(await bulletinDawnSet(),date,mode,text);
+    await api('POST','church_settings?on_conflict=key',{key:'bulletin_dawn',data:set,updated_at:new Date().toISOString()},'resolution=merge-duplicates,return=minimal');
+    return BulletinDawn.at(set,date);
+  }
+  function addDawnNews(news,dawn){
+    if(!dawn?.news||news.lines.some(x=>/새벽\s*기도회/.test(x)))return news;
+    return {lines:news.lines.concat(dawn.news),source:[news.source,'새벽기도회 자율'].filter(Boolean).join(' · ')};
   }
   async function readBulletinSermons(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(new Date(date+'T00:00:00').getDay()!==0&&!/-(12-25|12-31)$/.test(date)))throw Error('주일이나 성탄절, 송구영신예배 날짜를 선택하세요.');
     const prev=addDays(date,-7),next=addDays(date,7);
-    const [ser,off,committee,directory,sched,meal,music]=await Promise.allSettled([
+    const [ser,off,committee,directory,sched,meal,music,rest]=await Promise.allSettled([
       api('GET','sermons?select=sermon_date,service,title,scripture,preacher,worship_order&sermon_date=gte.'+date+'&sermon_date=lte.'+addDays(date,6)+'&order=sermon_date.asc,id.asc'),
       api('GET','offerings?select=category,giver&offer_date=eq.'+prev+'&order=category.asc,giver.asc'),
       api('GET','church_settings?key=eq.committees&select=data'),annualDirectory(date.slice(0,4)),
       api('GET','bulletins?select=bdate,schedule:data->service_schedule&bdate=lte.'+date+'&order=bdate.desc&limit=1'),
-      api('POST','rpc/fellowship_board',{}),api('POST','rpc/worship_music_for',{p_day:date})
+      api('POST','rpc/fellowship_board',{}),api('POST','rpc/worship_music_for',{p_day:date}),bulletinDawnSet()
     ]);
+    const dawn=rest.value?BulletinDawn.at(rest.value,date):null;
     const months=committee.value?.[0]?.data?.months||[];
     const month=d=>months.find(m=>m.month===d.slice(0,7));
     const prayer=d=>(month(d)?.prayer||[]).find(x=>String(x.week).replace(/\s/g,'').includes(Math.ceil(Number(d.slice(-2))/7)+'주'))?.person||'';
@@ -11213,15 +11242,18 @@ console.log('[affairs.js] v20261125wk1');
         const sung=r.service==='주일 낮 예배'&&r.sermon_date===date&&joySlotKey(x.label)==='성가대 찬양'&&music.value?.anthem;
         if(sung&&x.mus!==sung.mus)detail=sung.detail;   // 담당자가 정했으나 아직 순서에 들어가지 않은 성가곡
         if(x.label==='기도'&&prayer(date)&&!(x.rpManual&&detail))detail=prayer(date);
-        return [x.label,detail].filter(Boolean).join('　')
+        return [x.label,detail||bulletinOrderBlank(x,r)].filter(Boolean).join('　')
       })};
     });
     // 봉사자는 설정(위원회)에서만 — 그달 내내 같고, 마지막 주에는 다음 달 봉사자를 함께(2026-12-20 목사님)
     // 예배 및 교육 안내 후보는 가장 새 홈페이지 주보 → 게시 주보 시간표 순(편집실은 지난 주 보관본이 있으면 그것을 먼저 쓴다)
-    const infoHp=homepageFixed(date,['info'],addDays(date,-365));
+    const note=bulletinNotes().find(n=>n.date===date);
+    const infoNote=bulletinNotes().filter(n=>n.date<=date&&n.date>=addDays(date,-365)&&n.fixed?.info).sort((a,b)=>a.date<b.date?1:-1)[0];
+    let infoHp=homepageFixed(date,['info'],addDays(date,-365));
+    if(infoNote&&(!infoHp||infoNote.date>=infoHp.date))infoHp=infoNote;
     const infoDb=sched.value?.[0];
     const info=infoHp&&(!infoDb||infoDb.bdate<=infoHp.date)?infoHp.fixed.info:infoFromSchedule(infoDb?.schedule)||infoHp?.fixed.info||'';
-    return {rows,names,news:addTaxNews(addFellowshipNews(bulletinNewsFor(date),date,meal.value?.days),date),wed:bulletinWedFor(date),info,directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',meal.status==='rejected'?'식탁교제 날짜 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':rollover&&!coming?'다음 달 명단 없음':rollover?'이번 주와 다음 주 반영':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
+    return {rows,names,news:addTaxNews(addFellowshipNews(addDawnNews(bulletinNewsFor(date),dawn),date,meal.value?.days),date),notes:note?{id:note.id||note.date,count:(note.news||[]).length}:null,dawn,wed:bulletinWedFor(date),info,infoDate:infoNote&&infoHp===infoNote&&info===infoNote.fixed.info?infoNote.date:'',directory:directory.value,service:service.join('\n'),status:[directory.value?.source||'연도별 명단 조회 실패',ser.status==='rejected'?'설교 조회 실패':'',meal.status==='rejected'?'식탁교제 날짜 조회 실패':'',rest.status==='rejected'?'새벽기도회 자율 설정 조회 실패':'',prev+' 헌금 '+(off.status==='rejected'?'조회 실패':names?'반영':'명단 없음'),'봉사자 '+(committee.status==='rejected'?'조회 실패':rollover&&!coming?'다음 달 명단 없음':rollover?'이번 주와 다음 주 반영':current?'반영':'설정 없음')].filter(Boolean).join(' · ')};
   }
   // 기존 주보 및 게시 내역 — 편집실 위쪽 메뉴 「기존 주보 내역」 (2026-12-20, 예전에는 편집실 밑 화면의 접이식 목록)
   function bulletinHistoryModal(frame) {
