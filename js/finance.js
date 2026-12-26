@@ -2012,14 +2012,21 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   /* ── 기부금영수증 발급 ── */
   function birthFromKey(k) { var bd = (k || '').split('|')[1] || ''; return bd ? bd.slice(0, 4) + '-' + bd.slice(4, 6) + '-' + bd.slice(6, 8) : ''; }
   function birthDigits(k) { return (k || '').split('|')[1] || ''; }
-  // 가족합산에 넣을 수 있는 사람 — 배우자와, 이 부부가 세대주인 세대의 자녀(DB 의 tax_family 와 같은 기준, 20261224_1600)
+  // 가족합산에 넣을 수 있는 사람 — 배우자 · 자녀 · 부모, 같은 세대 안에서만(DB 의 tax_family 와 같은 기준, 20261226_2000)
   function familyOf(me) {
     if (!me.key) return [];
     var sp = me.spouseKey ? (memByKey(me.spouseKey) || { key: me.spouseKey, name: me.spouse || me.spouseKey.split('|')[0] }) : null, h = me.head || me.name;
-    var kids = h === me.name || (me.spouse && h === me.spouse) ? M.members.filter(function (m) {
-      return m.key && m.key !== me.key && m.key !== me.spouseKey && m.head === h && /^(장남|차남|삼남|사남|아들|장녀|차녀|삼녀|사녀|딸|자녀)$/.test(m.rel || '');
-    }).sort(function (a, b) { return String(a.birth || '9').localeCompare(String(b.birth || '9')); }) : [];
-    return (sp ? [{ key: sp.key, name: sp.name, rel: '배우자' }] : []).concat(kids.map(function (m) { return { key: m.key, name: m.name, rel: '자녀' }; }));
+    var KID = /^(장남|차남|삼남|사남|아들|장녀|차녀|삼녀|사녀|딸|자녀)$/, PAR = /^(부|모)$/, isHead = function (m) { return m.name === h && (m.head || m.name) === h; };
+    var pos = h === me.name || (me.spouse && h === me.spouse) ? 'top' : KID.test(me.rel || '') ? 'child' : PAR.test(me.rel || '') ? 'parent' : '';
+    function relOf(m) {
+      if (pos === 'top') return KID.test(m.rel || '') ? '자녀' : PAR.test(m.rel || '') ? '부모' : '';
+      if (pos === 'child') return isHead(m) || m.rel === '배우자' ? '부모' : '';
+      return pos === 'parent' && isHead(m) ? '자녀' : '';
+    }
+    var rest = M.members.filter(isHead).length === 1 ? M.members.filter(function (m) { return m.key && m.key !== me.key && m.key !== me.spouseKey && (m.head || m.name) === h; })
+      .map(function (m) { return { key: m.key, name: m.name, rel: relOf(m), birth: String(m.birth || '9') }; }).filter(function (m) { return m.rel; })
+      .sort(function (a, b) { return a.rel !== b.rel ? (a.rel === '자녀' ? -1 : 1) : a.birth.localeCompare(b.birth); }) : [];
+    return (sp ? [{ key: sp.key, name: sp.name, rel: '배우자' }] : []).concat(rest.map(function (m) { return { key: m.key, name: m.name, rel: m.rel }; }));
   }
   function methodK(r) { return r.method === 'pdf' ? 'PDF' : r.method === 'mail' ? '메일' : '출력'; }
   function memByKey(k) { for (var i = 0; i < M.members.length; i++) if (M.members[i].key === k) return M.members[i]; return null; }
@@ -2145,7 +2152,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       '<div style="overflow:auto;margin-top:8px"><table class="fin-table"><thead><tr><th>신청일</th><th>이름</th><th>생년월일</th><th>귀속연도</th><th>범위</th><th class="num">헌금 누계</th><th>발급</th></tr></thead><tbody>' +
       rows.map(function (x) {
         var q = x.q, warn = !q.key ? '교적에서 찾지 못했습니다. 아래 표에서 이름을 찾아 발급해 주세요' : !q.linked ? '교적과 연결되지 않은 계정입니다. 본인이 맞는지 확인해 주세요' : !q.same ? '신청서 이름이 연결된 교적 이름과 다릅니다. 확인해 주세요'
-          : q.scope === 'family' && !x.t.family ? '교적에 배우자나 자녀가 연결되어 있지 않아 합산할 수 없습니다' : '';
+          : q.scope === 'family' && !x.t.family ? '고른 가족을 교적의 같은 세대에서 찾지 못해 합산할 수 없습니다' : '';
         return '<tr><td>' + esc(fmtD(q.at)) + '</td><td><b>' + esc(q.name) + '</b>' + (warn ? '<div style="font-size:.78rem;color:#A33A2A;white-space:normal;max-width:260px">' + warn + '</div>' : '') + '</td><td>' + esc(q.birth) + '</td><td>' + q.fy + '년</td>' +
           '<td>' + (q.scope === 'family' ? '가족 합산' + ((q.family || []).length ? ' (' + esc(q.family.map(function (m) { return m.name; }).join(' · ')) + ')' : '') : q.scope === 'self' ? '나' : '고르지 않음') + '</td><td class="num"><b>' + won(x.t.total) + '</b> <span style="color:#898885">' + x.t.count + '건</span></td>' +
           '<td style="white-space:nowrap">' + (x.rc ? '<span class="rcp-badge ok">✓ 발급완료 · ' + esc(x.rc.no) + '</span>' + (x.rc.key === q.key ? mailBtn(x.rc, q.email) : '') : x.t.total ? '<button class="btn btn-solid" data-req="' + q.id + '" style="padding:4px 12px;font-size:.8rem">출력 · 메일</button>' : '<span style="color:#898885;font-size:.84rem">' + (q.key ? q.fy + '년 헌금 내역 없음' : '-') + '</span>') + '</td></tr>';
