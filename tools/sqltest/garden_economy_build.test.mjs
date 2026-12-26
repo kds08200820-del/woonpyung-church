@@ -204,7 +204,7 @@ await back(U1, -1, -1, 122);    // 다 자란 지 이틀 → 오늘 포함 사�
 await giveXp(U1, 5000, 'x3');
 f = (await as(U1, `select public.garden_farm('woonpyung')`)).farm;
 const a1 = tileOf(f, -1, 1).st, a2 = tileOf(f, -1, -1).st;
-const exp7 = num(await one(`select sum(public.garden_season_day_value(50, '[${PM},${M}]', d::date)) from generate_series((current_date - 6)::timestamp, current_date::timestamp, interval '1 day') d`));
+const exp7 = num(await one(`select sum(public.garden_season_day_value(50, '[${PM},${M}]', d::date)) from generate_series((now() at time zone 'Asia/Seoul')::date - 6, (now() at time zone 'Asia/Seoul')::date, interval '1 day') d`));   // 정원은 한국 날짜로 센다 — current_date(UTC)로 하면 한국 0~9시에 하루 어긋난다
 ok('apple 7 days piled', a1.mode === 'season' && a1.ready && a1.days.length === 7 && near(a1.avail, exp7), { a1, exp7 });
 ok('young apple only since mature', a2.ready && a2.days.length === 3, a2);
 b0 = await bal(U1);
