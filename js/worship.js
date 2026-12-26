@@ -106,9 +106,10 @@
           .then(function (rows) {
             return (rows || []).map(function (r) {   /* worship_order 에서 찬양 자리만 골라 뷰의 songs 와 같은 모양으로 (worship_songs_of 와 같은 규칙) */
               var wo = []; try { wo = JSON.parse(r.worship_order || '[]') || []; } catch (e) { wo = []; }
+              var full = !!(wo[0] && wo[0].spAt);   /* 주보와 맞추는 순서(성탄 · 송구영신)는 내용도 주보에 실린 그대로 (worship_conti_of 와 같은 규칙) */
               wo = (Array.isArray(wo) ? wo : []).filter(function (e) { return !(e && (e.aud === 'accomp' || e.aud === 'pastor')); });   /* 반주자·목회자 블록은 성도 순서에 넣지 않는다 (worship_conti_of 와 같은 규칙) */
               var songs = (Array.isArray(wo) ? wo : []).map(function (e) { var k = e && joySlotKey(e.label); return k ? { label: k, detail: e.detail, jnos: e.jnos || [], items: e.items || [], images: e.images || [] } : null; }).filter(Boolean);
-              var conti = (Array.isArray(wo) ? wo : []).filter(function (e) { return e && e.label && !e.noexport; }).map(function (e) { return { label: e.label, items: e.items, jnos: e.jnos, hno: e.hno, images: e.images, detail: /^(교독|성시교독)/.test(String(e.label).replace(/\s+/g, '')) ? e.detail : undefined }; });
+              var conti = (Array.isArray(wo) ? wo : []).filter(function (e) { return e && e.label && !e.noexport; }).map(function (e) { return { label: e.label, items: e.items, jnos: e.jnos, hno: e.hno, images: e.images, detail: full || /^(교독|성시교독)/.test(String(e.label).replace(/\s+/g, '')) ? e.detail : undefined }; });
               var o = Object.assign({}, r, { songs: songs.length ? songs : null, conti: conti.length ? conti : null }); delete o.worship_order; return o;
             });
           });
@@ -208,12 +209,18 @@
     { kind: 'sunday', part: 2, label: '주일 2부 예배', time: '오전 11:00', days: [0], from: 11 * 60,     to: 12 * 60 + 30, lead: 30 }
   ];
   /* ── 특별예배 · 쉬는 예배 (js/bulletins.js 의 SPECIAL_SERVICES · SERVICES_OFF, 2026-12-20 담임목사 "성탄절에는 성탄 감사예배가 오늘의 예배에 나와야 합니다")
-       · 그날 오전 6시부터 인사('오늘은 성탄절입니다'), 1시간 전부터 카운트, 10분 전부터 예배 — 주일과 같은 흐름 ── */
+       · 그날 오전 6시부터 인사('오늘은 성탄절입니다'), 1시간 전부터 카운트, 10분 전부터 예배 — 주일과 같은 흐름
+       · 송구영신예배는 1시간 전부터만(lead: 60, 2026-12-26 담임목사 "송구영신예배도 1시간 전에 오늘의 예배로"). sync 면 순서 · 제목 · 본문은 설교 매니저 기록이 먼저 ── */
+  var SP_SVCS = ['성탄절예배', '성탄 감사예배', '송구영신예배', '특별집회'];   /* 설교 매니저의 분류 — js/affairs.js presentQuery 와 같게 */
   function SPC() { try { return typeof WPC_SPECIAL !== 'undefined' ? WPC_SPECIAL : null; } catch (e) { return null; } }
   function specialOn(date) { var S = SPC(); return S ? S.on(date) : null; }
   function specialNext() { var S = SPC(); return S ? S.next(todayStr) : null; }
   function isOff(date, kind) { var S = SPC(); return !!(S && S.off(date, kind)); }
-  function specialSched(sp) { var S = SPC(), a = S.min(sp.start); return { kind: 'special', label: sp.name, time: S.time(sp), from: a, to: S.min(sp.end), lead: Math.max(60, a - 6 * 60), sp: sp }; }
+  function specialSched(sp) { var S = SPC(), a = S.min(sp.start); return { kind: 'special', label: sp.name, time: S.time(sp), from: a, to: S.min(sp.end), lead: sp.lead || Math.max(60, a - 6 * 60), sp: sp }; }
+  function specialRec(sp, rec) {                   /* 설교 매니저에서 바꾼 제목 · 본문 · 설교자로 */
+    if (sp && sp.sync && rec) ['title', 'scripture', 'preacher'].forEach(function (k) { if (rec[k]) sp[k] = rec[k]; });
+    return sp;
+  }
   function todaySched() {                          /* 오늘 드리는 예배: 요일 시간표 − 쉬는 예배 + 특별예배 */
     var L = SCHED.filter(function (sc) { return sc.days.indexOf(dow) >= 0 && !isOff(todayStr, sc.kind); }), sp = specialOn(todayStr);
     if (sp) L.push(specialSched(sp));
@@ -302,6 +309,16 @@
       .then(function (r) { return r.ok ? r : attRpc('attend_hero', s, svc); })   /* 함수가 없거나(404) 서버 오류면 예전 함수로 */
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { attToast(j, svc); }).catch(function () {});
+  }
+  /* 특별예배 첫 화면의 제목 · 본문을 설교 매니저 기록으로 — 그림은 그대로 두고 글만 바꾼다 */
+  function specialHero() {
+    var sp = specialOn(todayStr), h = $('heroWorship'); if (!h || !sp || !sp.sync) return;
+    loadService(sp.date, SP_SVCS).then(function (rec) {
+      if (!rec || !h.isConnected) return;
+      specialRec(sp, rec);
+      var t = '«' + sp.title + '» · ' + sp.scripture, a = h.classList.contains('hero-countdown') ? h.dataset.kind === 'special' && h.querySelector('.hw-sermon') : h.querySelector('.hw-btn[data-kind="special"] small');
+      if (a) a.textContent = t;
+    });
   }
   function heroSlide() {
     var rot = $('heroRotator'); if (!rot) return;
@@ -420,6 +437,7 @@
     /* 예배가 있을 때는 히어로에 예배만 — 다른 슬라이드·말씀 구절·점 표시를 뺀다 (슬라이드가 하나면 main.js 회전기는 돌지 않는다) */
     [].forEach.call(rot.querySelectorAll('.hero-slide'), function (el) { el.remove(); });
     rot.appendChild(d);
+    if (list.some(function (s) { return s.kind === 'special'; })) specialHero();
     var hero = rot.closest('.hero') || document.body;
     ['.hero-verse', '#heroDots', '.hero-since'].forEach(function (sel) { var el = hero.querySelector(sel); if (el) el.hidden = true; });
     hero.classList.add('hero-worship-only');
@@ -441,7 +459,7 @@
              : sc.kind === 'wed' ? (w ? (w.title ? '«' + esc(w.title) + '»' : '') + (w.ref ? (w.title ? ' · ' : '') + esc(w.ref) : '') : '')
              : sc.kind === 'special' ? '«' + esc(sc.sp.title) + '» · ' + esc(sc.sp.scripture)
              : '오늘의 QT 본문';
-    var d = document.createElement('div'); d.className = 'hero-slide is-active hero-worship hero-countdown'; d.id = 'heroWorship';
+    var d = document.createElement('div'); d.className = 'hero-slide is-active hero-worship hero-countdown'; d.id = 'heroWorship'; d.dataset.kind = sc.kind;
     d.innerHTML = '<p class="hw-eyebrow">' + (sc.kind === 'sunday' ? 'THE LORD’S DAY' : 'TODAY’S WORSHIP') + '</p><h1 class="hero-title" id="hwTitle">곧 예배가 시작됩니다</h1>' +
       '<p class="hero-sub hw-date">' + esc(today.getUTCMonth() + 1) + '월 ' + esc(today.getUTCDate()) + '일 (' + DOWK[dow] + ') · ' + esc(sc.label) + ' ' + esc(sc.time) + '</p>' +
       (info ? '<p class="hw-sermon">' + info + '</p>' : '') +
@@ -452,6 +470,7 @@
     rot.appendChild(d);
     /* 카운트가 도는 동안(1시간·30분 전)에도 예배 순서·본문을 미리 볼 수 있다 — 출석은 예배 시간에만 (2026-09-27)
        방송실 전체 화면(.hw-fs)에서는 .hw-btns 가 숨겨져 카운트만 나간다 */
+    if (sc.kind === 'special') specialHero();
     d.querySelector('#hwPrep button').addEventListener('click', function () { enter(sc.kind, sc.part, true); });
     preachRow(d, [{ kind: sc.kind, part: sc.part }]);
     var hero = rot.closest('.hero') || document.body;
@@ -605,7 +624,7 @@
     if (gd) return { type: 'gyodok', head: head, no: +gd[1], sub: rest.replace(/교독문\s*\d+\s*번?/, '').replace(/[()]/g, '').trim() };
     if (/신앙고백/.test(head) || /사도신경/.test(rest)) return { type: 'creed', head: head };
     if (/주기도문/.test(head) || /주기도문/.test(rest)) return { type: 'lord', head: head };
-    if (/성경봉독|본문/.test(head)) return { type: 'bible', head: head, ref: rest };
+    if (/성경\s*봉독|본문/.test(head)) return { type: 'bible', head: head, ref: rest };
     if (/헌금/.test(head)) return { type: 'offering', head: head, sub: rest };
     if (/말씀강해|설교|말씀/.test(head)) return { type: 'sermon', head: head, title: songs(rest)[0] || rest, ref: b.scripture || '', who: b.preacher || '', quote: b.quote || '', summary: b.summary || null };
     if (/경배와 찬양|성가대/.test(head)) return { type: 'text', head: head, lines: songs(rest).length ? songs(rest) : [rest], big: true };
@@ -650,6 +669,17 @@
        · 블록에 곡·교독문이 있으면 그것을, 비어 있으면 같은 날 주보의 같은 자리(이름+순번) 줄로 채운다
        · 성경봉독·말씀은 설교 기록(제목·본문·설교자·요약), 요절은 주보
        · skip: 성도 화면에 띄우지 않는 순서(목회 기도·신앙고백·기도·교회소식·축도)를 뺀다 — sundaySlides 와 같은 규칙 */
+  /* 주보에 실린 여러 줄 곡(“곡명” / 314장 “곡명”) → 곡마다 악보 한 장 */
+  function songLines(head, text) {
+    var out = [];
+    String(text).split('\n').forEach(function (l) {
+      var m = l.match(/(\d{1,3})\s*장/), t = songs(l);
+      if (m) out.push({ type: 'hymn', head: head, no: +m[1], title: hymnTitle(+m[1]) || t[0] || '' });
+      else if (t.length) [].push.apply(out, joySongSlides(head, t));
+      else if (l.trim()) out.push({ type: 'text', head: head, lines: [l.trim()], big: true });
+    });
+    return out;
+  }
   function sundayFromConti(rec, b, sd, skip) {
     var SKIP = /^(목회\s*기도|신앙\s*고백|기도|교회\s*소식|축도|축복\s*기도)$/;
     var bb = { scripture: rec.scripture || (b && b.scripture) || '', preacher: rec.preacher || (b && b.preacher) || '', quote: (b && b.quote) || '', summary: rec.summary || (b && b.summary) || (typeof BULLETIN_SUMMARIES !== 'undefined' && BULLETIN_SUMMARIES[sd]) || null };   /* 주보를 게시하기 전이면 날짜별 요약 */
@@ -661,16 +691,19 @@
       if (!lb || (skip && SKIP.test(lb))) return;
       var line = bl[k + '#' + seen[k]], rest = line ? String(line).split(/\s*·\s*/).slice(1).join(' · ').trim() : '';
       var its = e.items && e.items.length ? e.items : (e.hno ? [{ b: 'h', n: +e.hno }] : null);
-      var n0 = out.length, g, imgs = (e.images || []).filter(Boolean);
-      if (joySlotKey(lb)) [].push.apply(out, joySlides(lb, songs(rest), e.jnos, its, imgs));
+      var n0 = out.length, g, imgs = (e.images || []).filter(Boolean), sync = !!(b && b.sync), dt = '', it;
+      if (sync) { dt = String(e.detail || '').replace(/“([^”]*)”/g, '«$1»'); rest = dt; line = dt ? lb + ' · ' + dt : ''; }   /* 특별예배: 주보 줄이 아니라 그 칸에 적힌 내용대로 */
+      if (sync && !joySlotKey(lb) && /찬송|찬양|송영|특송|축가/.test(lb) && dt && (!its || its.length < dt.split('\n').length)) [].push.apply(out, songLines(lb, dt).concat(scoreSlides(lb, imgs)));
+      else if (joySlotKey(lb)) [].push.apply(out, joySlides(lb, songs(rest), e.jnos, its, imgs));
       else if (its) [].push.apply(out, joySlides(lb, [], null, its, imgs));                       /* 송영·찬송·특송 … 고른 곡 */
       else if (k === '교독' && (g = gyodokNo(e.detail) || gyodokNo((rest.match(/교독문\s*(\d+)/) || [])[1]))) out.push({ type: 'gyodok', head: lb, no: g, sub: String(e.detail || rest).replace(/^\d+\.?\s*/, '').replace(/교독문\s*\d+\s*번?/, '').replace(/[()]/g, '').trim() });
       else if (k === '성경봉독') { var ref = rest || bb.scripture; if (ref) out.push({ type: 'bible', head: lb, ref: ref }); }
       else if (k === '말씀') out.push({ type: 'sermon', head: lb, title: rec.title || songs(rest)[0] || rest, ref: bb.scripture, who: bb.preacher, quote: bb.quote, summary: bb.summary });
+      else if (sync && line) { it = parseItem(line, bb); if (it.type === 'text') it.lines = String(e.detail).split('\n'); out.push(it); }
       else if (line) out.push(parseItem(line, bb));                                          /* 송영 10장 «…» 처럼 주보 줄로 */
       else if (/^(신앙고백|주기도문|헌금)$/.test(k)) out.push(parseItem(lb, bb));                  /* 사도신경·주기도문 전문, 온라인 헌금 */
       else if (!imgs.length) out.push({ type: 'text', head: lb, lines: [lb], big: true });
-      if (imgs.length && !joySlotKey(lb) && !its) [].push.apply(out, scoreSlides(lb, imgs));   /* 곡 블록이 아니어도 올린 파일은 그대로 */
+      if (imgs.length && !joySlotKey(lb) && !its && !(out[n0] && out[out.length - 1].type === 'score')) [].push.apply(out, scoreSlides(lb, imgs));   /* 곡 블록이 아니어도 올린 파일은 그대로 */
       for (var x = n0; x < out.length; x++) out[x].oi = ci;
     });
     return out;
@@ -857,15 +890,17 @@
       if (!sp) return setBody('<div class="ws-none">특별예배 순서가 없습니다.</div>');
       curDate = sp.date;
       setBody('<div class="ws-lock"><div class="ws-lock-t">예배 순서를 불러오는 중…</div></div>');
-      loadService(sp.date, ['성탄절예배', '성탄 감사예배', '특별집회']).then(function (rec) {
-        var full = !!(rec && hasSermonBlock(rec.conti) && rec.conti.length * 3 >= (sp.order || []).length * 2);
+      loadService(sp.date, SP_SVCS).then(function (rec) {
+        specialRec(sp, rec);
+        var full = !!(rec && hasSermonBlock(rec.conti) && (sp.sync || rec.conti.length * 3 >= (sp.order || []).length * 2));   /* sync: 주보와 맞춘 순서라 줄 수를 따지지 않는다 */
         return (full ? loadRole(sp.date, rec.service) : Promise.resolve(null)).then(function (role) { return { rec: rec, full: full, role: role }; });
       }).then(function (x) {
         var rec = x.rec, sb = Object.assign({}, sp, { dateLabel: dateLabel(sp.date), week: sp.season || '', summary: sp.summary || (rec && rec.summary) || null });
         var r2 = x.full ? Object.assign({}, rec, { title: sp.title, scripture: sp.scripture, preacher: sp.preacher, summary: sb.summary }) : null;
+        if (!r2 && sp.sync) r2 = { title: sp.title, scripture: sp.scripture, preacher: sp.preacher, summary: sb.summary, conti: (sp.order || []).map(function (l) { var p = String(l).split(' · '); return { label: p[0], detail: p.slice(1).join(' · ') }; }) };
         /* 몇 칸만 짠 기록의 곡도 주보 곡을 가리지 않게 — 주보 순서가 있으면 그것대로 */
         slides = r2 ? sundayFromConti(r2, sb, sp.date, true) : sundaySlides(sb, rec && !((sp.order || []).length && hasSermonBlock(rec.conti)) ? rec : null, true);
-        wsRole = r2 ? x.role : null;
+        wsRole = x.full ? x.role : null;
         roleFull = wsRole ? sundayFromConti(r2, sb, sp.date, false) : null;
         if (roleFull) roleFull[0].k = sp.name;
         slides[0].k = sp.name;

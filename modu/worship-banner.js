@@ -51,7 +51,7 @@
     function done(){ try { spc = typeof WPC_SPECIAL !== 'undefined' ? WPC_SPECIAL : null; } catch(e){ spc = null; } spcReady = true; tick(); }
     loadBulletins().then(done, done);
   }
-  function specialSched(sp){ var a = spc.min(sp.start); return { kind:'special', label:sp.name, time:spc.time(sp), from:a, to:spc.min(sp.end), lead:Math.max(60, a - 360), cal:'', greeting:sp.greeting }; }
+  function specialSched(sp){ var a = spc.min(sp.start); return { kind:'special', label:sp.name, time:spc.time(sp), from:a, to:spc.min(sp.end), lead:sp.lead || Math.max(60, a - 360), cal:'', greeting:sp.greeting }; }
   function pname(sc){ return sc.kind === 'sunday' && !sc.single && sc.part ? sc.part + '부 ' : ''; }                                            /* '날짜|예배' → true/false (달력 확인은 하루 한 번) */
 
   var bar = null;

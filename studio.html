@@ -1266,13 +1266,25 @@ $('weeklyFile').onchange=async e=>{
  side=n;index=page().indexOf(b);render()
  }catch(err){alert('그림을 열지 못했습니다. '+err.message)}
 }
-let keepSpecial=null   // 「작업 저장」 때 고친 특별예배 순서를 다음 해에도 쓰게 남긴다
-function connectSermons(read,readDirectory,saveDawn,saveSpecial){
- if(saveSpecial)keepSpecial=async()=>{
+let keepSpecial=null,freshSpecial=null   // 「작업 저장」 때 특별예배 순서를 설교 매니저와 맞추고 다음 해에도 쓰게 남긴다
+function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial){
+ if(saveSpecial)keepSpecial=async mark=>{
   const b=doc.pages[0].find(isSpecial),date=$('date').value;if(!b||b.pic||!b.text.trim())return ''
   const words=Object.fromEntries(Object.entries(b.words||{}).filter(([,w])=>w.date===date))
-  try{return await saveSpecial(b.title,date,b.text,Object.keys(words).length?words:null)?b.title+' 순서도 저장(다음 해에도 씁니다)':''}catch(e){return b.title+' 순서는 다음 해 몫으로 저장하지 못함('+e.message+')'}
+  try{
+   const did=await saveSpecial(b.title,date,b.text,Object.keys(words).length?words:null,mark)
+   return did.order||did.sermon?b.title+' 순서도 저장('+[did.sermon?'설교 매니저':'','다음 해'].filter(Boolean).join(' · ')+'에도 씁니다)':''
+  }catch(e){return b.title+' 순서는 설교 매니저와 다음 해 몫으로 저장하지 못함('+e.message+')'}
  }
+ // 열어 둔 사이 설교 매니저에서 고친 순서를 따라간다 — 편집실에서도 고쳤으면 그대로 둔다(나중에 저장한 쪽)
+ if(readSpecial)freshSpecial=async()=>{
+  const date=$('date').value,mine=doc;if(!date||doc.special!==date||!specialSet)return
+  const s=await Promise.race([readSpecial(date),new Promise(r=>setTimeout(r,6000))]).catch(()=>null)
+  if(!s||doc!==mine||$('date').value!==date||writing)return
+  specialSet=s;if(!s.week||specialTouched(s.week)||!(s.orders[s.week]?.at>(doc.specialAt||0)))return
+  remember();const said=takeSpecial();render();if(said)$('result').textContent=said
+ }
+ window.addEventListener('storage',e=>{if(e.key==='bulletinSpecialChanged')freshSpecial?.()})
  function fillDirectory(data,date){
    if(!data)return
    for(const b of doc.pages[0]){
@@ -1308,12 +1320,15 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial){
   if(id!==seq||date!==$('date').value||initial!==doc)return
   if(!saved)return sync()
   closeWord();if(first!==true)remember()
-  const mine=doc=saved.data;doc.date=date;side=1;index=Math.max(0,page().findIndex(b=>(b.role||b.key)==='order'));render()
+  const mine=doc=saved.data;doc.date=date;doc.specialAt=Math.max(doc.specialAt||0,saved.stamp);side=1;index=Math.max(0,page().findIndex(b=>(b.role||b.key)==='order'));render()
   const said=new Date(saved.stamp).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})+'에 저장한 '+date+' 주보를 열었습니다'
   status.textContent=said+' · 설교 · 헌금 자료를 새로 받으려면 「'+$('pull').textContent.trim()+'」'
   try{
    const r=await read(date);if(doc!==mine||id!==seq)return
    serviceRows=r.rows;specialSet=r.special||null;dawnPanel(r.dawn)
+   const newer=doc.special===date&&specialSet?.orders?.[specialSet.week]?.at>doc.specialAt&&!writing
+   if(newer){remember();const moved=takeSpecial();render();if(moved)status.textContent=said+' · '+moved}
+   if(doc.special===date&&specialSet?.week)doc.specialBase??=specialState(specialBox(specialSet.week))
    const more=[r.notes&&doc.notes!==r.notes.id?'이번 주 광고 '+r.notes.count+'건':'',r.special?.week&&doc.special!==date&&bookKind(doc.pages[0].find(x=>x.role==='book'))!==r.special.week?r.special.week+' 순서':''].filter(Boolean)
    if(more.length)status.textContent=said+' · '+more.join(' · ')+' 아직 없음 · 「'+$('pull').textContent.trim()+'」을 누르면 들어갑니다'
   }catch{}
@@ -1395,10 +1410,11 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial){
    const week=specialSet?.week,bk=doc.pages[0].find(x=>x.role==='book'),moved=doc.date!==date
    if(week&&(fillAll||moved||doc.special!==date)){if(moved||bk?.title!==week)putSpecial(week,moved||!bk?.variants?.[week]);doc.special=date}
    else if(!week&&moved&&isSpecial(bk))bookMode(bk,'믿음과 책')
+   const took=week?takeSpecial():''
    doc.date=date;show(1)
    const ord=page().findIndex(b=>b.key==='order')
    if(ord>=0){index=ord;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}}
-   result.wedNote=wedNote;status.textContent=(wedNote?wedNote+' · ':'')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(fresh&&!fillAll?' · 한 주의 소식 '+result.news.lines.length+'건':'')+(week&&bk0!==week&&bookKind(doc.pages[0].find(x=>x.role==='book'))===week?' · '+week+' 순서':'')+(carried?' · '+carried:'')
+   result.wedNote=wedNote;status.textContent=(wedNote?wedNote+' · ':'')+(took?took+' · ':'')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(fresh&&!fillAll?' · 한 주의 소식 '+result.news.lines.length+'건':'')+(week&&bk0!==week&&bookKind(doc.pages[0].find(x=>x.role==='book'))===week?' · '+week+' 순서':'')+(carried?' · '+carried:'')
    return result
   }catch(e){if(id===seq)status.textContent=e.message;return null}
  }
@@ -1656,7 +1672,21 @@ function putSpecial(name,again){
  b.text=o?.text||'일시　인도: '
  delete b.words
  if(o?.words){b.words=Object.fromEntries(Object.entries(o.words).map(([k,w])=>[k,{...w,date}]));keepWords(b)}
+ doc.specialAt=o?.at||0;doc.specialBase=specialState(b)
  return b
+}
+// 설교 매니저와 주보는 순서 하나를 함께 쓴다 (2026-12-26 목사님). specialAt = 이 주보가 마지막으로 맞춘 순서의 시각, specialBase = 그때의 상자 — 뒤에 편집실에서 고쳤는지 가린다
+const specialState=b=>JSON.stringify([b?.text||'',b?.words||null])
+const specialBox=name=>{const b=doc.pages[0].find(x=>x.role==='book');return b?.title===name?b:b?.variants?.[name]||null}
+const specialTouched=name=>doc.specialBase!==undefined&&specialState(specialBox(name))!==doc.specialBase
+// 설교 매니저에서 나중에 고친 순서가 있으면 그것으로 바꾼다. 책을 보이고 있으면 치워 둔 순서만
+function takeSpecial(){
+ const w=specialSet?.week,o=specialSet?.orders?.[w],b=doc.pages[0].find(x=>x.role==='book')
+ if(!o||!specialBox(w)||!(o.at>(doc.specialAt||0)))return ''
+ if(specialBox(w).text===o.text){doc.specialAt=o.at;return ''}
+ if(b.title===w)putSpecial(w,true)
+ else{const v=b.variants[w]={...b.variants[w],text:o.text,words:undefined};doc.specialAt=o.at;doc.specialBase=specialState(v)}
+ return w+' 순서를 설교 매니저에서 고친 것으로 바꿈'
 }
 // 책 글을 새로 쓸 때: 특별예배 순서는 치워 두기만 하고 책을 보인다
 const bookGoal=()=>Object.hasOwn(SPECIAL_ORDERS,$('bookMode').value)?'믿음과 책':$('bookMode').value
@@ -2047,8 +2077,11 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
   closeWord();orderBulletinGifts()
   const date=$('date').value,kind=edition()
   if(!date){alert('주보 날짜를 선택하세요.');return false}
+  if(freshSpecial&&!$('save').disabled){$('save').disabled=true;try{await freshSpecial()}finally{$('save').disabled=false}}
   if(printCheck()){alert(printCheck());return false}
-  const snapshot=JSON.stringify({...doc,date}),id=ownerKey()+'|'+date+'|'+kind+'|'+Date.now()
+  const at=Date.now(),spec=doc.pages[0].find(isSpecial),mark={at,since:doc.specialAt||0,touched:!!spec&&specialTouched(spec.title)}
+  if(spec){doc.specialAt=at;doc.specialBase=specialState(spec)}
+  const snapshot=JSON.stringify({...doc,date}),id=ownerKey()+'|'+date+'|'+kind+'|'+at
   let ready
   if(local){
    ready=new Promise(resolve=>waiting=resolve)
@@ -2059,7 +2092,7 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
   try{
    await vaultOp('readwrite',s=>s.put({id,data:JSON.parse(snapshot)}));stored=true
    await listEditions()
-   const also=await keepSpecial?.()||''
+   const also=await keepSpecial?.(mark)||''
    if(!local&&!official){archiveLabel.textContent='이 브라우저에 보관 완료 · 홈페이지에서 열어 자료실에 등록하세요.';return true}
    if(local&&!handoff)throw Error('팝업 차단을 해제한 후 다시 저장하세요.')
    const bytes=await outputPDF(true)

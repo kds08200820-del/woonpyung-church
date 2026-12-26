@@ -132,16 +132,58 @@ const BulletinSpecial = {
     const d = date.slice(0, 5) + BULLETIN_SPECIAL[name].day;
     return d >= date ? d : +date.slice(0, 4) + 1 + "-" + BULLETIN_SPECIAL[name].day;
   },
-  /* 그해에 쓸 순서 — 다른 해에 쓴 글이면 본문과 설교 제목만 그해 설교 기록(sermon)으로 바꾸고, 기록이 없으면 비운다 */
-  order(one, on, sermon) {
-    if (one.on === on) return { text: one.text, words: one.words || null };
-    const put = (l) => {
-      const i = l.indexOf("　"), k = l.slice(0, i).replace(/\s/g, "");
-      if (i < 0 || !/^(성경봉독|말씀)/.test(k)) return l;
-      const v = /^말씀/.test(k) ? sermon && sermon.title && "『" + sermon.title + "』" : sermon && sermon.scripture;
-      return l.slice(0, i + 1) + (v || "");
+  /* 설교 분류 이름 → 특별예배 이름 */
+  nameOf(service) { return /송구영신/.test(service || "") ? "송구영신예배" : /성탄/.test(service || "") ? "성탄 감사예배" : ""; },
+  /* 본문 · 설교 제목은 설교 기록이 기준이라 따로 알아본다 */
+  kind(label) {
+    const k = String(label || "").replace(/\s/g, "");
+    return /^말씀/.test(k) ? "title" : /^성경봉독/.test(k) ? "scripture" : "";
+  },
+  value(kind, sermon) {
+    const v = String((sermon && sermon[kind]) || "").replace(/\s+/g, " ").trim();
+    return kind === "title" && v && !/^[『“]/.test(v) ? "『" + v + "』" : v;
+  },
+  /* 순서 글 ↔ 줄 — 전각 빈칸이 없는 줄은 앞 내용에 이어진다 */
+  rows(text) {
+    const [head, ...rest] = String(text || "").split("\n"), rows = [];
+    for (const l of rest) {
+      const i = l.indexOf("　");
+      if (!l.trim()) continue;
+      if (i < 0 && rows.length) rows[rows.length - 1].detail += "\n" + l;
+      else rows.push({ label: i < 0 ? l : l.slice(0, i), detail: i < 0 ? "" : l.slice(i + 1) });
+    }
+    return { head, rows };
+  },
+  text(head, rows) {
+    const line = (v) => String(v || "").replace(/[\s　]+/g, " ").trim();
+    return [head, ...rows.map((r) => line(r.label) + "　" + String(r.detail || "").split("\n").map(line).filter(Boolean).join("\n"))].join("\n");
+  },
+  same(a, b) { const t = (x) => { const r = BulletinSpecial.rows(x); return BulletinSpecial.text(r.head, r.rows); }; return t(a) === t(b); },
+  /* 편집실 화면에서 바로 고친 칸(words)을 글에 넣는다 — 굵기 · 색을 준 칸은 그 모양을 남긴다. 열쇠 = normal|c칸|줄 */
+  bake(text, words) {
+    if (!words) return { text, words: null };
+    const { head, rows } = BulletinSpecial.rows(text), [when, ...who] = head.split("　"), keep = {};
+    const cell = (n, i, orig, line) => {
+      const k = "normal|c" + i + "|" + n, w = words[k];
+      if (!w || w.orig !== orig) return orig;
+      let v = w.runs.map((x) => (x.break ? "\n" : x.t)).join("").replace(/　/g, " ");
+      v = line ? v.replace(/\s+/g, " ").trim() : v.split("\n").map((x) => x.trim()).filter(Boolean).join("\n");
+      if (w.runs.some((x) => x.b || x.i || x.u || x.color || x.size || x.font)) keep[k] = { ...w, orig: v };
+      return v;
     };
-    const [head, ...rest] = one.text.split("\n");
-    return { text: [head, ...rest.map(put)].join("\n"), words: one.words || null };
+    const top = cell(1, 0, when, true) + "　" + cell(1, 1, who.join(" "), true);
+    const list = rows.map((r, n) => ({ label: cell(n + 2, 0, r.label, true), detail: cell(n + 2, 1, r.detail.replace(/　/g, " ")) }));
+    return { text: BulletinSpecial.text(top, list), words: Object.keys(keep).length ? keep : null };
+  },
+  /* 그해에 쓸 순서 — 다른 해에 쓴 글이면 본문과 설교 제목만 그해 설교 기록(sermon)으로 바꾸고, 기록이 없으면 비운다.
+     같은 해면 설교 기록의 본문 · 제목이 지난번 맞춘 때(from)와 달라졌을 때만 바꾼다. at = 그해 순서를 고친 시각(올해 글이 아니면 0) */
+  order(one, on, sermon) {
+    const now = one.on === on, b = BulletinSpecial.bake(one.text, one.words), { head, rows } = BulletinSpecial.rows(b.text);
+    for (const r of rows) {
+      const k = BulletinSpecial.kind(r.label), v = k && BulletinSpecial.value(k, sermon);
+      if (!k || (now && (!v || (one.from && one.from[k] === sermon[k])))) continue;
+      r.detail = v;
+    }
+    return { text: BulletinSpecial.text(head, rows), words: b.words, at: now ? one.at || 1 : 0 };
   },
 };

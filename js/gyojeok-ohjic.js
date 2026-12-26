@@ -250,9 +250,9 @@ console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 �
 
   /* ════════════ 출석 ════════════ */
   var AT = { g: '', svc: '주일 예배', month: '' };
-  var SVC_DEF = ['주일 예배', '주일 1부', '주일 2부', '수요기도회', '금요기도회', '새벽기도회', '성탄 감사예배', '주일학교'];
+  var SVC_DEF = ['주일 예배', '주일 1부', '주일 2부', '수요기도회', '금요기도회', '새벽기도회', '성탄 감사예배', '송구영신예배', '주일학교'];
   function svcDays(svc, y, mo) {   // 그 달에서 예배 요일인 날
-    if (/성탄/.test(svc)) return mo === 12 ? [y + '-12-25'] : [];
+    if (/성탄|송구영신/.test(svc)) return mo === 12 ? [y + (/성탄/.test(svc) ? '-12-25' : '-12-31')] : [];
     var wd = /수요/.test(svc) ? 3 : /금요/.test(svc) ? 5 : /새벽/.test(svc) ? -1 : 0, out = [];
     for (var d = new Date(y, mo - 1, 1); d.getMonth() === mo - 1; d.setDate(d.getDate() + 1)) if (wd < 0 || d.getDay() === wd) out.push(ymd(d));
     return out;
@@ -278,7 +278,7 @@ console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 �
         '</tbody><tfoot><tr><th colspan="2">출석 인원</th>' + days.map(function (d) { return '<th class="c">' + rows.filter(function (m) { return mark[m['매칭키'] + '|' + d]; }).length + '</th>'; }).join('') + '<th></th></tr></tfoot></table></div>' +
         '<p class="fin-msg" id="at_msg"></p></div></div>';
       gb.bind(panel); bindNames(panel, ms);
-      panel.querySelector('#at_svc').onchange = function () { AT.svc = this.value; if (/성탄/.test(AT.svc)) { var cy = +AT.month.slice(0, 4); if (cy + '-12' > ymd(new Date()).slice(0, 7)) cy--; AT.month = cy + '-12'; } attend(panel); };   /* 성탄 감사예배는 가장 가까운 지난(이번) 12월로 */
+      panel.querySelector('#at_svc').onchange = function () { AT.svc = this.value; if (/성탄|송구영신/.test(AT.svc)) { var cy = +AT.month.slice(0, 4); if (cy + '-12' > ymd(new Date()).slice(0, 7)) cy--; AT.month = cy + '-12'; } attend(panel); };   /* 성탄 감사예배는 가장 가까운 지난(이번) 12월로 */
       panel.querySelector('#at_month').onchange = function () { if (this.value) { AT.month = this.value; attend(panel); } };
       var msg = panel.querySelector('#at_msg');
       Array.prototype.forEach.call(panel.querySelectorAll('.at-cell'), function (td) {

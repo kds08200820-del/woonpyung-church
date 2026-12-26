@@ -484,9 +484,9 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
        · 내 출석률 = 내가 출석한 모인 예배 ÷ 내 첫 출석 기록 뒤로 모인 예배. 오늘 예배는 출석했을 때만 셈에 넣는다
        · 담임목사(서버가 내 열쇠 가운데 알려 준 열쇠)는 늘 100% — 기록 시작(9/27) 뒤 모인 예배를 모두 출석으로 본다
        · 그 SQL 을 실행하기 전(함수 없음)이면 예전 셈(주일만, attPerson) ── */
-  var ATT_KIND_NAME = { sunday: '주일', wed: '수요기도회', dawn: '새벽기도회', christmas: '성탄 감사예배' };   /* christmas: 2026-12-20 담임목사 "출석으로 기록" */
-  var ATT_KIND_LABEL = { sunday: '주일 낮 예배', wed: '수요기도회', dawn: '새벽기도회', christmas: '성탄 감사예배' };
-  function attKind(service) { return service === '주일학교' ? '' : /^주일/.test(service) ? 'sunday' : service === '수요기도회' ? 'wed' : service === '새벽기도회' ? 'dawn' : service === '성탄 감사예배' ? 'christmas' : ''; }
+  var ATT_KIND_NAME = { sunday: '주일', wed: '수요기도회', dawn: '새벽기도회', christmas: '성탄 감사예배', yearend: '송구영신예배' };   /* christmas: 2026-12-20 담임목사 "출석으로 기록" · yearend: 같은 방식으로 (2026-12-26) */
+  var ATT_KIND_LABEL = { sunday: '주일 낮 예배', wed: '수요기도회', dawn: '새벽기도회', christmas: '성탄 감사예배', yearend: '송구영신예배' };
+  function attKind(service) { return service === '주일학교' ? '' : /^주일/.test(service) ? 'sunday' : service === '수요기도회' ? 'wed' : service === '새벽기도회' ? 'dawn' : service === '성탄 감사예배' ? 'christmas' : service === '송구영신예배' ? 'yearend' : ''; }
   var attBasisP = null;
   function attBasis() {
     if (!attBasisP) attBasisP = brFetch('rpc/attendance_basis', { method: 'POST', body: '{}' })
@@ -507,11 +507,11 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     if (isPastor) st.rate = 100;
     /* 예배별로 따로 센다 (2026-11-11 담임목사 "새벽기도회 수요기도회 주일낮예배 출석을 각각 집계해야합니다")
        — 예배마다 분모 = 그 예배가 모인 횟수(= 담임목사 출석), 출석률 = 내 출석 ÷ 그 횟수. 맨 위 '전체'는 세 예배 합계 */
-    var per = ['dawn', 'wed', 'sunday', 'christmas'].map(function (k) {
+    var per = ['dawn', 'wed', 'sunday', 'christmas', 'yearend'].map(function (k) {
       var ds = days.filter(function (u) { return u.slice(11) === k; });
       var came = ds.filter(function (u) { return st.byDay[u]; }).length;
       return { k: k, held: ds.length, came: came, rate: isPastor ? 100 : (ds.length ? Math.round(came / ds.length * 100) : 0) };
-    }).filter(function (p) { return p.k !== 'christmas' || p.held; });   /* 성탄 감사예배 줄은 드린 뒤에만 */
+    }).filter(function (p) { return (p.k !== 'christmas' && p.k !== 'yearend') || p.held; });   /* 성탄 감사예배 · 송구영신예배 줄은 드린 뒤에만 */
     var kindRows = per.map(function (p) {
       return '<div class="att-kind" data-k="' + p.k + '" style="display:flex;align-items:center;gap:10px;margin-top:7px">' +
         '<span style="flex:0 0 6.4em;font-size:.88rem;color:#111111;white-space:nowrap">' + esc(ATT_KIND_LABEL[p.k]) + '</span>' +
@@ -521,7 +521,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     }).join('');
     var detailRows = isPastor ? days.map(function (u) { return { att_date: u.slice(0, 10), service: u.slice(11) === 'sunday' ? '주일 예배' : ATT_KIND_NAME[u.slice(11)] }; }) : rows;
     var sumLine = days.length
-      ? (isPastor ? '모든 예배를 인도하므로 출석의 기준(100%)입니다 · ' : '') + (per.length > 3 ? '네' : '세') + ' 예배 합계 ' + days.length + '번 중 ' + st.came + '번 출석 · ' + esc(days[0].slice(5, 10).replace('-', '/')) + '부터'
+      ? (isPastor ? '모든 예배를 인도하므로 출석의 기준(100%)입니다 · ' : '') + ['세', '네', '다섯'][per.length - 3] + ' 예배 합계 ' + days.length + '번 중 ' + st.came + '번 출석 · ' + esc(days[0].slice(5, 10).replace('-', '/')) + '부터'
       : '아직 모인 예배가 없습니다';
     return '<div class="att-person" style="padding:10px 0;border-top:1px solid #E6E5E1">' +
       '<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b>' + esc(name) + '</b>' +
@@ -533,7 +533,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
       (detailRows.length ? detailsBox('상세 보기 — 출석 횟수·예배별 날짜', attNumbers(st, '번') + attDetail(detailRows)) : '') + '</div>';
   }
   /* 예배 종류별 출석 횟수와 날짜 표 (최근 것부터) */
-  var ATT_KINDS = ['주일 1부', '주일 2부', '주일 예배', '수요기도회', '새벽기도회', '성탄 감사예배', '주일학교'];
+  var ATT_KINDS = ['주일 1부', '주일 2부', '주일 예배', '수요기도회', '새벽기도회', '성탄 감사예배', '송구영신예배', '주일학교'];
   function attDetail(rows) {
     if (!rows.length) return '';
     var by = {}; rows.forEach(function (r) { (by[r.service] = by[r.service] || []).push(r.att_date); });

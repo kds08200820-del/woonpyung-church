@@ -95,6 +95,33 @@ ok(!JSON.stringify(j).includes('테스트_나'), '누가 왔는지는 주지 않
 await clock('2026-12-24T12:00:00+09:00');
 ok(!(await basis(A)).held.some((h) => h.k === 'christmas'), '25일이 되기 전에는 세지 않음');
 
+// ── 송구영신예배 (20261226_2030_watchnight_worship) — 12월 31일 오후 7:30~9:00
+const YE = '송구영신예배', FILE2 = '20261226_2030_watchnight_worship.sql';
+await clock('2026-12-31T19:25:00+09:00');
+ok((await hero(A, YE)).why === 'service', '송구영신: 실행 전에는 없는 예배');
+await db.exec(`create table public.sermons(id bigserial primary key, sermon_date date, service text, title text, scripture text, hymns text, gyodok text, preacher text, summary text, worship_order text, content text)`);
+for (const f of ['20261011_1000_worship_song_images.sql', '20260930_1100_worship_summary.sql', '20261225_0850_christmas_worship_published.sql']) await db.exec(fake(sql(f)));
+await db.exec('grant select on public.worship_published to anon');
+const wo = (sp) => JSON.stringify([{ label: '묵도', detail: '한 해를', aud: 'all', ...(sp ? { spAt: 5 } : {}) }, { label: '목회 기도', detail: '사회자', body: '비밀 기도문', aud: 'pastor' }, { label: '기도송', detail: '비밀 메모', aud: 'accomp' }, { label: '합심 기도', detail: '하나\n둘', body: '비밀 본문', aud: 'all' }, { label: '성시교독', detail: '119', aud: 'all' }, { label: '숨김', detail: '비밀 칸', noexport: true, aud: 'all' }]);
+await db.query(`insert into public.sermons(sermon_date, service, title, worship_order) values ('2026-12-31', '송구영신예배', '송구', $1), ('2026-12-27', '주일 낮 예배', '주일', $2), ('2027-12-31', '송구영신예배', '앞날', $1), ('2026-12-30', '기타', '기타', $1)`, [wo(true), wo(false)]);
+const seen = async () => (await db.query('select title, conti from public.worship_published order by title')).rows;
+const b4 = JSON.stringify((await seen()).filter((r) => r.title === '주일'));
+ok((await seen()).length === 1, '송구영신: 실행 전에는 공개 뷰에 안 보임');
+const keep = JSON.stringify(await Promise.all([...OLD, '성탄 감사예배'].map(win)));
+await db.exec(fake(sql(FILE2))); await db.exec(fake(sql(FILE2)));
+ok(JSON.stringify(await Promise.all([...OLD, '성탄 감사예배'].map(win))) === keep, '송구영신: 다른 예배 시간표는 그대로');
+const rs = await seen(), yr = rs.find((r) => r.title === '송구');
+ok(rs.map((r) => r.title).join() === '송구,주일' && JSON.stringify(rs.filter((r) => r.title === '주일')) === b4, '송구영신만 더 보이고 앞날 · 기타는 안 보임, 주일 순서는 그대로', rs);
+ok(yr.conti.map((e) => e.label + ':' + e.detail).join('|') === '묵도:한 해를|합심 기도:하나\n둘|성시교독:119' && !JSON.stringify(rs).includes('비밀'), '맞춘 순서는 내용까지, 기도문 · 목회자 · 반주자 칸은 안 나감', yr);
+ok((await one("select has_table_privilege('anon', 'public.worship_published', 'select') x")).x, '공개 뷰 읽기 권한 그대로');
+const ye = async (hm, d = '2026-12-31') => { await clock(`${d}T${hm}:00+09:00`); return hero(B, YE); };
+ok((await ye('19:19')).why === 'time' && (await ye('21:11')).why === 'time' && (await ye('19:30', '2026-12-30')).why === 'service', '송구영신: 창 밖은 안 됨');
+j = await ye('19:20'); ok(j.ok && !j.late, '송구영신: 19:20 정시 출석', j);
+await clock('2026-12-31T19:35:00+09:00'); j = await hero(A, YE); ok(j.ok && j.late && j.late_min === 5, '송구영신: 19:35 는 5분 늦음', j);
+await clock('2026-12-31T18:30:00+09:00'); j = await preach(PASTOR, YE); ok(j.ok && !j.late, '송구영신: 한 시간 전 설교하기도 정시 출석', j);
+ok((await basis(A)).held.filter((h) => h.k === 'yearend').length === 1, '모인 예배에 송구영신예배 한 번');
+ok(!/\b(drop|truncate|delete\s+from)\b/i.test(sql(FILE2).replace(/--[^\n]*/g, '')), '송구영신: 지우는 문장 없음');
+
 // ── 권한
 const can = async (r, f) => (await one(`select has_function_privilege($1, $2, 'execute') x`, [r, f])).x;
 ok(!(await can('anon', 'public.attendance_basis()')) && await can('authenticated', 'public.attendance_basis()'), '출석률 함수는 로그인한 사람만');
