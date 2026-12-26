@@ -7,7 +7,7 @@
 (function () {
   var OFFER_KEYS = ['십일조', '감사헌금', '주일헌금', '건축헌금', '선교헌금', '유년부', '차량헌금', '일천번기도'];
   var AMOUNT_KEYS = ['십일조', '감사헌금', '주일헌금', '생일감사', '건축헌금', '선교헌금', '차량헌금', '일천번제', '합계'];
-  var COMMITTEE_KEYS = ['헌금위원', '안내위원', '주차·사찰', '이주의 기도'];
+  var COMMITTEE_KEYS = ['헌금위원', '안내위원', '주차·사찰', '이주의 기도', '다음 주 기도'];
   // 표지 로고 — 재정(영수증) 설정의 로고(d.church_logo_url)가 있으면 그것을,
   // 없으면 홈페이지 PWA 아이콘(같은 도안, 항상 존재)을 기본값으로 쓴다.
   var DEFAULT_LOGO = 'https://k-logos.com/images/icon-512.png';
@@ -225,6 +225,11 @@
     var sermSec = '<section>' + h2Html('01', '주일 낮 예배', 'ORDER OF WORSHIP') +
       '<div class="serm"><div class="lab">오 늘 의 설 교 · SERMON</div><div class="t">' + esc(rec.title || '') + '</div><div class="m">본문 ● ' + esc(rec.scripture || '') + ' ● ' + esc(rec.preacher || '') + '</div></div>' +
       '<table class="ord"><tbody>' + orderHtml + '</tbody></table></section>';
+    /* 주보에 실린 송구영신 · 성탄 감사예배 순서 (2026-12-26) */
+    var spc = d.special, spDay = spc && spc.date ? new Date(spc.date + 'T00:00:00') : null;
+    var spcSec = spc && (spc.order || []).length ? '<section>' + h2Html('', spc.name, 'SPECIAL SERVICE') +
+      '<div class="serm"><div class="lab">' + (spDay ? (spDay.getMonth() + 1) + '월 ' + spDay.getDate() + '일' : '') + '</div><div class="t">' + esc(spc.title || '') + '</div><div class="m">본문 ● ' + esc(spc.scripture || '') + ' ● ' + esc(spc.preacher || '') + '</div></div>' +
+      '<table class="ord"><tbody>' + spc.order.map(function (o, i) { return '<tr><td class="bno">' + (i + 1) + '</td><td class="bn">' + esc(o.name || '') + '</td><td class="bd">' + esc(o.detail || '').replace(/\n/g, '<br>') + '</td></tr>'; }).join('') + '</tbody></table></section>' : '';
     var midSec = (d.wed_title || d.wed_series || d.dawn || d.qt)
       ? ('<section>' + h2Html('02', '주중 · 새벽 · QT', 'PRAYER MEETINGS') + '<div class="wk">' +
         ((d.wed_series || d.wed_title) ? '<div><span class="lbl">수요기도회</span>' + esc([d.wed_series, d.wed_title].filter(Boolean).join(' — ')) + (d.wed_dateline ? '<br><span class="lbl"></span><span style="color:#6B6A67;font-size:8.5pt">' + esc(d.wed_dateline) + '</span>' : '') + '</div>' : '') +
@@ -263,7 +268,7 @@
       return front + back;
     }
     // 홈페이지 읽기(세로 1단)
-    return '<div class="page">' + hdBanner + (headlineHtml || '') + sermSec + midSec + svcSec + offerSec + comSec + colSec + newsSec + staffSec + missionsSec + noteHtml +
+    return '<div class="page">' + hdBanner + (headlineHtml || '') + sermSec + spcSec + midSec + svcSec + offerSec + comSec + colSec + newsSec + staffSec + missionsSec + noteHtml +
       '<div class="foot">운평장로교회 · 담임목사 김동석 · 화성특례시 우정읍 운평길 47 · www.k-logos.com</div></div>';
   }
 

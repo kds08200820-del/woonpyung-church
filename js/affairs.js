@@ -11220,9 +11220,9 @@ console.log('[affairs.js] v20261125wk1');
           apply(r.source||illusBookLine(r)||r.title||'',r.content||'');
         }});
       });
-      if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory,saveBulletinDawn,saveBulletinSpecial,readBulletinSpecial);
+      if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory,saveBulletinDawn,saveBulletinSpecial,readBulletinSpecial,publishStudioBulletin);
     };
-    frame.src='studio.html?v=20261227w1';
+    frame.src='studio.html?v=20261227pub1';
   }
   // 홈페이지 주보(js/bulletins.js) 한 주의 fixed — 에이전트가 주보 hwpx 를 올릴 때 함께 적는다(2026-12-20)
   // fixed: {team 섬기는 사람, partners 후원 선교지, info 예배 및 교육 안내} — 편집실 글 형식(항목　내용, 한 줄에 하나)
@@ -11376,6 +11376,19 @@ console.log('[affairs.js] v20261125wk1');
       }
     }
     return did;
+  }
+  // 편집실 「저장하고 반영하기」 — 홈페이지 주보(bulletins, 게시)로 올린다 (2026-12-26 담임목사: "이 버튼을 누르면 적용 되게 해주시고")
+  // 편집실에 없는 것(헌금 금액 · 설교 요약 · 표지 말씀 등)은 이미 있던 값을 그대로 둔다
+  async function publishStudioBulletin(date,rec){
+    if(new Date(date+'T00:00:00').getDay()!==0)throw Error('홈페이지에는 주일 날짜의 주보만 올립니다. 송구영신 · 성탄 순서는 그 앞 주일 주보에 넣어 올려 주세요.');
+    if(!rec.title||!(rec.data.order||[]).length)throw Error('주일 낮 예배 상자에 설교 제목과 예배 순서가 있어야 홈페이지에 올릴 수 있습니다.');
+    const was=(await api('GET','bulletins?select=id,data&bdate=eq.'+date))?.[0],at=new Date().toISOString();
+    const row={bdate:date,title:rec.title,scripture:rec.scripture||null,preacher:rec.preacher||null,published:true,updated_at:at,
+      data:{...was?.data,...rec.data,no:was?.data?.no||bulletinNo(date),week:was?.data?.week||bulletinWeekLabel(date),founded:was?.data?.founded||FOUNDED_DATE,studio:true}};
+    if(was)await api('PATCH','bulletins?id=eq.'+was.id,row,'return=minimal');else await api('POST','bulletins',row,'return=minimal');
+    const now=(await api('GET','bulletins_public?select=updated_at&bdate=eq.'+date))?.[0];
+    if(!now||Date.parse(now.updated_at)!==Date.parse(at))throw Error('홈페이지에 올라갔는지 확인하지 못했습니다. 다시 눌러 주세요.');
+    return '홈페이지에 올렸습니다'+(rec.data.special?.title?' · '+rec.data.special.name+' 포함':'');
   }
   function bulletinSpecialAt(raw,date,rows){   // 이 주에 드는 특별예배와, 고를 수 있는 순서들
     if(!raw||typeof BulletinSpecial==='undefined')return null;
@@ -12073,7 +12086,7 @@ console.log('[affairs.js] v20261125wk1');
     // 이 편집기가 다루지 않는(=UI 입력칸이 없는) 자동 생성 전용 필드.
     // 「주일 자료 일괄 생성」워커가 채운다. gather()가 이 키들을 모르기 때문에
     // 그냥 저장하면 서버의 값이 통째로 사라진다 — 반드시 최신 값을 다시 채워 넣는다.
-    var AUTO_ONLY_KEYS = ['servants', 'missions', 'service_schedule', 'headline_image_url'];
+    var AUTO_ONLY_KEYS = ['servants', 'missions', 'service_schedule', 'headline_image_url', 'special'];
     function save(then, extra) {
       var payload = gather();
       if (extra) for (var k in extra) payload[k] = extra[k];
