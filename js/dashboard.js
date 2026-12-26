@@ -1606,7 +1606,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     return ['kinship-terms', 'kinship', 'kinship-tree'].reduce(function (p, n, i) {
       return p.then(function () {
         if ([window.WPKinTerms, window.WPKin, window.WPKinTree][i]) return;
-        return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'js/' + n + '.js?v=20261226kin1'; s.onload = ok; s.onerror = function () { s.remove(); no(new Error(n)); }; document.body.appendChild(s); });
+        return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'js/' + n + '.js?v=20261226kin2'; s.onload = ok; s.onerror = function () { s.remove(); no(new Error(n)); }; document.body.appendChild(s); });
       });
     }, Promise.resolve());
   }

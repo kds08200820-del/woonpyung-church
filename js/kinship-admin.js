@@ -35,6 +35,9 @@
     '.ka-dlg{background:#fff;color:#111;border-radius:2px;width:100%;max-width:460px;margin:auto;padding:18px;box-sizing:border-box}.ka-dlg.ka-wide{max-width:680px}.ka-dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.ka-dh h3{margin:0;font-size:1.05rem}.ka-x{border:0;background:none;font-size:1.4rem;line-height:1;width:40px;height:40px;cursor:pointer;color:#111}' +
     '.ka-f{display:block;margin-bottom:12px;font-size:.84rem;color:#555}.ka-f .ka-in{margin-top:4px}.ka-ck{display:flex;align-items:center;gap:8px;min-height:40px;font-size:.94rem;cursor:pointer}.ka-ck input{width:18px;height:18px}.ka-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}' +
     '.ka-item{display:flex;align-items:center;gap:6px;border-bottom:1px solid #ECEBE8;padding:6px 0;font-size:.92rem}.ka-item>button{flex:none}.ka-item>span:first-child{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.ka-sure{max-height:42vh;overflow:auto;overscroll-behavior:contain;margin-top:8px}.ka-h{margin:18px 0 4px;font-size:.94rem}' +
+    '.ka-list li[aria-checked]{display:flex;align-items:center;gap:8px}.ka-list li[aria-checked]>span:first-child{flex:1 1 0;min-width:0;overflow-wrap:anywhere}' +
+    '.ka-box{flex:none;width:20px;height:20px;border:1px solid #8A8986;border-radius:2px;background:#fff;box-sizing:border-box;position:relative}li[aria-checked=true]>.ka-box{background:#111;border-color:#111}li[aria-checked=true]>.ka-box::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}.ka-list li[aria-disabled=true]{cursor:default;opacity:.5}' +
+    '.ka-got{list-style:none;margin:0 0 12px;padding:0}.ka-got li{display:flex;align-items:center;gap:6px;border-bottom:1px solid #ECEBE8;padding:2px 0;font-size:.94rem}.ka-got li>span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}' +
     '.ka-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:11px 18px;border-radius:2px;font-size:.92rem;z-index:10020;max-width:calc(100vw - 32px);box-sizing:border-box}';
 
   /* ── 알림 한 개 ── */
@@ -86,21 +89,28 @@
     var c = dialog(title, '<p class="ka-err" role="alert"></p><div class="ka-foot"><button type="button" class="btn btn-line ka-no">그만두기</button><button type="button" class="btn btn-solid ka-yes">' + esc(yes) + '</button></div>');
     c.body.querySelector('.ka-no').onclick = function () { c.close(); }; c.body.querySelector('.ka-yes').onclick = function () { run(c, this); }; c.body.querySelector('.ka-no').focus();
   }
-  /* ── 이름으로 찾기(↑ ↓ Enter) ── */
+  /* ── 이름으로 찾기(↑ ↓ Enter). multi = { has, locked } 이면 여러 명을 체크하는 목록 ── */
   var pid = 0;
-  function picker(box, list, onPick, pop) {
+  function picker(box, list, onPick, pop, multi) {
     var id = 'kaL' + (++pid), hit = [], at = -1, inp = box.querySelector('input'), ul = document.createElement('ul');
-    ul.id = id; ul.className = 'ka-list' + (pop ? ' ka-pop' : ''); ul.setAttribute('role', 'listbox'); ul.hidden = true; box.appendChild(ul);
+    ul.id = id; ul.className = 'ka-list' + (pop ? ' ka-pop' : ''); ul.setAttribute('role', 'listbox'); ul.hidden = true; if (multi) ul.setAttribute('aria-multiselectable', 'true'); box.appendChild(ul);
     inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-controls', id); inp.setAttribute('autocomplete', 'off');
     function show(on) { ul.hidden = !on; inp.setAttribute('aria-expanded', String(on)); if (!on) inp.removeAttribute('aria-activedescendant'); }
     function mark() { Array.prototype.forEach.call(ul.children, function (li, i) { li.setAttribute('aria-selected', String(i === at)); if (i === at) { inp.setAttribute('aria-activedescendant', li.id); if (li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); } }); }
     function draw() {
       var q = inp.value.trim().toLowerCase(); if (!q) { show(false); return; }
       hit = list().filter(function (p) { return p.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 40); at = hit.length ? 0 : -1;
-      ul.innerHTML = hit.length ? hit.map(function (p, i) { return '<li role="option" id="' + id + '-' + i + '">' + esc(p.name) + '<span class="ka-sub">' + esc(p.sub) + '</span></li>'; }).join('') : '<li class="ka-none">찾는 이름이 없습니다.</li>';
+      ul.innerHTML = hit.length ? hit.map(function (p, i) {
+        if (multi) { var lock = multi.locked(p); return '<li role="option" id="' + id + '-' + i + '" aria-checked="' + (lock || multi.has(p)) + '"' + (lock ? ' aria-disabled="true"' : '') + '><span>' + esc(p.name) + '<span class="ka-sub">' + esc(p.sub) + (lock ? ' · 이어짐' : '') + '</span></span><span class="ka-box"></span></li>'; }
+        return '<li role="option" id="' + id + '-' + i + '">' + esc(p.name) + '<span class="ka-sub">' + esc(p.sub) + '</span></li>'; }).join('') : '<li class="ka-none">찾는 이름이 없습니다.</li>';
       show(true); mark();
     }
-    function pick(i) { if (hit[i]) { show(false); onPick(hit[i]); } }
+    function pick(i) {
+      if (!hit[i]) return;
+      if (!multi) { show(false); onPick(hit[i]); return; }
+      if (multi.locked(hit[i])) return; at = i; onPick(hit[i]); recheck(); mark();
+    }
+    function recheck() { Array.prototype.forEach.call(ul.children, function (li, i) { if (hit[i] && li.hasAttribute('aria-checked')) li.setAttribute('aria-checked', String(multi.locked(hit[i]) || multi.has(hit[i]))); }); }
     inp.addEventListener('input', draw); inp.addEventListener('focus', function () { if (inp.value.trim() && !inp.readOnly) draw(); });
     inp.addEventListener('keydown', function (e) {
       if (e.isComposing) return;
@@ -110,7 +120,8 @@
     });
     ul.addEventListener('mousedown', function (e) { e.preventDefault(); });
     ul.addEventListener('click', function (e) { var li = e.target.closest('li'); if (li) pick(Array.prototype.indexOf.call(ul.children, li)); });
-    inp.addEventListener('blur', function () { show(false); });
+    if (!multi) inp.addEventListener('blur', function () { show(false); });   // 체크 목록은 아래 단추를 누르는 사이 닫히면 단추가 밀려 눌리지 않으므로 열어 둔다
+    return { recheck: recheck };
   }
 
   function mount(panel) {
@@ -168,30 +179,56 @@
     function each(el, sel, f) { Array.prototype.forEach.call(el.querySelectorAll(sel), f); }
     function options(o, v) { return Object.keys(o).map(function (k) { return '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + o[k] + '</option>'; }).join(''); }
 
-    /* 부모 · 부부 · 자녀 더하기와 고치기 */
+    /* 부모 · 부부 · 자녀 더하기와 고치기. 자녀는 여러 명을 체크해 한 번에 잇는다 */
     function link(role, old) {
-      var me = cur, mates = role === 'child' && !old ? me.couples.filter(function (c) { return c.kind === 'married'; }) : [], mate = mates.length === 1 ? mates[0] : null, got = old ? { ref: old.ref, name: nameOf(old) } : null, first;
+      var me = cur, mates = role === 'child' && !old ? me.couples.filter(function (c) { return c.kind === 'married'; }) : [], mate = mates.length === 1 ? mates[0] : null, got = old ? { ref: old.ref, name: nameOf(old) } : null, first, many = role === 'child' && !old, picked = [], done = 0, find = null;
       var d = dialog(ROLE[role] + (old ? ' 고치기' : ' 더하기'), '<form><div class="ka-f ka-who">이름<input class="ka-in ka-nm" type="text" maxlength="40" aria-label="이름"' + (old ? ' readonly value="' + esc(got.name) + '"' : '') + '></div>' +
         '<label class="ka-ck ka-outl" hidden><input type="checkbox" class="ka-out"> 교인이 아닌 분으로 더하기</label><label class="ka-f ka-sexl" hidden>성별<select class="ka-in ka-sex"><option value="">고르기</option><option value="M">남</option><option value="F">여</option></select></label>' +
+        (many ? '<button type="button" class="btn btn-line ka-more" style="margin-bottom:12px" hidden>담기</button><ul class="ka-got" aria-label="이을 자녀" hidden></ul>' : '') +
         '<label class="ka-f">' + (role === 'spouse' ? '상태' : '갈래') + '<select class="ka-in ka-kind">' + options(role === 'spouse' ? CK : PK, old ? old.kind : '') + '</select></label>' +
         (role === 'spouse' ? '<label class="ka-f">혼인 연도<input class="ka-in ka-year" type="text" inputmode="numeric" maxlength="4" value="' + esc(old && old.year || '') + '"></label>' : '') +
         (mate ? '<label class="ka-ck"><input type="checkbox" class="ka-both" checked> ' + esc(nameOf(mate)) + '의 자녀로도 잇기</label>' : '') +
-        '<p class="ka-err" role="alert"></p><div class="ka-foot"><button type="submit" class="btn btn-solid ka-ok">' + (old ? '저장' : '잇기') + '</button></div></form>');
+        '<p class="ka-err" role="alert"></p><div class="ka-foot"><button type="submit" class="btn btn-solid ka-ok">' + (old ? '저장' : '잇기') + '</button></div></form>', { onClose: function () { if (done) open(me.ref); } });
       var q = function (s) { return d.body.querySelector(s); }, nm = q('.ka-nm'), out = q('.ka-out');
-      function outside() { var on = !old && !got && !!nm.value.trim(); q('.ka-outl').hidden = !on; if (!on) out.checked = false; q('.ka-sexl').hidden = !out.checked; }
+      function outside() { var on = !old && !got && !!nm.value.trim(); q('.ka-outl').hidden = !on; if (!on) out.checked = false; q('.ka-sexl').hidden = !out.checked; if (many) q('.ka-more').hidden = !out.checked; }
       first = state();
-      function state() { return [nm.value, q('.ka-kind').value, q('.ka-year') ? q('.ka-year').value : ''].join('|'); }
+      function state() { return [nm.value, q('.ka-kind').value, q('.ka-year') ? q('.ka-year').value : '', picked.length].join('|'); }
       d.dirty = function () { return state() !== first; };
-      if (!old) { picker(q('.ka-who'), function () { return all().filter(function (p) { return p.ref !== me.ref; }); }, function (p) { got = p; nm.value = p.name; outside(); }); nm.addEventListener('input', function () { got = null; outside(); }); out.onchange = outside; }
+      if (!old) { find = picker(q('.ka-who'), function () { return all().filter(function (p) { return p.ref !== me.ref; }); }, function (p) { if (many) { toggle(p); return; } got = p; nm.value = p.name; outside(); }, false, many ? { has: has, locked: function (p) { return me.kids.some(function (k) { return k.ref === p.ref; }); } } : null); nm.addEventListener('input', function () { got = null; outside(); }); out.onchange = outside; }
+      /* 체크한 자녀 */
+      function has(p) { return picked.some(function (x) { return x.ref === p.ref; }); }
+      function toggle(p) { if (d.busy) return; if (has(p)) picked = picked.filter(function (x) { return x.ref !== p.ref; }); else picked.push(p); q('.ka-err').textContent = ''; drawGot(); }
+      function typed() { return { ref: null, name: nm.value.trim(), sex: q('.ka-sex').value, sub: '교인 아님' }; }
+      function putTyped() { picked.push(typed()); nm.value = ''; q('.ka-sex').value = ''; q('.ka-err').textContent = ''; nm.dispatchEvent(new Event('input')); drawGot(); nm.focus(); }
+      function drawGot() {
+        var box = q('.ka-got'); box.hidden = !picked.length;
+        box.innerHTML = picked.map(function (p, i) { return '<li><span>' + esc(p.name) + '<span class="ka-sub">' + esc(p.sub) + '</span></span><button type="button" class="ka-t ka-un" data-i="' + i + '" aria-label="' + esc(p.name) + ' 빼기">빼기</button></li>'; }).join('');
+        each(box, 'button', function (b) { b.onclick = function () { if (d.busy) return; picked.splice(+b.dataset.i, 1); drawGot(); find.recheck(); nm.focus(); }; });
+        if (!d.busy) q('.ka-ok').textContent = picked.length > 1 ? picked.length + '명 잇기' : '잇기';
+      }
+      if (many) {
+        q('.ka-more').onclick = function () { if (!d.busy) putTyped(); };
+        nm.addEventListener('keydown', function (e) { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (out.checked && nm.value.trim()) { e.stopImmediatePropagation(); if (!d.busy) putTyped(); } }, true);   // 이름 칸의 Enter 는 담기만 한다
+      }
+      function tie(p) {
+        var kind = q('.ka-kind').value, y = q('.ka-year') ? q('.ka-year').value.trim() : '';
+        return (p.ref ? Promise.resolve() : rpc('kin_save_person', { p_ref: null, p: { name: p.name, sex: p.sex } }).then(function (ref) { p.ref = ref; others.push(p); }))
+          .then(function () { return rpc('kin_link', { p_a: me.ref, p_role: role, p_b: p.ref, p_kind: kind, p_year: y ? +y : null }); })
+          .then(function () { done++; if (mate && q('.ka-both').checked) return rpc('kin_link', { p_a: mate.ref, p_role: 'child', p_b: p.ref, p_kind: kind, p_year: null }); });
+      }
       q('form').onsubmit = function (e) {
-        e.preventDefault(); var err = q('.ka-err'), y = q('.ka-year') ? q('.ka-year').value.trim() : '';
-        if (!got && !(out.checked && nm.value.trim())) { err.textContent = nm.value.trim() ? '목록에서 고르거나 교인이 아닌 분으로 더해 주세요.' : '이름을 적어 주세요.'; nm.focus(); return; }
+        e.preventDefault(); if (d.busy) return; var err = q('.ka-err'), y = q('.ka-year') ? q('.ka-year').value.trim() : '', name = nm.value.trim(), extra = out.checked && !!name;
+        if (!got && !extra && !picked.length) { err.textContent = name ? '목록에서 고르거나 교인이 아닌 분으로 더해 주세요.' : '이름을 적어 주세요.'; nm.focus(); return; }
         if (y && !/^(18|19|20)\d\d$/.test(y)) { err.textContent = '혼인 연도를 확인해 주세요.'; q('.ka-year').focus(); return; }
+        if (many && extra) putTyped(); else if (!many && !got) got = typed();
         d.send(q('.ka-ok'), '저장 중…', function () {
-          return (got ? Promise.resolve() : rpc('kin_save_person', { p_ref: null, p: { name: nm.value.trim(), sex: q('.ka-sex').value } }).then(function (ref) { got = { ref: ref, name: nm.value.trim(), sub: '교인 아님' }; others.push(got); outside(); }))
-            .then(function () { return rpc('kin_link', { p_a: me.ref, p_role: role, p_b: got.ref, p_kind: q('.ka-kind').value, p_year: y ? +y : null }); })
-            .then(function () { if (mate && q('.ka-both').checked) return rpc('kin_link', { p_a: mate.ref, p_role: 'child', p_b: got.ref, p_kind: q('.ka-kind').value, p_year: null }); }).then(function () { return true; });
-        }).then(function (v) { if (!v) return; d.close(); toast('저장했습니다.'); open(me.ref); });
+          if (!many) return tie(got).then(function () { return true; });
+          var n = picked.length;   // 한 분씩 잇고, 이은 분은 목록에서 뺀다. 막히면 거기서 멈추고 남은 분은 그대로 둔다
+          return (function next() {
+            if (!picked.length) return Promise.resolve(n);
+            var p = picked[0]; return tie(p).then(function () { me.kids.push({ ref: p.ref }); picked.shift(); drawGot(); find.recheck(); return next(); }, function (x) { throw new Error(n > 1 ? p.name + ': ' + x.message : x.message); });
+          })();
+        }).then(function (v) { if (!v) { if (many) drawGot(); return; } d.close(); toast(v > 1 ? v + '명을 이었습니다.' : '저장했습니다.'); });
       };
     }
     /* 한 분의 정보. p 가 없으면 교인이 아닌 분 더하기 */

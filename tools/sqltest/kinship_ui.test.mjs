@@ -80,6 +80,24 @@ $('.ka-out').click(); $('.ka-sex').value = 'M'; $('.ka-ok').click(); await until
 $$('.ka-col')[2].querySelectorAll('.ka-cut')[2].click(); ok('끊기 전에 물음', /끊을까요/.test($('.ka-ov').textContent) && D.activeElement === $('.ka-no')); $('.ka-yes').click(); ok('끊으면 목록에서 빠짐', !!await until(() => $$('.ka-col')[2].querySelectorAll('.ka-p').length === 2));
 $$('.ka-col')[1].querySelector('.ka-edit').click(); ok('고치기: 이름은 그대로', $('.ka-nm').readOnly); type(w, $('.ka-year'), '20x4'); $('.ka-ok').click(); ok('연도 확인', /연도/.test($('.ka-dlg .ka-err').textContent)); $('.ka-year').value = '2004'; $('.ka-ok').click(); ok('혼인 연도', !!await until(() => /혼인 2004/.test($$('.ka-col')[1].textContent)));
 $('.ka-add[data-role="parent"]').click(); { const i = $('.ka-nm'); type(w, i, '노하준'); key(w, i, 'Enter'); $('.ka-ok').click(); await until(() => $('.ka-dlg .ka-err').textContent); ok('자기 조상이 되는 것은 서버의 말로 알림, 창은 그대로', /조상/.test($('.ka-dlg .ka-err').textContent) && !$('.ka-ok').disabled && $('.ka-ok').textContent === '잇기'); key(w, D.body, 'Escape'); $$('.ka-yes').pop().click(); }
+/* 자녀 여러 명을 체크해 한 번에 */
+{ const kid = () => $('.ka-add[data-role="child"]').click(), nm = () => $('.ka-dlg .ka-nm'), opt = (n) => $$('.ka-dlg .ka-list li').find((l) => l.textContent.startsWith(n)), gots = () => $$('.ka-got li').map((l) => l.querySelector('span').firstChild.textContent).join();
+  const outs = async (names) => Number((await kit.db.query('select count(*) c from public.kin_people where name = any($1)', [names])).rows[0].c), kids = () => $$('.ka-col')[2].textContent;
+  const out = (n, how) => { type(w, nm(), n); $('.ka-out').click(); if (how === 'more') $('.ka-more').click(); if (how === 'enter') key(w, nm(), 'Enter'); };
+  kid(); type(w, nm(), '노'); opt('노막내').click(); opt('노아우').click();
+  ok('체크: 목록이 열린 채 여러 명', !$('.ka-dlg .ka-list').hidden && opt('노막내').getAttribute('aria-checked') === 'true' && gots() === '노막내,노아우' && nm().value === '노' && $('.ka-ok').textContent === '2명 잇기');
+  nm().blur(); ok('체크: 단추를 누르러 가도 목록이 닫혀 밀리지 않음', !$('.ka-dlg .ka-list').hidden);
+  opt('노막내').click(); ok('체크: 다시 누르면 풀림', opt('노막내').getAttribute('aria-checked') === 'false' && gots() === '노아우'); $('.ka-got button').click(); ok('체크: 아래에서 빼도 풀림', gots() === '' && opt('노아우').getAttribute('aria-checked') === 'false' && $('.ka-got').hidden);
+  ok('체크: 이미 자녀인 분은 잠김', opt('노하준').getAttribute('aria-disabled') === 'true' && /이어짐/.test(opt('노하준').textContent)); opt('노하준').click(); ok('체크: 잠긴 분은 담기지 않음', gots() === '');
+  $('.ka-ok').click(); ok('체크: 아무도 없으면 알림', /목록에서/.test($('.ka-dlg .ka-err').textContent));
+  out('하나들', 'more'); out('두리들', 'enter'); out('세찌들');
+  ok('교인 아닌 분도 여러 명', gots() === '하나들,두리들' && $('.ka-ok').textContent === '2명 잇기' && await outs(['하나들']) === 0);
+  w.__slow = 15; const k0 = w.__calls.length; $('.ka-ok').click(); $('.ka-ok').click(); await until(() => !$('.ka-ov')); w.__slow = 0; await until(() => /세찌들/.test(kids()));
+  ok('한 번에 세 분, 부부 모두의 자녀로', /하나들/.test(kids()) && /두리들/.test(kids()) && /3명을 이었습니다/.test($('#kaToast').textContent) && w.__calls.slice(k0).filter((c) => c[0] === 'kin_link').length === 6 && await outs(['하나들', '두리들', '세찌들']) === 3);
+  kid(); out('네찌들', 'more'); type(w, nm(), '노아범'); opt('노아범').click(); out('오찌들'); $('.ka-ok').click(); await until(() => $('.ka-dlg .ka-err').textContent);
+  ok('막히면 누구인지 알리고 남은 분은 그대로', /^노아범: .*조상/.test($('.ka-dlg .ka-err').textContent) && gots() === '노아범,오찌들' && $('.ka-ok').textContent === '2명 잇기' && !$('.ka-ok').disabled, [$('.ka-dlg .ka-err').textContent, gots()]);
+  $('.ka-got button').click(); $('.ka-ok').click(); await until(() => !$('.ka-ov')); await until(() => /오찌들/.test(kids())); ok('빼고 이으면 나머지가 이어지고 두 번 만들지 않음', /네찌들/.test(kids()) && /오찌들/.test(kids()) && !/노아범/.test(kids()) && await outs(['네찌들', '오찌들']) === 2);
+  kid(); type(w, nm(), '노막내'); opt('노막내').click(); key(w, nm(), 'Escape'); ok('체크한 채 닫으면 물음', /버릴까요/.test($$('.ka-ov').pop().textContent)); $$('.ka-yes').pop().click(); }
 ok('모두 닫힘', !$('.ka-ov') && D.body.style.overflow === '');
 $('.ka-info').click(); $('.ka-hide').click(); $('.ka-ord').value = '2'; $('.ka-ok').click(); ok('정보: 이름 가림과 순서', !!await until(() => /형제 순서 2 · 이름 가림/.test($('.ka-one h3').textContent)));
 $('.ka-info').click(); $('.ka-hide').click(); $('.ka-ord').value = ''; $('.ka-ok').click(); await until(() => !/가림/.test($('.ka-one h3').textContent));
