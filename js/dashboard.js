@@ -1097,14 +1097,14 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
   function loadHomeSermon() {
     var el = document.getElementById('homeSermon');
     if (!el || typeof BULLETINS === 'undefined' || !BULLETINS.length) return;
-    var b = BULLETINS[0];
+    var b = typeof sermonWeeks === 'function' ? sermonWeeks()[0] : BULLETINS[0];
     el.style.cursor = 'pointer';
     el.title = '클릭해서 설교 요약 보기';
     el.innerHTML =
       '<span class="hs-date">' + b.dateLabel + ' · 주일 낮 예배</span>' +
       '<h3 class="hs-title">' + b.title + '</h3>' +
       '<p class="hs-ref">' + b.scripture + ' · ' + b.preacher + '</p>' +
-      '<blockquote class="hs-quote">' + b.quote + '</blockquote>';
+      (b.quote ? '<blockquote class="hs-quote">' + b.quote + '</blockquote>' : '');
     el.onclick = function () { if (typeof openSermonSummary === 'function') openSermonSummary(0); };
   }
   function loadHomeBulletin() {

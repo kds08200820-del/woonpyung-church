@@ -652,7 +652,7 @@
        · skip: 성도 화면에 띄우지 않는 순서(목회 기도·신앙고백·기도·교회소식·축도)를 뺀다 — sundaySlides 와 같은 규칙 */
   function sundayFromConti(rec, b, sd, skip) {
     var SKIP = /^(목회\s*기도|신앙\s*고백|기도|교회\s*소식|축도|축복\s*기도)$/;
-    var bb = { scripture: rec.scripture || (b && b.scripture) || '', preacher: rec.preacher || (b && b.preacher) || '', quote: (b && b.quote) || '', summary: rec.summary || (b && b.summary) || null };
+    var bb = { scripture: rec.scripture || (b && b.scripture) || '', preacher: rec.preacher || (b && b.preacher) || '', quote: (b && b.quote) || '', summary: rec.summary || (b && b.summary) || (typeof BULLETIN_SUMMARIES !== 'undefined' && BULLETIN_SUMMARIES[sd]) || null };   /* 주보를 게시하기 전이면 날짜별 요약 */
     var bl = {}, bs = {}, seen = {};
     ((b && b.order) || []).forEach(function (l) { var k = ordKey(String(l).split(/\s*·\s*/)[0]); bs[k] = (bs[k] || 0) + 1; bl[k + '#' + bs[k]] = l; });
     var out = [{ type: 'cover', k: '주일 예배', date: b ? (b.dateLabel || b.date) + (b.week ? ' · ' + b.week : '') : dateLabel(sd), title: rec.title || (b && b.title) || '', ref: bb.scripture, who: bb.preacher, quote: bb.quote }];

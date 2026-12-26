@@ -3,7 +3,14 @@
 // ============================================================
 
 // ===== 1. 말씀(설교) 카드 덱: 최대 4주 · 3D 회전 전환 =====
-let WEEKS = BULLETINS.slice(0, 4); // 최근 4주만 표기 (게시된 새 주보가 오면 bulletins:live 에서 다시 잡는다)
+/* 말씀 요약(bulletins.js BULLETIN_SUMMARIES)이 그 주 주보보다 먼저 올라오면 말씀 카드를 먼저 보인다 — 주보가 게시되면 그 주보로 바뀐다 (2026-12-26) */
+function sermonWeeks() {
+  const L = BULLETINS.slice(0, 4), S = typeof BULLETIN_SUMMARIES === "undefined" ? {} : BULLETIN_SUMMARIES;
+  const d = Object.keys(S).sort().pop(), s = S[d];
+  if (!s || !s.scripture || (L[0] && L[0].date >= d)) return L;
+  return [{ date: d, dateLabel: d.replace(/-/g, ". "), title: s.heading, scripture: s.scripture, preacher: s.preacher || "", quote: s.quote || "", summary: s, order: [], early: true }, ...L].slice(0, 4);
+}
+let WEEKS = sermonWeeks(); // 최근 4주만 표기 (게시된 새 주보가 오면 bulletins:live 에서 다시 잡는다)
 const sermonDeck = document.getElementById("sermonDeck");
 const sermonSide = document.getElementById("sermonSide");
 const sermonDots = document.getElementById("sermonDots");
@@ -19,7 +26,7 @@ function cardInner(b) {
       <p class="sermon-ref">${b.scripture}</p>
       <p class="sermon-preacher">설교 · ${b.preacher}</p>
     </div>
-    <blockquote class="sermon-quote">${b.quote}</blockquote>
+    ${b.quote ? `<blockquote class="sermon-quote">${b.quote}</blockquote>` : ""}
     ${b.summary ? `<span class="sermon-more">설교 요약 보기 →</span>` : ""}`;
 }
 
@@ -43,16 +50,16 @@ function renderOrder(b) {
     const p = String(l).split(/\s*·\s*/), head = p[0] || "", rest = p.slice(1).join(" · ");
     return `<li><span class="so-head">${esc(head)}</span><span class="so-rest">${esc(rest)}</span></li>`;
   }).join("");
-  if (!rows) { sermonOrder.innerHTML = ""; return; }
   const canOpen = !!(window.WPCWorship && WPCWorship.open);
+  if (!rows && !(b.early && canOpen && b.date <= new Date(Date.now() + 324e5).toISOString().slice(0, 10))) { sermonOrder.innerHTML = ""; return; }
   sermonOrder.innerHTML = `
     <div class="so-card">
       <div class="so-top"><span class="side-tag">예배순서</span><span class="so-date">${esc(b.dateLabel || b.date)} · 주일 낮 예배</span></div>
-      <ol class="so-list">${rows}</ol>
+      ${rows ? `<ol class="so-list">${rows}</ol>` : ""}
       ${canOpen ? `<button type="button" class="so-open" id="sermonOrderOpen">순서대로 보기 →</button>` : ""}
     </div>`;
   const btn = document.getElementById("sermonOrderOpen");
-  if (btn) btn.addEventListener("click", () => WPCWorship.open("sunday", { date: b.date, bulletin: b }));
+  if (btn) btn.addEventListener("click", () => WPCWorship.open("sunday", { date: b.date, bulletin: b.early ? null : b }));
   if (btn && !renderOrder.autoOpened && /[?&]open=sunday/.test(location.search)) { renderOrder.autoOpened = true; setTimeout(() => btn.click(), 300); }   /* 모두의 성경 '순서대로 보기' */
 }
 
@@ -1085,7 +1092,7 @@ function openBulletin(idx) {
 
 // 설교 카드 클릭 시: 요약 설교 보기
 function openSermonSummary(idx) {
-  const b = BULLETINS[idx];
+  const b = WEEKS[idx];
   if (!b || !b.summary || !modal || !modalBody) return;
   const s = b.summary;
   modalBody.innerHTML = `
@@ -1264,13 +1271,13 @@ if (modal) {
 const homeSermon = document.getElementById("homeSermon");
 function renderHomeSermon() {
   if (!homeSermon || typeof BULLETINS === "undefined" || !BULLETINS.length) return;
-  const b = BULLETINS[0];
+  const b = sermonWeeks()[0];
   homeSermon.innerHTML = `
     <span class="hs-date">${b.dateLabel} · 주일 낮 예배</span>
     <h3 class="hs-title">${b.title}</h3>
     <p class="hs-ref">${b.scripture} · ${b.preacher}</p>
-    <blockquote class="hs-quote">${b.quote}</blockquote>
-    <a class="btn btn-line" href="word.html">설교 더 보기 →</a>`;
+    ${b.quote ? `<blockquote class="hs-quote">${b.quote}</blockquote>` : ""}
+    <a class="btn btn-line" href="word.html"${b.quote ? "" : ' style="margin-top:28px"'}>설교 더 보기 →</a>`;
 }
 renderHomeSermon();
 
@@ -1589,7 +1596,7 @@ renderPrayerThisWeek();
 
 // ===== 게시된 새 주보(js/bulletins-live.js)가 늦게 오면 — 페이지를 열 때 한 번 그린 곳을 다시 그린다 (2026-10-10) =====
 window.addEventListener("bulletins:live", () => {
-  WEEKS = BULLETINS.slice(0, 4); active = 0;
+  WEEKS = sermonWeeks(); active = 0;
   if (sermonDeck) buildDeck();
   renderHomeSermon(); renderHomeBulletin(); renderPrayerThisWeek();
   if (bulletinList) { buildMonthOptions(); renderBulletins(); }
