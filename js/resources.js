@@ -31,6 +31,17 @@
       ],
     },
     {
+      // 서식 자료실 (2026-12-26 담임목사)
+      el: document.getElementById("resourceAreaForms"),
+      cats: [
+        { id: "form-member", label: "교적 · 세례 · 증명 서식" },
+        { id: "form-finance", label: "재정 서식" },
+        { id: "form-org", label: "기관 · 부서 서식" },
+        { id: "form-worship", label: "예배 · 행사 서식" },
+        { id: "form-etc", label: "공문 · 기타 서식" },
+      ],
+    },
+    {
       // 마하나임 찬양단(mahanaim.html) 전용 파일 자료 — 해당 컨테이너가 있을 때만 렌더
       el: document.getElementById("resourceAreaPraise"),
       cats: [
