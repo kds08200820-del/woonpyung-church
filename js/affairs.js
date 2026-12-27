@@ -213,7 +213,7 @@ console.log('[affairs.js] v20261227qt4');
   };
   // 왼쪽 메뉴(2026-10-22): 위쪽 가로 탭을 묶음별 세로 메뉴로 — [묶음 이름, [[탭, 이름], …]]
   var NAV_GROUPS = [
-    ['', [['home', '처음 화면'], ['dashboard', '대시보드'], ['ax', 'AX 관제실']]],
+    ['', [['home', '처음 화면'], ['dashboard', '대시보드'], ['plan', '목회 계획'], ['ax', 'AX 관제실']]],
     ['설교 · 예배', [['sermon', '설교관리'], ['worship', '예배매니저'], ['song', '찬양관리'], ['illus', '예화 클립'], ['bulletin', '주보제작']]],
     ['목양', [['visit', '심방관리'], ['counsel', '상담관리'], ['edu', '교육관리']]],
     ['행정', [['forms', '신청서'], ['doc', '자료실']]],
@@ -304,6 +304,7 @@ console.log('[affairs.js] v20261227qt4');
   var NAV_ICONS = {
     home: '<path d="M3 11l9-8 9 8M5 10v11h14V10"/>',
     dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    plan: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15l3 3 5-5"/>',
     ax: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     sermon: '<path d="M5 3h11l3 3v15H5zM15 3v5h4M8 12h8M8 16h6"/>',
     worship: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 11h18M8 15h3M8 18h6"/>',
@@ -371,13 +372,14 @@ console.log('[affairs.js] v20261227qt4');
     else if (tab === 'doc') renderArchive(p);
     else if (tab === 'forms') renderForms(p);
     else if (tab === 'ax') renderAx(p);
+    else if (tab === 'plan') renderPlan(p);
     else renderManager(p, TYPES[tab]);
   }
 
   // ═══════════════ 매니저 첫 화면 (2026-11-11 담임목사) — 홈 첫 화면처럼 큰 사진 칸으로 묶음을 나누고, 골라서 들어간다 ═══════════════
   //  칸 = 왼쪽 메뉴의 묶음. 칸을 누르면 그 묶음의 첫 화면, 펼쳐진 줄을 누르면 그 화면으로 간다. 이 화면에서는 왼쪽 메뉴를 감춘다.
   var HOME_SECTIONS = [
-    { cap: 'Today', title: '대시보드', sub: '오늘 해야 할 일과 현황', img: 'desk', items: [['dashboard', '대시보드'], ['ax', 'AX 관제실']] },
+    { cap: 'Today', title: '대시보드', sub: '오늘 해야 할 일과 현황', img: 'desk', items: [['dashboard', '대시보드'], ['plan', '목회 계획'], ['ax', 'AX 관제실']] },
     { cap: 'Word & Worship', title: '설교 · 예배', sub: '말씀을 준비하고 예배를 세웁니다', img: 'bible', items: [['sermon', '설교관리'], ['worship', '예배매니저'], ['song', '찬양관리'], ['illus', '예화 클립'], ['bulletin', '주보제작']] },
     { cap: 'Pastoral Care', title: '목양', sub: '찾아가고, 듣고, 가르칩니다', img: 'mgr-care', items: [['visit', '심방관리'], ['counsel', '상담관리'], ['edu', '교육관리']] },
     { cap: 'Office', title: '행정', sub: '신청서와 자료, 재정과 교적', img: 'mgr-office', items: [['forms', '신청서'], ['doc', '자료실'], ['@finance.html', '재정관리'], ['@gyojeok.html', '교적관리']] },
@@ -414,6 +416,18 @@ console.log('[affairs.js] v20261227qt4');
   function renderAx(panel) {
     if (window.AXRoom) { window.AXRoom.mount(panel); return; }
     panel.innerHTML = '<div class="fin-card"><p style="margin:0">AX 관제실을 불러오지 못했습니다. 새로 고침해 주세요.</p></div>';
+  }
+
+  // ═══════════════ 목회 계획 캘린더 (2026-12-28 담임목사) — js/ministry-plan.js 를 처음 열 때 불러온다 ═══════════════
+  function renderPlan(panel) {
+    function go() { window.WPCMinistryPlan.render(panel, { api: api, esc: esc, msgCard: msgCard, pushBackClose: pushBackClose }); }
+    if (window.WPCMinistryPlan) { go(); return; }
+    panel.innerHTML = msgCard('목회 계획', '불러오는 중…');
+    var s = document.createElement('script');
+    s.src = 'js/ministry-plan.js?v=20261228mp1';
+    s.onload = function () { if (window.WPCMinistryPlan && document.body.contains(panel)) go(); };
+    s.onerror = function () { panel.innerHTML = msgCard('불러오지 못했습니다', '잠시 뒤에 다시 열어 주십시오.'); };
+    document.body.appendChild(s);
   }
 
   // ═══════════════ 신청서 — 행사·모임 신청 보관함 (2026-10-10) ═══════════════
