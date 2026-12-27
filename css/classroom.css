@@ -600,3 +600,9 @@ video.dcs-fit { background: #000; }
 .qts-tbl th { font-weight: 400; font-size: .84rem; color: var(--muted); }
 .qts-intro .cr-acts { justify-content: flex-start; }
 @media (max-width: 560px) { .qts-cover { width: 140px; } .qts-intro > div { flex-basis: 100%; } }
+.qts-how { margin: 16px 0 12px; line-height: 1.7; word-break: keep-all; }
+.qts-cam { display: none; }
+@media (hover: none) and (pointer: coarse) { .qts-cam { display: inline-flex; } }
+.qts-photo { display: inline-block; vertical-align: middle; min-width: 60px; min-height: 60px; margin: 0 8px 8px 0; padding: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--paper-alt); font: inherit; font-size: .82rem; overflow: hidden; }
+button.qts-photo { cursor: pointer; }
+.qts-photo img { display: block; max-width: 100%; height: 200px; object-fit: contain; }
