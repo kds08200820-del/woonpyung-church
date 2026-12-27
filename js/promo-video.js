@@ -2,12 +2,12 @@
  *  · 영상 바꾸는 법: video/qt-school-promo.mp4(세로 9:16, 720×1280 으로 줄여 10MB 안쪽) · images/promo/qt-school.jpg 를 같은 이름으로 덮어쓰고, 아래 SET 의 ?v= 와 두 html 의 promo-video.js?v= 를 올린다
  *    줄이기: ffmpeg -i 원본.mp4 -vf scale=720:1280 -c:v libx264 -crf 25 -pix_fmt yuv420p -g 48 -c:a aac -b:a 96k -movflags +faststart video/qt-school-promo.mp4
  *  · 내리는 법: SET 의 video 를 비운다(그러면 아무것도 하지 않는다)
- *  · 브라우저가 소리 나는 자동재생을 막으므로 소리 없이 시작하고 「소리 켜기」를 둔다. 자동재생이 막힌 기기(절전 등)에서는 「재생」 단추가 보인다
+ *  · 먼저 소리와 함께 재생해 보고(「소리 끄기」로 끈다), 브라우저가 소리 나는 자동재생을 막으면 소리 없이 재생하면서 영상 가운데에 「소리 켜기」를 크게 띄운다 — 영상 아무 데나 누르면 처음부터 소리와 함께 나온다 (2026-12-27 담임목사 요청). 자동재생이 아예 막힌 기기(절전 등)에서는 「재생」 단추가 보인다
  *  · 표지와 영상이 실제로 열릴 때만 띄운다 — 파일이 없거나 끊기면 빈 창이 뜨지 않는다
  *  · 닫으면 그날은 다시 뜨지 않고(두 첫 화면이 함께 기억), 「1주일간 보지 않기」는 7일, 「다시 보지 않기」는 계속. 목소리 등만 바꾼 새 파일에도 이 선택은 이어지고, SET 의 id 를 바꾸면(다른 홍보) 새로 뜬다
  *  · 뜨지 않는 때: 주소에 ?… · #… 가 붙어 들어왔을 때(알림 · 로그인 복귀 · 방송실 등), 다른 창이 열려 있을 때, 예배 중이거나 곧 시작할 때, 글을 쓰고 있을 때
  */
-console.log('[promo-video.js] v20261227pv3');
+console.log('[promo-video.js] v20261227pv4');
 
 (function () {
   'use strict';
@@ -17,7 +17,7 @@ console.log('[promo-video.js] v20261227pv3');
     poster: 'images/promo/qt-school.jpg?v=20261227a',
     end: '2027-01-10',      // 이날부터는 저절로 뜨지 않는다(영상에 '수강신청 1월 9일까지'가 나온다). 비우면 계속
     title: 'QT 학교 홍보 영상',
-    link: 'classroom.html#qt',      // 비우면 단추가 없다
+    link: '',      // 신청이 열리면 'classroom.html#qt'. 비우면 단추가 없다
     linkText: '수강신청하기'
   };
   var KEY = 'wpc_promo', WAIT = 15000, NEVER = -1;      // WAIT: 이 안에 준비되지 않으면 이번에는 띄우지 않는다(ms)
@@ -59,8 +59,8 @@ console.log('[promo-video.js] v20261227pv3');
 
   function prepare() {
     var v = document.createElement('video'), img = new Image(), t0 = Date.now(), dead = false, poster = false, meta = false, box = null, back = null;
-    v.muted = true; v.defaultMuted = true; v.playsInline = true;
-    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    v.playsInline = true;
+    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
     v.setAttribute('aria-label', SET.title);
     v.preload = still ? 'metadata' : 'auto';
     v.addEventListener('loadedmetadata', function () { meta = true; });
@@ -80,26 +80,35 @@ console.log('[promo-video.js] v20261227pv3');
       back = document.activeElement;
       box = document.createElement('div'); box.className = 'pv';
       box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', SET.title);
-      box.innerHTML = '<div class="pv-box"><div class="pv-stage"><button type="button" class="pv-play" hidden>재생</button></div>' +
-        '<div class="pv-row"><button type="button" class="pv-btn on pv-sound">소리 켜기</button><button type="button" class="pv-btn pv-close">닫기</button></div>' +
+      box.innerHTML = '<div class="pv-box"><div class="pv-stage"><button type="button" class="pv-play" hidden>재생</button><button type="button" class="pv-play pv-loud" hidden>소리 켜기</button></div>' +
+        '<div class="pv-row"><button type="button" class="pv-btn pv-sound">소리 끄기</button><button type="button" class="pv-btn pv-close">닫기</button></div>' +
         '<div class="pv-row pv-more" hidden><a class="pv-btn"></a></div>' +
         '<div class="pv-row pv-later"><button type="button" class="pv-week">1주일간 보지 않기</button><button type="button" class="pv-never">다시 보지 않기</button></div></div>';
-      var stage = box.querySelector('.pv-stage'), play = box.querySelector('.pv-play'), sound = box.querySelector('.pv-sound'), first = true;
+      var stage = box.querySelector('.pv-stage'), play = box.querySelector('.pv-play'), sound = box.querySelector('.pv-sound'), loud = box.querySelector('.pv-loud'), quiet = false;      // quiet: 브라우저가 막아서 소리 없이 튼 것(사람이 끈 것이 아님)
       stage.insertBefore(v, play);
       if (SET.link) { var a = box.querySelector('.pv-more a'); a.href = SET.link; a.textContent = SET.linkText; a.addEventListener('click', function () { remember(1); }); box.querySelector('.pv-more').hidden = false; box.classList.add('has-link'); }
 
       function label() { sound.textContent = v.muted ? '소리 켜기' : '소리 끄기'; sound.classList.toggle('on', v.muted); }
-      function start() { var p = v.play(); if (p && p.catch) p.catch(function () { if (v.paused) { play.textContent = '재생'; play.hidden = false; } }); }
-      v.addEventListener('playing', function () { play.hidden = true; });
-      v.addEventListener('ended', function () { play.textContent = '다시 보기'; play.hidden = false; });
-      play.addEventListener('click', function () { play.hidden = true; if (v.ended) v.currentTime = 0; start(); });
-      sound.addEventListener('click', function () {
-        v.muted = !v.muted; label();
-        if (v.muted) return;
-        if (first && v.currentTime < 15) v.currentTime = 0;      // 앞부분에서 처음 소리를 켜면 처음부터 들려준다
-        first = false;
+      function stuck() { if (box && v.paused) { play.textContent = '재생'; play.hidden = false; loud.hidden = true; } }
+      function start() {
+        var p = v.play();
+        if (p && p.catch) p.catch(function (e) {
+          if (!box) return;
+          if (v.muted || !e || e.name !== 'NotAllowedError') { stuck(); return; }
+          v.muted = quiet = true; label(); loud.hidden = false;      // 소리 나는 자동재생을 막는 브라우저 — 소리 없이 틀고 크게 알린다
+          p = v.play(); if (p && p.catch) p.catch(stuck);
+        });
+      }
+      function soundOn() {      // 누른 순간에만 부른다(브라우저가 이때는 소리를 허락한다)
+        v.muted = quiet = false; label();
+        if (!loud.hidden) { loud.hidden = true; if (v.currentTime < 15) v.currentTime = 0; }      // 소리 없이 시작했으면 처음부터 들려준다
         if (v.paused) { play.hidden = true; start(); }
-      });
+      }
+      v.addEventListener('playing', function () { play.hidden = true; });
+      v.addEventListener('ended', function () { play.textContent = '다시 보기'; play.hidden = false; loud.hidden = true; });
+      play.addEventListener('click', function (e) { e.stopPropagation(); play.hidden = true; if (v.ended) v.currentTime = 0; if (still || quiet) { still = quiet = false; v.muted = false; label(); } start(); });
+      stage.addEventListener('click', function () { if (!loud.hidden) soundOn(); });
+      sound.addEventListener('click', function () { if (v.muted) soundOn(); else { v.muted = true; label(); } });
       box.querySelector('.pv-close').addEventListener('click', function () { close(1); });
       box.querySelector('.pv-week').addEventListener('click', function () { close(7); });
       box.querySelector('.pv-never').addEventListener('click', function () { close(NEVER); });
