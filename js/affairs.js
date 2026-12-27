@@ -1625,7 +1625,8 @@ console.log('[affairs.js] v20261227qt4');
     function attAge(b) { if (!b) return null; var d = new Date(b), n = new Date(); var a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a; }
     function attSegs(m) {
       var g = String(m.groups || '').trim(), dept = ['유초등부', '중등부', '고등부', '청년부', '장년부'].indexOf(g) >= 0 ? g : (m.ss_role === '어린이' ? '유초등부' : m.ss_role === '중학생' ? '중등부' : m.ss_role === '고등학생' ? '고등부' : '장년부');
-      var z = g.match(/(\d+)\s*구역\s*(.*)/), zone = z ? z[1] + '구역' + (z[2] ? ' ' + z[2].trim() : '') : '구역 없음';
+      var z = (g + ',' + (m.belong_groups || '')).match(/(\d+)\s*구역\s*([^,·]*)/),      // 부서가 그룹에 있는 분(청년 · 학생 · 목회자)의 구역은 소속그룹에 있다
+         zone = z ? z[1] + '구역' + (z[2] ? ' ' + z[2].trim() : '') : '구역 없음';
       var a = attAge(m.birth), age = a == null ? '미상' : a < 13 ? '12세 이하' : a < 20 ? '13~19세' : a >= 70 ? '70대 이상' : Math.floor(a / 10) * 10 + '대';
       var sex = m.sex === '남' || m.sex === '여' ? m.sex : '미상', role = String(m.role || '').trim() || '미기재';
       return { '부서': dept, '구역': zone, '성별': sex, '연령대': age, '직분': role };
@@ -1680,7 +1681,7 @@ console.log('[affairs.js] v20261227qt4');
       ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
       var yr = new Date().getFullYear(), from = new Date(yr, 0, 1);
       var body = ov.querySelector('#at_body'), members = [], rows = [];
-      Promise.all([api('GET', 'gyojeok?select=member_key,name,birth,sex,role,groups,ss_role&limit=5000'), api('GET', 'attendance?select=att_date,service,member_key&att_date=gte.' + attYmd(from) + '&limit=50000')]).then(function (r) {
+      Promise.all([api('GET', 'gyojeok?select=member_key,name,birth,sex,role,groups,belong_groups,ss_role&limit=5000'), api('GET', 'attendance?select=att_date,service,member_key&att_date=gte.' + attYmd(from) + '&limit=50000')]).then(function (r) {
         members = (r[0] || []).filter(function (m) { return m.member_key; }); rows = r[1] || []; paint();
       }).catch(function () { body.innerHTML = '<p style="color:#A33A2A">불러오지 못했습니다.</p>'; });
       ov.querySelector('#at_range').onchange = paint;

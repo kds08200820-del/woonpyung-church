@@ -3,11 +3,12 @@
  *  · 성도관리: 왼쪽 그룹 막대 · 교인/미분류/비교인/소천 탭 · N명/N세대 · 보기옵션(칸 고르기) · 정렬 · 인쇄 · 엑셀(CSV)
  *  · 출석: 그룹·예배·달을 고르면 주간 출석 체크표(attendance 표)
  *  · 심방: 심방입력 · 심방현황 · 심방 안 한 세대 · 심방 안 한 인원 · 그룹별 심방통계(visitations 표)
+ *  · 구역: 「2027년 구역 편성표」 — church_settings 'districts'(supabase/20261228_0030_districts_2027.sql, 관리자만). 저장소가 공개라 표에는 교적 번호만 있고 이름은 교적에서 읽는다
  *  · 교적카드(상세창) 아래 탭: 상세정보 · 세대심방 · 기도/특이사항(gyojeok_notes) · 출석현황 · 교적카드 인쇄
  * gyojeok.js 보다 먼저 읽힌다. 공용 도구(GJX.esc 등)는 gyojeok.js 가 채우고, 여기서는 부를 때 쓴다.
  * 새 칸·gyojeok_notes 는 supabase/20261201_0900_gyojeok_ohjic.sql 실행 뒤에 보인다(그 전에는 조용히 숨긴다).
  */
-console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 주소)');
+console.log('[gyojeok-ohjic.js] v20261228d1 (구역 편성표)');
 
 (function () {
   window.GJX = window.GJX || {};
@@ -437,5 +438,27 @@ console.log('[gyojeok-ohjic.js] v20261201oj2 (인쇄 창 교적 사진 서명 �
       '<p style="font-size:10px;color:#888;margin-top:14px">출력일 ' + ymd(new Date()) + ' · 개인정보이므로 사용 뒤 파기해 주세요.</p>');
   }
 
-  G.ext = { home: home, members: members, attend: attend, visit: visit, detailTabs: detailTabs };
+  /* ════════════ 구역 편성표 ════════════ */
+  function districts(panel) {
+    G.loading(panel);
+    Promise.all([load(), api('GET', 'church_settings?select=data&key=eq.districts')]).then(function (res) {
+      var ms = res[0], d = res[1] && res[1][0] && res[1][0].data;
+      if (!d || !d.list) { panel.innerHTML = '<div class="fin-card">' + emptyLine() + '</div>'; return; }
+      var by = {}; ms.forEach(function (m) { by[m['교적ID']] = m; });
+      function table(name) {      // name(교적) → 화면은 눌러 여는 이름, 인쇄는 글자만
+        function one(id) { return by[id] ? name(by[id]) : '(교적에 없음)'; }
+        var homes = 0, people = 0;
+        return '<table class="fin-table"><thead><tr><th>구역</th><th>구역장</th><th>인도자</th><th class="num">가정</th><th class="num">인원</th><th>가정(가족)</th></tr></thead><tbody>' + d.list.map(function (z) {
+          var n = z.homes.reduce(function (s, h) { return s + h.length; }, 0); homes += z.homes.length; people += n;
+          return '<tr><td style="white-space:nowrap"><b>' + esc(z.name) + '</b></td><td style="white-space:nowrap">' + one(z.leader) + '</td><td style="white-space:nowrap">' + one(z.guide) + '</td><td class="num">' + z.homes.length + '</td><td class="num">' + n + '</td><td style="min-width:260px;line-height:1.8">' +
+            z.homes.map(function (h) { return '<span style="white-space:nowrap">' + one(h[0]) + '</span>' + (h.length > 1 ? ' <small>(' + h.slice(1).map(one).join(', ') + ')</small>' : ''); }).join(' · ') + '</td></tr>';
+        }).join('') + '<tr><td colspan="3"><b>합계</b></td><td class="num"><b>' + homes + '</b></td><td class="num"><b>' + people + '</b></td><td></td></tr></tbody></table>';
+      }
+      panel.innerHTML = '<div class="fin-card"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px"><h3 style="margin:0">' + esc(d.title) + '</h3><button type="button" class="btn btn-line" data-print>인쇄</button></div><div style="overflow:auto">' + table(nameLink) + '</div></div>';
+      bindNames(panel, ms);
+      panel.querySelector('[data-print]').onclick = function () { printHtml(d.title, '<h2>' + esc(d.title) + '</h2>' + table(function (m) { return esc(m['이름']); })); };
+    }).catch(function (e) { panel.innerHTML = '<div class="fin-card"><p class="oj-empty">구역 편성표를 읽지 못했습니다: ' + esc(e.message) + '</p></div>'; });
+  }
+
+  G.ext = { home: home, districts: districts, members: members, attend: attend, visit: visit, detailTabs: detailTabs };
 })();

@@ -38,8 +38,8 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
   }
   function render() {
     var X = window.GJX && GJX.ext;   // js/gyojeok-ohjic.js (오직 교적처럼) 가 있으면 홈·출석·심방 탭을 더한다
-    if (!X && (tab === 'home' || tab === 'attend' || tab === 'visit')) tab = 'members';
-    root.innerHTML = '<div class="fin-tabs">' + (X ? '<button data-t="home">홈</button>' : '') + '<button data-t="members">성도관리</button>' + (X ? '<button data-t="attend">출석</button><button data-t="visit">심방</button>' : '') + '<button data-t="family">가족관계</button><button data-t="kin">가계도</button><button data-t="access">권한 관리</button></div><div id="gjPanel"></div>';
+    if (!X && (tab === 'home' || tab === 'attend' || tab === 'visit' || tab === 'zone')) tab = 'members';
+    root.innerHTML = '<div class="fin-tabs">' + (X ? '<button data-t="home">홈</button>' : '') + '<button data-t="members">성도관리</button>' + (X ? '<button data-t="zone">구역</button><button data-t="attend">출석</button><button data-t="visit">심방</button>' : '') + '<button data-t="family">가족관계</button><button data-t="kin">가계도</button><button data-t="access">권한 관리</button></div><div id="gjPanel"></div>';
     Array.prototype.forEach.call(root.querySelectorAll('.fin-tabs button'), function (b) {
       if (b.dataset.t === tab) b.classList.add('active');
       b.onclick = function () { tab = b.dataset.t; render(); };
@@ -47,7 +47,7 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
     var p = document.getElementById('gjPanel');
     if (tab === 'access') renderAccess(p); else if (tab === 'family') renderFamily(p);
     else if (tab === 'kin') { if (window.WPKinAdmin) WPKinAdmin.mount(p); else p.innerHTML = msgCard('가계도', '새로고침해 주세요.'); }   // js/kinship-admin.js
-    else if (X && tab === 'home') X.home(p); else if (X && tab === 'attend') X.attend(p); else if (X && tab === 'visit') X.visit(p);
+    else if (X && tab === 'home') X.home(p); else if (X && tab === 'attend') X.attend(p); else if (X && tab === 'visit') X.visit(p); else if (X && tab === 'zone') X.districts(p);
     else renderMembers(p);
   }
 
