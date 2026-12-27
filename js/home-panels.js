@@ -116,8 +116,16 @@
       $('hpGSB').textContent = q.status ? '들어가기 →' : '수강신청하기 →';
     }).catch(function () { });
   }
-  sum(); tree(); school();
+  /* ── 기부금영수증 신청 ── 상반기에는 지난해, 하반기에는 올해 헌금(js/tax-request.js 와 같다). 이미 신청했으면 그렇게 보인다 (2026-12-28 담임목사) */
+  function tax() {
+    var t = $('hpGTT'), b = $('hpGTB'); if (!t || !b) return;
+    var n = new Date(), fy = n.getFullYear() - (n.getMonth() < 6 ? 1 : 0), s = sess(), uid = s && s.user && s.user.id;
+    function put(done) { t.textContent = fy + '년 ' + (done ? '신청했습니다' : '연말정산용'); b.textContent = done ? '확인하기 →' : '신청하기 →'; }
+    put(false);
+    if (uid) api('tax_requests?select=id&user_id=eq.' + uid + '&fy=eq.' + fy + '&limit=1').then(function (r) { if (r && r.length) put(true); }).catch(function () { });
+  }
+  sum(); tree(); school(); tax();
   var was = !!sess();
-  setInterval(function () { var now = !!sess(); if (now !== was) { was = now; sum(); tree(); school(); } }, 2000);   // 이 화면에서 로그인 · 로그아웃하면 다시 그린다
+  setInterval(function () { var now = !!sess(); if (now !== was) { was = now; sum(); tree(); school(); tax(); } }, 2000);   // 이 화면에서 로그인 · 로그아웃하면 다시 그린다
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { sum(); tree(); } });
 })();

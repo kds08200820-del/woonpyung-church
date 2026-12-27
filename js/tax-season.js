@@ -24,7 +24,7 @@ window.WPCTaxSeason = (function () {
     if (!s || (list || []).some(function (n) { return /기부금\s*영수증/.test(n.title || '') && String(n.created_at || '').slice(0, 10) >= s.from; })) return null;
     return { id: 'tax-season', auto: true, pinned: true, author_name: '운평장로교회', created_at: s.from, title: s.fy + '년 기부금영수증 신청 안내',
       body: '연말정산에 쓰실 ' + s.fy + '년 기부금영수증을 신청받습니다.\n로그인한 뒤 대시보드 「헌금」 칸에서 「기부금영수증 신청하기」를 눌러 주세요.\n나의 헌금만 받을지, 배우자와 가족 합산으로 받을지 고르실 수 있습니다.',
-      link: 'dashboard.html', linkText: '신청하러 가기' };
+      link: 'dashboard.html#tax', linkText: '신청하러 가기' };
   }
   return { at: at, news: news, notice: notice };
 })();

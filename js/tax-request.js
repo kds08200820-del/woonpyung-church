@@ -2,6 +2,7 @@
  *  · 나 / 가족 합산(배우자 · 자녀 · 부모 가운데 고른 사람, 2026-12-26)과 귀속연도를 골라 신청한다. 내 정보의 기부금영수증 신청과 같은 tax_requests 에 쌓이고,
  *    관리자는 내 정보 · 회원 관리의 「기부금영수증 신청」, 재정은 장부관리 ▸ 기부금영수증에서 본다. (supabase/20261224_1300 · 1400 · 1600, 20261226_2000)
  *  · 주민번호는 뒤 첫자리 하나만 받는다. 알림 메일에는 이름 · 연락처를 넣지 않는다.
+ *  · dashboard.html#tax 로 들어오면(홈 「나의 신앙정원」의 바로가기) 신청서를 펴고 이 칸으로 내려온다. 이미 신청했으면 신청 내역을 보인다.
  *  WPCTax.mount(칸, me)   me = {memberName, spouse}
  */
 (function () {
@@ -83,11 +84,28 @@
         if (!v('address')) return no('주소를 적어 주세요.', 'address');
         var btn = el.querySelector('.tx-send'); btn.disabled = true; err.textContent = '';
         api('POST', 'tax_requests', { user_id: uid, name: v('name'), phone: v('phone'), birth: v('birth'), rrn_front: v('rrn') + '******', address: v('address'), fy: fy, scope: s.value, spouse_name: pick.length ? famText(pick) : null, family_keys: pick.length ? pick.map(function (m) { return m.key; }) : null })
-          .then(function () { notify(); open = false; note = '신청했습니다. 교회에서 확인한 뒤 발급해 드립니다.'; return load().catch(function () { }); }).then(draw)
+          .then(function () { notify(); open = false; note = '신청했습니다. 교회에서 확인한 뒤 발급해 드립니다.'; return load().catch(function () { }); }).then(function () {
+            draw();   /* 신청서가 접히면 화면이 위로 줄어 「신청했습니다」가 안 보인다 — 이 칸으로 올린다 */
+            var y = el.getBoundingClientRect().top - 90; if (y < 0) scrollBy(0, y);
+          })
           .catch(function (x) { btn.disabled = false; no(/23505|duplicate/.test(x.message) ? fy + '년은 이미 신청하셨습니다.' : '신청하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); });
       };
     }
-    load().then(draw).catch(function () { el.innerHTML = ''; });
+    /* 위 칸들이 늦게 채워지며 자리가 밀리므로, 손대기 전까지 몇 초 동안 이 칸을 따라간다 */
+    function follow() {
+      var on = true, ro, ev = ['touchstart', 'wheel', 'keydown', 'mousedown'];
+      function stop() { if (!on) return; on = false; if (ro) ro.disconnect(); ev.forEach(function (k) { removeEventListener(k, stop, true); }); }
+      function go() { if (on) scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - 90)); }
+      ev.forEach(function (k) { addEventListener(k, stop, { capture: true, passive: true }); });
+      if (window.ResizeObserver) { ro = new ResizeObserver(go); ro.observe(document.body); }
+      go(); setTimeout(stop, 8000);
+    }
+    load().then(function () {
+      var jump = location.hash === '#tax';
+      if (jump) open = !mine.some(function (r) { return r.fy === def; });
+      draw();
+      if (jump) follow();
+    }).catch(function () { el.innerHTML = ''; });
   }
   window.WPCTax = { mount: mount };
 })();

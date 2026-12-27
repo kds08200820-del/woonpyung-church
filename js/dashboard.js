@@ -150,6 +150,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
   function boot(_retried) {
     root.innerHTML = '<p class="qt-loading">확인 중입니다…</p>';
     WPF.call('me').then(function (me) {
+      if (me.status !== '정회원' && location.hash === '#tax') { location.replace('admin.html#tax'); return; }   // 교적 인증 전인 분의 신청서는 내 정보에 있다
       if (me.status !== '정회원') { showLocked('정회원 전용 페이지입니다', '교적 인증 후 정회원이 되면 대시보드를 이용할 수 있습니다.'); return; }
       renderDashboard(me);
     }).catch(function (e) {
@@ -352,7 +353,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     if (DASH_TABS.some(function (t) { return t.id === id; })) return;
     DASH_TABS.push({ id: id, label: label });
     DASH_TABS.sort(function (x, y) { return DASH_ORDER[x.id] - DASH_ORDER[y.id]; });
-    var want = /teacher/.test(location.hash) ? 'teach' : /kids/.test(location.hash) ? 'kids' : /^#meal/.test(location.hash) ? 'me' : dashSaved();
+    var want = /teacher/.test(location.hash) ? 'teach' : /kids/.test(location.hash) ? 'kids' : /^#(meal|tax)/.test(location.hash) ? 'me' : dashSaved();
     if (want === id) dashShow(id, false); else dashTabs();
   }
 
