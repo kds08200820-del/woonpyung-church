@@ -15,7 +15,7 @@
  *  · 영상 · 자료는 지키는 폴더(resources)에 두고, 수강을 허락받은 사람만 6시간짜리 서명 주소로 연다(js/upload.js signUrls)
  *  · 과제 파일은 Supabase 비공개 버킷 qts_tasks — 본인과 관리자만
  */
-console.log('[qt-school.js] v20261228qt9');
+console.log('[qt-school.js] v20261228qt10');
 
 (function () {
   var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, BOOK_PAGES = 12, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
@@ -27,6 +27,7 @@ console.log('[qt-school.js] v20261228qt9');
   var SEQ = 0;       // 화면이 바뀐 뒤 늦게 온 응답을 버린다
   var VID = null;    // 영상 칸 하나를 편마다 다시 쓴다 — 아이폰은 한 번 눌러 재생한 칸이라야 다음 편도 소리와 함께 저절로 재생된다
   var AUTO = 0;      // 이어서 저절로 재생할 편
+  var SENT = false;  // 방금 신청했으면 안내 창을 한 번 띄운다
 
   function esc(s) { return X.esc(s); }
   function weekOf(no) { return Math.floor((no - 1) / WEEK) + 1; }
@@ -161,6 +162,43 @@ console.log('[qt-school.js] v20261228qt9');
     return '<dl class="qts-pay"><dt>수강료</dt><dd><b>' + won(ST.run.fee) + '</b> (교재 포함)</dd>' + (ST.paid ? '<dt>입금</dt><dd>' + day(ST.paid) + '에 확인했습니다.</dd>'
       : '<dt>입금 계좌</dt><dd>' + (!X.sess ? '로그인하면 볼 수 있습니다.' : a ? '<b>' + esc((a.bank ? a.bank + ' ' : '') + a.account) + '</b>' + (a.holder ? ' (예금주 ' + esc(a.holder) + ')' : '') + ' <button type="button" class="cr-line cr-sm" data-copy>계좌번호 복사</button><small>신청하는 분의 이름으로 보내 주십시오.</small>' : '교회에 문의해 주십시오.') + '</dd>') + '</dl>';
   }
+  // 토스 앱의 송금 화면 — 은행 · 계좌 · 금액이 채워져 열린다(js/forms.js 와 같은 주소). 앱이 있는 휴대폰에서만 보인다
+  function tossHTML(cls) {
+    var a = ST.pay, no = a ? String(a.account || '').replace(/\D/g, '') : '';
+    if (!ST.run.fee || ST.paid || !a || !a.bank || !no || !window.matchMedia('(pointer: coarse)').matches) return '';
+    return '<a class="' + cls + '" data-toss href="supertoss://send?bank=' + encodeURIComponent(a.bank) + '&amp;accountNo=' + no + '&amp;amount=' + ST.run.fee + '">토스로 ' + won(ST.run.fee) + ' 보내기</a>';
+  }
+  function bindToss() {      // 토스가 없으면 아무 일도 일어나지 않으므로, 화면이 그대로면 다른 방법을 알려 준다
+    each('[data-toss]', function (a) {
+      a.addEventListener('click', function () {
+        setTimeout(function () {
+          var m = a.parentNode.parentNode.querySelector('.qts-msg');
+          if (!document.hidden && m) m.textContent = '토스가 열리지 않으면 계좌번호를 복사해 쓰시는 은행 앱에서 보내 주십시오.';
+        }, 2000);
+      });
+    });
+  }
+  function bindCopy() {
+    each('[data-copy]', function (cp) {
+      cp.onclick = function () {
+        var no = ST.pay.account;
+        Promise.resolve().then(function () { return navigator.clipboard.writeText(no); }).then(function () { cp.textContent = '복사했습니다'; }, function () { prompt('계좌번호를 길게 눌러 복사해 주십시오.', no); });
+      };
+    });
+  }
+  function sentDialog() {      // 신청하기를 누른 바로 뒤에 한 번
+    var d = document.createElement('dialog'), a = ST.pay, pay = ST.run.fee && !ST.paid;
+    if (!d.showModal) return;
+    d.className = 'qts-sent'; d.setAttribute('aria-labelledby', 'qtsSentT');
+    d.innerHTML = '<h2 id="qtsSentT">수강신청이 되었습니다</h2><p>' + esc(runName(ST.run)) + ' 신청을 받았습니다. ' + (pay ? '이제 수강료 ' + won(ST.run.fee) + '을 보내 주십시오. ' : '') + howTo() + '</p>' +
+      (pay && a ? '<p class="qts-acct"><b>' + esc((a.bank ? a.bank + ' ' : '') + a.account) + '</b>' + (a.holder ? '<br>예금주 ' + esc(a.holder) : '') + '<br><small>신청하는 분의 이름으로 보내 주십시오.</small></p>' : '') +
+      '<div class="cr-acts">' + tossHTML('cr-btn') + (pay && a ? '<button type="button" class="cr-line" data-copy>계좌번호 복사</button>' : '') + '<button type="button" class="cr-line" data-close>닫기</button></div><p class="qts-msg" role="status"></p>';
+    ($('.qts-intro') || document.body).appendChild(d);
+    d.querySelector('[data-close]').onclick = function () { d.close(); };
+    d.addEventListener('close', function () { d.remove(); });
+    bindToss(); bindCopy();
+    d.showModal();
+  }
   function bookHTML() {
     if (ST.status !== 'active') return '';
     var b = books();
@@ -172,9 +210,10 @@ console.log('[qt-school.js] v20261228qt9');
     if (ST.status === 'active' || !ST.run) return '';
     if (ST.status === 'stopped') return '<div class="cr-card qts-apply"><h2>지금은 수강할 수 없습니다</h2><p>교회에 문의해 주십시오.</p></div>';
     var sent = ST.status === 'pending';
-    return '<div class="cr-card qts-apply qts-intro">' + coverHTML() + '<div><h2>' + (sent ? '신청했습니다' : '수강신청') + '</h2>' + payHTML() +
+    return '<div class="cr-card qts-apply qts-intro">' + (sent ? '<p class="qts-ok" role="status"><b>수강신청이 되었습니다</b>' + (ST.run.fee ? (ST.paid ? '입금도 확인했습니다. 수강 허락을 기다려 주십시오.' : '아래 계좌로 수강료를 보내 주십시오.') : '수강 허락을 기다려 주십시오.') + '</p>' : '') +
+      coverHTML() + '<div><h2>' + (sent ? (ST.run.fee && !ST.paid ? '수강료 보내기' : '신청 상태') : '수강신청') + '</h2>' + payHTML() +
       '<p>' + howTo() + (!sent && ST.run.apply_to ? ' ' + kd(ST.run.apply_to) + '까지 신청할 수 있습니다.' : '') + '</p>' +
-      (sent ? '' : '<div class="cr-acts">' + (X.sess ? '<button type="button" class="cr-btn" data-apply>신청하기</button>' : '<button type="button" class="cr-btn" data-login>로그인하고 신청하기</button>') + '</div>') +
+      (sent ? (tossHTML('cr-btn') ? '<div class="cr-acts">' + tossHTML('cr-btn') + '</div>' : '') : '<div class="cr-acts">' + (X.sess ? '<button type="button" class="cr-btn" data-apply>신청하기</button>' : '<button type="button" class="cr-btn" data-login>로그인하고 신청하기</button>') + '</div>') +
       '<p class="qts-msg" role="status"></p></div></div>';
   }
   function promoHTML() {      // 신청하는 화면에만 — 누르기 전에는 영상을 내려받지 않는다
@@ -240,16 +279,12 @@ console.log('[qt-school.js] v20261228qt9');
       var b = $(sel);
       if (b) b.onclick = function () {
         b.disabled = true;
-        call(fn, { p_edu: ST.run.id }).then(function () { X.rerender(); }, function (e) { b.disabled = false; $(msg).textContent = why(e); });
+        call(fn, { p_edu: ST.run.id }).then(function () { if (fn === 'qts_apply') SENT = true; X.rerender(); }, function (e) { b.disabled = false; $(msg).textContent = why(e); });
       };
     }
     bindPromos();
     if ($('[data-login]')) $('[data-login]').onclick = X.openLogin;
-    var cp = $('[data-copy]');
-    if (cp) cp.onclick = function () {
-      var no = ST.pay.account;
-      Promise.resolve().then(function () { return navigator.clipboard.writeText(no); }).then(function () { cp.textContent = '복사했습니다'; }, function () { prompt('계좌번호를 길게 눌러 복사해 주십시오.', no); });
-    };
+    bindCopy(); bindToss();
     ask('[data-apply]', 'qts_apply', '.qts-msg');
     ask('[data-book]', 'qts_book', '[data-book-msg]');
     each('[data-file]', function (btn) {
@@ -262,6 +297,7 @@ console.log('[qt-school.js] v20261228qt9');
           .then(function () { btn.disabled = false; });
       };
     });
+    if (SENT) { SENT = false; if (ST.status === 'pending') sentDialog(); }
   }
 
   /* ═════════════ 강의(한 편) ═════════════ */
