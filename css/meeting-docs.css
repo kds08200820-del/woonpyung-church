@@ -22,3 +22,34 @@
   .md-date { flex: 0 0 100%; }
   .md-acts { flex: 0 0 100%; justify-content: flex-end; }
 }
+/* 요람 바로 보기 — js/yoram-view.js (2026-12-28) */
+.yv { border: 1px solid var(--line); background: #ECEAE5; }
+.yv:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.yv-wait { margin: 0; padding: 56px 18px; text-align: center; color: var(--ink-soft); }
+.yv-stage { overflow: auto; padding: 0; -webkit-overflow-scrolling: touch; }
+.yv-pages { display: flex; width: max-content; min-width: 100%; justify-content: safe center; padding: 0; }
+.yv-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 10px rgba(0, 0, 0, .14); }
+.yv-pages.two .yv-page:first-child::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 26px; background: linear-gradient(to left, rgba(0, 0, 0, .12), transparent); pointer-events: none; }
+.yv-page canvas { display: block; height: auto; }
+.yv-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre-wrap; }
+.yv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; background: #fff; border-top: 1px solid var(--line); }
+.yv-bar[hidden], .yv-stage[hidden], .yv-wait[hidden] { display: none; }
+.yv-b { font: inherit; font-size: .92rem; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 2px; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.yv-b:hover { border-color: var(--ink); }
+.yv-b:disabled { opacity: .35; cursor: default; }
+.yv-no { min-width: 5.6em; text-align: center; font-variant-numeric: tabular-nums; font-size: .95rem; }
+.yv-range { flex: 1 1 160px; min-width: 120px; accent-color: #111; min-height: 32px; }
+.yv-tools { display: flex; gap: 6px; }
+.yv.full { position: fixed; inset: 0; z-index: 9800; display: flex; flex-direction: column; border: 0; }
+.yv.full .yv-stage { flex: 1 1 auto; min-height: 0; display: flex; }
+.yv.full .yv-pages { margin: auto; }
+.yv-lock, .yv-lock body { overflow: hidden; }
+.yv-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.yv-tabs [aria-pressed=true] { background: #111; color: #fff; border-color: #111; }
+@media (prefers-reduced-motion: no-preference) {
+  .yv-pages.gon { animation: yvN .22s ease-out; } .yv-pages.gop { animation: yvP .22s ease-out; }
+  @keyframes yvN { from { transform: translateX(28px); opacity: .35; } } @keyframes yvP { from { transform: translateX(-28px); opacity: .35; } }
+}
+@media (max-width: 640px) {
+  .yv-bar { justify-content: space-between; } .yv-range { order: 3; flex-basis: 100%; } .yv-tools { order: 4; flex: 1 1 100%; } .yv-tools .yv-b { flex: 1; }
+}
