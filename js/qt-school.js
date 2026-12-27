@@ -12,7 +12,7 @@
  *  · 영상 · 자료는 지키는 폴더(resources)에 두고, 수강을 허락받은 사람만 6시간짜리 서명 주소로 연다(js/upload.js signUrls)
  *  · 과제 파일은 Supabase 비공개 버킷 qts_tasks — 본인과 관리자만
  */
-console.log('[qt-school.js] v20261227qt4');
+console.log('[qt-school.js] v20261227qt4p');
 
 (function () {
   var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
@@ -53,19 +53,33 @@ console.log('[qt-school.js] v20261227qt4');
       return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error('파일을 처리하지 못했습니다. 잠시 뒤 다시 해 주십시오.'); return d; });
     });
   }
-  function openTaskFile(path) {      // 새 창은 누른 순간에 먼저 연다(막히지 않게)
-    var w = window.open('', '_blank');
+  function taskUrl(path) {      // 한 시간짜리 서명 주소 — 본인과 관리자에게만 나온다
     return storage('POST', 'sign/qts_tasks/' + path.split('/').map(encodeURIComponent).join('/'), JSON.stringify({ expiresIn: 3600 }), 'application/json').then(function (d) {
       if (!d.signedURL) throw new Error('파일을 열지 못했습니다.');
-      var u = String(window.SUPABASE_URL).replace(/\/$/, '') + '/storage/v1' + d.signedURL;
+      return String(window.SUPABASE_URL).replace(/\/$/, '') + '/storage/v1' + d.signedURL;
+    });
+  }
+  function openTaskFile(path) {      // 새 창은 누른 순간에 먼저 연다(막히지 않게)
+    var w = window.open('', '_blank');
+    return taskUrl(path).then(function (u) {
       if (w) w.location.href = u; else location.href = u;
     }).catch(function (e) { if (w) w.close(); throw e; });
   }
   function taskFilesHTML(files) {
-    return (files || []).map(function (f) { return '<button type="button" class="cr-line cr-sm" data-tf="' + esc(f.path) + '">' + esc(f.name) + '</button>'; }).join(' ');
+    return (files || []).map(function (f) {
+      return /\.pdf$/i.test(f.path) ? '<button type="button" class="cr-line cr-sm" data-tf="' + esc(f.path) + '">' + esc(f.name) + '</button>'
+        : '<button type="button" class="qts-photo" data-tf="' + esc(f.path) + '" title="크게 보기"><img data-ts="' + esc(f.path) + '" alt="' + esc(f.name) + '"></button>';
+    }).join(' ');
   }
   function bindTaskFiles(msg) {
     each('[data-tf]', function (b) { b.onclick = function () { openTaskFile(b.getAttribute('data-tf')).catch(function (e) { msg.textContent = why(e); }); }; });
+  }
+  function showPhotos(root) {      // 사진은 눌러 열지 않아도 바로 보인다(브라우저가 못 그리는 형식이면 이름이 남는다)
+    Array.prototype.forEach.call(root.querySelectorAll('img[data-ts]'), function (im) {
+      var p = im.getAttribute('data-ts');
+      im.removeAttribute('data-ts');
+      taskUrl(p).then(function (u) { im.src = u; }).catch(function () { });
+    });
   }
   function kd(d) { var m = String(d || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? +m[2] + '월 ' + +m[3] + '일' : ''; }
   function runName(r) { return (r.title || 'QT 학교') + (r.cohort ? ' ' + r.cohort : ''); }
@@ -352,24 +366,32 @@ console.log('[qt-school.js] v20261227qt4');
       (t ? '<p class="cr-l-meta">' + (t.returned ? '다시 내 주십시오' : kd(t.at) + '에 냈습니다') + '</p>' : '') + '</header>' +
       (t && t.returned && t.reply ? '<p class="cr-warn">' + esc(t.reply) + '</p>' : '') +
       (sheet ? '<div class="cr-acts" style="margin-top:16px"><button type="button" class="cr-line" data-sheet>과제지 내려받기</button></div>' : '') +
-      '<label class="qts-field">글로 쓰기<textarea maxlength="5000" rows="8"' + (locked ? ' disabled' : '') + '>' + esc(t ? t.note : '') + '</textarea></label>' +
-      '<div class="qts-field">사진이나 PDF<div class="qts-tf"></div>' + (locked ? '' : '<label class="cr-line qts-pick">파일 고르기<input type="file" multiple accept="image/*,.pdf"></label>') + '</div>' +
+      (locked ? '' : '<p class="qts-how">과제지 첫 장의 \'마침\' 표를 찍어 올려 주세요. 한 주에 나흘 이상 하시면 됩니다.' + (w === WEEKS ? ' 4주는 D형 큐티도 함께 찍어 올려 주세요.' : '') + '</p>' +
+        '<div class="cr-acts"><label class="cr-btn qts-pick qts-cam">사진 찍어 올리기<input type="file" accept="image/*" capture="environment"></label><label class="cr-line qts-pick">사진 · PDF 고르기<input type="file" multiple accept="image/*,.pdf"></label></div>') +
+      '<div class="qts-tf"></div>' +
+      '<label class="qts-field">글로 쓰기(선택)<textarea maxlength="5000" rows="4"' + (locked ? ' disabled' : '') + '>' + esc(t ? t.note : '') + '</textarea></label>' +
       (locked ? '' : '<div class="cr-l-foot"><span class="qts-msg" role="status"></span><button type="button" class="cr-btn" data-send>' + (t ? '다시 내기' : '과제 내기') + '</button></div>') + '</article>');
-    var msg = $('.qts-msg') || document.createElement('span'), send = $('[data-send]'), pick = $('.qts-pick input');
+    var msg = $('.qts-msg') || document.createElement('span'), send = $('[data-send]');
     function draw() {
       $('.qts-tf').innerHTML = files.map(function (f, i) {
-        return '<p>' + (f.path ? taskFilesHTML([f]) : esc(f.name)) + (locked ? '' : ' <button type="button" class="cr-line cr-sm" data-rm="' + i + '" aria-label="' + esc(f.name) + ' 빼기">빼기</button>') + '</p>';
+        return '<p>' + (f.path ? taskFilesHTML([f]) : f.url ? '<span class="qts-photo"><img src="' + f.url + '" alt="' + esc(f.name) + '"></span>' : esc(f.name)) + (locked ? '' : ' <button type="button" class="cr-line cr-sm" data-rm="' + i + '" aria-label="' + esc(f.name) + ' 빼기">빼기</button>') + '</p>';
       }).join('');
       bindTaskFiles(msg);
+      showPhotos(X.root);
       each('[data-rm]', function (b) { b.onclick = function () { files.splice(+b.getAttribute('data-rm'), 1); draw(); }; });
     }
     draw();
     if (sheet) $('[data-sheet]').onclick = function () { fileUrl(sheet.key).then(function (u) { location.href = u + '&dl=' + encodeURIComponent(sheet.name); }, function (e) { msg.textContent = why(e); }); };
     if (locked) return;
-    pick.onchange = function () { Array.prototype.forEach.call(pick.files, function (f) { files.push({ name: f.name, file: f }); }); pick.value = ''; msg.textContent = ''; draw(); };
+    each('.qts-pick input', function (pick) {
+      pick.onchange = function () {
+        Array.prototype.forEach.call(pick.files, function (f) { files.push({ name: f.name, file: f, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : '' }); });
+        pick.value = ''; msg.textContent = ''; draw();
+      };
+    });
     send.onclick = function () {
       var note = $('textarea').value.trim();
-      if (!note && !files.length) { msg.textContent = '글을 쓰거나 파일을 골라 주십시오.'; return; }
+      if (!note && !files.length) { msg.textContent = '과제지를 찍어 올려 주십시오.'; return; }
       if (files.length > 10) { msg.textContent = '파일은 10개까지 낼 수 있습니다.'; return; }
       send.disabled = true; msg.textContent = '내는 중…';
       load().then(function () {      // 로그인 토큰을 먼저 새로 받아 둔다
@@ -496,7 +518,7 @@ console.log('[qt-school.js] v20261227qt4');
         return '<li><div><span class="t"><b>' + esc(p.name) + '</b><small>강의 ' + p.passed + '/' + TOTAL + ' · 과제 ' + n + '/' + WEEKS + ' · 교재 ' + (p.book ? kd(new Date(p.book).toLocaleDateString('sv')) + ' 신청' : '신청 전') + link(p) + '</small></span>' +
           (p.cert ? '<a class="cr-line cr-sm" href="edu-print.html?done=' + p.cert.id + '" target="_blank" rel="noopener">' + esc(p.cert.no) + '</a><button type="button" class="cr-line cr-sm" data-void="' + p.cert.id + '" data-name="' + esc(p.name) + '">발급 취소</button>'
             : (p.ready ? '<button type="button" class="cr-btn cr-sm" data-cert="' + esc(p.id) + '"' + (p.linked ? '' : ' disabled') + '>수료증 발급</button>' : '') + btn(p, 'stopped', '멈추기')) + '</div>' +
-          (p.tasks.length ? '<details class="qts-tasks"><summary>낸 과제 보기</summary>' + p.tasks.map(function (t) {
+          (p.tasks.length ? '<details class="qts-tasks"><summary>낸 과제 보기</summary><p class="cr-note">\'마침\' 표에 나흘 이상 표시되어 있으면 낸 것입니다. 모자라면 적을 말을 쓰고 다시 내게 해 주십시오.</p>' + p.tasks.map(function (t) {
             return '<div><b>' + t.week + '주</b> <small>' + kd(t.at) + (t.returned ? ' · 돌려보냄' : '') + '</small>' + (t.note ? '<p>' + esc(t.note) + '</p>' : '') + '<p>' + taskFilesHTML(t.files) + '</p>' +
               (t.returned || p.cert ? '' : '<div class="qts-ret"><input type="text" maxlength="1000" aria-label="돌려보내며 적을 말" placeholder="돌려보내며 적을 말"><button type="button" class="cr-line cr-sm" data-ret="' + t.week + '" data-user2="' + esc(p.id) + '">다시 내게 하기</button></div>') + '</div>';
           }).join('') + '</details>' : '') + '</li>';
@@ -520,6 +542,7 @@ console.log('[qt-school.js] v20261227qt4');
     on('[data-void]', function (b) { if (confirm(b.getAttribute('data-name') + ' 님의 수료증 발급을 취소할까요?')) go(b, call('edu_complete_void', { p_id: +b.getAttribute('data-void'), p_void: true })); });
     on('[data-ret]', function (b) { go(b, call('qts_admin_return', { p_edu: r.id, p_user: b.getAttribute('data-user2'), p_week: +b.getAttribute('data-ret'), p_reply: b.previousSibling.value })); });
     bindTaskFiles(msg);
+    each('.qts-tasks', function (d) { d.ontoggle = function () { if (d.open) showPhotos(d); }; });
   }
 
   window.WPCQtSchool = { render: render, mount: mount, run: run };

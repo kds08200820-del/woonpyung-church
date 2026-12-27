@@ -12943,7 +12943,7 @@ console.log('[affairs.js] v20261227qt4');
       box.innerHTML = '<button type="button" class="btn btn-line" id="edu_back" style="padding:6px 14px;font-size:.84rem;margin-bottom:12px">‹ 교육 목록</button><div class="fin-card" id="edu_run"><p class="qt-loading">불러오는 중…</p></div>';
       box.querySelector('#edu_back').onclick = loadList;
       if (!document.getElementById('crCss')) {
-        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261227qt2'; document.head.appendChild(l);
+        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261227qt4p'; document.head.appendChild(l);
       }
       var s = sess(), open = function () {
         var root = box.querySelector('#edu_run'); if (!root) return;
@@ -12953,7 +12953,7 @@ console.log('[affairs.js] v20261227qt4');
           notReady: function (e) { return /42P01|42883|PGRST20[0-9]|does not exist|schema cache|Could not find/i.test((e && e.message) || ''); } });
       };
       if (window.WPCQtSchool) return open();
-      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261227qt4'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261227qt4p'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
     }
     function eduPeople(txt) { try { var a = JSON.parse(txt || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && p.name; }) : []; } catch (e) { return []; } }
     function withDisciple(cb) {
