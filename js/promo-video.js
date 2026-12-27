@@ -1,0 +1,131 @@
+/* promo-video.js — 첫 화면(index.html · home.html) 홍보 영상 팝업 (2026-12-27 담임목사 요청: QT 학교 홍보 영상을 첫 화면에서 자동재생)
+ *  · 영상 넣는 법: 세로(9:16) mp4 와 표지 jpg 를 저장소에 올리고 아래 SET 의 video · poster 에 적는다. video 가 비어 있으면 아무것도 하지 않는다(내릴 때도 비운다)
+ *  · 브라우저가 소리 나는 자동재생을 막으므로 소리 없이 시작하고 「소리 켜기」를 둔다. 자동재생이 막힌 기기(절전 등)에서는 「재생」 단추가 보인다
+ *  · 표지와 영상이 실제로 열릴 때만 띄운다 — 파일이 없거나 끊기면 빈 창이 뜨지 않는다
+ *  · 닫으면 그날은 다시 뜨지 않고(두 첫 화면이 함께 기억), 「다시 보지 않기」는 이 영상에 한해 계속. 영상 주소가 바뀌면 새로 뜬다
+ *  · 뜨지 않는 때: 주소에 ?… · #… 가 붙어 들어왔을 때(알림 · 로그인 복귀 · 방송실 등), 다른 창이 열려 있을 때, 예배 중이거나 곧 시작할 때, 글을 쓰고 있을 때
+ */
+console.log('[promo-video.js] v20261227pv1');
+
+(function () {
+  'use strict';
+  var SET = window.WPC_PROMO || {
+    video: '',        // 예: 'video/qt-school-promo.mp4?v=20261227a'
+    poster: '',       // 예: 'images/promo/qt-school.jpg?v=20261227a'
+    title: 'QT 학교 홍보 영상',
+    link: '',         // 예: 'classroom.html#qt' — 수강신청을 받기 시작하면 적는다. 비우면 단추가 없다
+    linkText: 'QT 학교 알아보기'
+  };
+  var KEY = 'wpc_promo', WAIT = 15000;      // WAIT: 이 안에 준비되지 않으면 이번에는 띄우지 않는다(ms)
+  if (!SET.video || !SET.poster) return;
+  if ((location.search && !/^\?(source=pwa|home=1)$/.test(location.search)) || location.hash.length > 1) return;
+
+  function today() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+  function seen() {
+    try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); return !!s && s.v === SET.video && (s.never === true || s.day === today()); } catch (e) { return false; }
+  }
+  function remember(never) { try { localStorage.setItem(KEY, JSON.stringify({ v: SET.video, day: today(), never: !!never })); } catch (e) { } }
+  if (seen()) return;
+
+  function shown(el) { return !!el && el.getClientRects().length > 0; }
+  function busy() {
+    var b = document.body, a = document.activeElement;
+    if (document.hidden || document.fullscreenElement || document.webkitFullscreenElement) return true;
+    if (/\b(ws-open|hw-fs-body|menu-lock)\b/.test(b.className) || b.style.overflow === 'hidden') return true;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+    return Array.prototype.some.call(document.querySelectorAll('.modal, .ra-back, .ig-viewer, .hw-btns .hw-btn'), shown);
+  }
+
+  var CSS =
+    'html.pv-lock{overflow:hidden}' +
+    '.pv{--pv-ctl:136px;position:fixed;inset:0;z-index:8000;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(17,17,17,.78);font-family:inherit;word-break:keep-all}' +
+    '.pv:focus{outline:0}.pv.has-link{--pv-ctl:192px}.pv *{box-sizing:border-box}.pv [hidden]{display:none!important}' +
+    '.pv-box{width:min(100%,400px,calc((100vh - var(--pv-ctl))*9/16));width:min(100%,400px,calc((100dvh - var(--pv-ctl))*9/16));min-width:min(100%,232px);background:#111;color:#fff;border-radius:2px;overflow:hidden}' +
+    '.pv-stage{position:relative;aspect-ratio:9/16;max-height:calc(100vh - var(--pv-ctl));max-height:calc(100dvh - var(--pv-ctl));width:100%;background:#000}' +
+    '.pv-stage video{display:block;width:100%;height:100%;object-fit:contain}' +
+    '.pv-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-height:52px;padding:0 26px;border:0;border-radius:2px;background:#fff;color:#111;font:inherit;font-size:1rem;font-weight:700;cursor:pointer}' +
+    '.pv-row{display:flex;gap:8px;padding:10px 10px 0}' +
+    '.pv-btn{flex:1 1 0;display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 8px;border:1px solid #fff;border-radius:2px;background:transparent;color:#fff;font:inherit;font-size:.96rem;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap}' +
+    '.pv-btn.on,.pv a.pv-btn{background:#fff;color:#111}' +
+    '.pv-never{display:block;width:100%;min-height:44px;border:0;background:none;color:#D9D8D5;font:inherit;font-size:.86rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
+    '.pv button:focus-visible,.pv a:focus-visible{outline:3px solid #E9B44C;outline-offset:-3px}';
+
+  var still = false;      // 움직임 줄이기 · 데이터 절약: 저절로 틀지 않고 표지와 「재생」만
+  try { still = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator.connection && navigator.connection.saveData); } catch (e) { }
+
+  function prepare() {
+    var v = document.createElement('video'), img = new Image(), t0 = Date.now(), dead = false, poster = false, meta = false, box = null, back = null;
+    v.muted = true; v.defaultMuted = true; v.playsInline = true;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    v.setAttribute('aria-label', SET.title);
+    v.preload = still ? 'metadata' : 'auto';
+    v.addEventListener('loadedmetadata', function () { meta = true; });
+    v.addEventListener('error', function () { dead = true; if (box) close(null); });      // 띄운 뒤 끊겨도 빈 창을 남기지 않는다(본 것으로 치지 않는다)
+    img.onload = function () { poster = true; };
+    img.onerror = function () { dead = true; };
+    img.src = SET.poster; v.poster = SET.poster; v.src = SET.video; v.load();
+
+    var tm = setInterval(function () {
+      if (dead || seen()) { clearInterval(tm); v.removeAttribute('src'); return; }
+      if (poster && meta && !busy()) { clearInterval(tm); open(); return; }
+      if (Date.now() - t0 > WAIT) { clearInterval(tm); v.removeAttribute('src'); v.load(); }
+    }, 250);
+
+    function open() {
+      var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+      back = document.activeElement;
+      box = document.createElement('div'); box.className = 'pv';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', SET.title);
+      box.innerHTML = '<div class="pv-box"><div class="pv-stage"><button type="button" class="pv-play" hidden>재생</button></div>' +
+        '<div class="pv-row"><button type="button" class="pv-btn on pv-sound">소리 켜기</button><button type="button" class="pv-btn pv-close">닫기</button></div>' +
+        '<div class="pv-row pv-more" hidden><a class="pv-btn"></a></div>' +
+        '<button type="button" class="pv-never">다시 보지 않기</button></div>';
+      var stage = box.querySelector('.pv-stage'), play = box.querySelector('.pv-play'), sound = box.querySelector('.pv-sound'), first = true;
+      stage.insertBefore(v, play);
+      if (SET.link) { var a = box.querySelector('.pv-more a'); a.href = SET.link; a.textContent = SET.linkText; a.addEventListener('click', function () { remember(false); }); box.querySelector('.pv-more').hidden = false; box.classList.add('has-link'); }
+
+      function label() { sound.textContent = v.muted ? '소리 켜기' : '소리 끄기'; sound.classList.toggle('on', v.muted); }
+      function start() { var p = v.play(); if (p && p.catch) p.catch(function () { if (v.paused) { play.textContent = '재생'; play.hidden = false; } }); }
+      v.addEventListener('playing', function () { play.hidden = true; });
+      v.addEventListener('ended', function () { play.textContent = '다시 보기'; play.hidden = false; });
+      play.addEventListener('click', function () { play.hidden = true; if (v.ended) v.currentTime = 0; start(); });
+      sound.addEventListener('click', function () {
+        v.muted = !v.muted; label();
+        if (v.muted) return;
+        if (first && v.currentTime < 15) v.currentTime = 0;      // 앞부분에서 처음 소리를 켜면 처음부터 들려준다
+        first = false;
+        if (v.paused) { play.hidden = true; start(); }
+      });
+      box.querySelector('.pv-close').addEventListener('click', function () { close(false); });
+      box.querySelector('.pv-never').addEventListener('click', function () { close(true); });
+      box.addEventListener('click', function (e) { if (e.target === box) close(false); });
+      document.addEventListener('keydown', keys, true);
+      document.addEventListener('visibilitychange', hide);
+      document.documentElement.classList.add('pv-lock');
+      document.body.appendChild(box);
+      box.tabIndex = -1; box.focus({ preventScroll: true });
+      if (still) play.hidden = false; else start();
+    }
+    var paused = false;
+    function hide() {      // 다른 앱 · 탭으로 가면 멈추고 돌아오면 잇는다
+      if (document.hidden) { paused = !v.paused; v.pause(); } else if (paused) { paused = false; v.play().catch(function () { box.querySelector('.pv-play').hidden = false; }); }
+    }
+    function keys(e) {
+      if (e.key === 'Escape') { e.stopPropagation(); close(false); return; }
+      if (e.key !== 'Tab') return;
+      var f = Array.prototype.filter.call(box.querySelectorAll('button, a[href]'), shown), i = f.indexOf(document.activeElement);
+      e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    }
+    function close(never) {      // never: null = 오류로 닫음(기억하지 않음)
+      if (!box) return;
+      if (never !== null) remember(never);
+      document.removeEventListener('keydown', keys, true);
+      document.removeEventListener('visibilitychange', hide);
+      document.documentElement.classList.remove('pv-lock');
+      box.remove(); box = null;
+      v.pause(); v.removeAttribute('src'); v.load();      // 내려받기도 그친다
+      if (back && back.focus && back !== document.body) back.focus({ preventScroll: true });
+    }
+  }
+  if (document.readyState === 'complete') prepare(); else window.addEventListener('load', prepare);
+})();
