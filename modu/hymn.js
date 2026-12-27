@@ -152,7 +152,7 @@ var HYMN = (function(){
     $('hyIndex').hidden = false;
     paintIndex($('hyIn').value);
     $('hyBody').scrollTop = 0;
-    try{ if(/^#(hymn|ccm|joy|wr)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    try{ if(/^#(hymn|ccm|joy|wr)=/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); }catch(e){}
   }
   function paintIndex(q){
     var r = search(q), box = $('hyIndex');
@@ -184,7 +184,7 @@ var HYMN = (function(){
     $('hyPrev').disabled = no <= 1; $('hyNext').disabled = no >= MAX;
     if($('hyMr')){ if(window.HymnMR) window.HymnMR.sync(B.hash === 'hymn' ? no : 0, $('hyMr')); else $('hyMr').hidden = true; }   /* 새찬송가만 MR 이 있다 (2026-11-12) */
     try{ localStorage.setItem('modu.' + B.hash + '.last', String(no)); }catch(e){}
-    try{ if(/^#(hymn|ccm|joy|wr)=/.test(location.hash) || location.hash === '') history.replaceState(null, '', location.pathname + location.search + '#' + B.hash + '=' + no); }catch(e){}
+    try{ if(/^#(hymn|ccm|joy|wr)=/.test(location.hash) || location.hash === '') history.replaceState(history.state, '', location.pathname + location.search + '#' + B.hash + '=' + no); }catch(e){}
   }
   function open(no, bk){
     var m = $('hymnModal'); if(!m) return;
@@ -199,7 +199,7 @@ var HYMN = (function(){
     if(window.HymnMR) window.HymnMR.stop();
     var m = $('hymnModal'); if(!m || m.hidden) return;
     m.hidden = true; document.body.classList.remove('modal-open'); document.body.classList.remove('hy-open');
-    try{ if(/^#(hymn|ccm|joy|wr)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    try{ if(/^#(hymn|ccm|joy|wr)=/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); }catch(e){}
   }
   /* 배율은 '화면에 맞춘 크기'를 1로 센다. 맞춤(1배)은 높이에 맞춰 폭이 좁게 그려질 수 있으므로,
      그 폭 비율(fitRatio)에 배율을 곱해야 손가락을 벌리는 만큼만 이어서 커진다 (2026-09-28: 전에는 1.01배에서 폭 100%로 뛰어 극단적으로 움직였다) */

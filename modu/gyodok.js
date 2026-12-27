@@ -37,7 +37,7 @@ var GYODOK_VIEW = (function(){
     $('gdIndex').hidden = false;
     paintIndex($('gdIn').value);
     $('gdBody').scrollTop = 0;
-    try{ if(location.hash.indexOf('#gyodok=') === 0) history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    try{ if(location.hash.indexOf('#gyodok=') === 0) history.replaceState(history.state, '', location.pathname + location.search); }catch(e){}
   }
   function paintIndex(q){
     var r = search(q), box = $('gdIndex');
@@ -74,7 +74,7 @@ var GYODOK_VIEW = (function(){
     $('gdBody').scrollTop = 0;
     $('gdPrev').disabled = no <= 1; $('gdNext').disabled = no >= MAX;
     try{ localStorage.setItem('modu.gyodok.last', String(no)); }catch(e){}
-    try{ if(location.hash.indexOf('#gyodok=') === 0 || location.hash === '') history.replaceState(null, '', location.pathname + location.search + '#gyodok=' + no); }catch(e){}
+    try{ if(location.hash.indexOf('#gyodok=') === 0 || location.hash === '') history.replaceState(history.state, '', location.pathname + location.search + '#gyodok=' + no); }catch(e){}
   }
   function open(no){
     var m = $('gdModal'); if(!m) return;
@@ -86,7 +86,7 @@ var GYODOK_VIEW = (function(){
   function close(){
     var m = $('gdModal'); if(!m || m.hidden) return;
     m.hidden = true; document.body.classList.remove('modal-open'); document.body.classList.remove('hy-open');
-    try{ if(location.hash.indexOf('#gyodok=') === 0) history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    try{ if(location.hash.indexOf('#gyodok=') === 0) history.replaceState(history.state, '', location.pathname + location.search); }catch(e){}
   }
   function setSize(s){
     size = s; $('gdText').style.fontSize = (s * 100) + '%';

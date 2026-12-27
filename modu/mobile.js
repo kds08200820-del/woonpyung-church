@@ -488,26 +488,63 @@
   }
 
   /* ── 뒤로 단추: 창이 열려 있으면 닫고, 아니면 앞 화면으로 ── */
-  /* 뒤로 단추가 앱 밖(홈페이지)으로 나가지 않도록 가짜 기록 한 칸을 둔다.
-     단, 켤 때 미리 넣으면 안 된다 — Safari·Chrome 은 사용자 조작 없이 넣은 기록을 뒤로 단추에서 건너뛰어(Safari 는 앞 문서까지 되돌아간다)
-     아이패드에서 지도 창을 열고 뒤로를 누르면 홈페이지로 나갔다. 그래서 사용자가 화면을 누르는 순간(조작이 인정되는 사건 안에서) 넣고,
-     뒤로로 그 칸이 빠지면 다음 누름에 다시 넣는다 */
+  /* 뒤로 단추 순서: 열린 창 닫기 → 앞 화면(본문) → 교회 홈페이지 (2026-12-27 담임목사 요청: 휴대폰에서 뒤로를 누르면 바탕 화면으로 나갔다)
+     · 기록을 두 칸으로 쓴다: 바닥 칸 { moduBase } 위에 가짜 칸 { modu }. 뒤로를 누르면 바닥 칸으로 내려오고, 그때 한 단계 물러난 뒤
+       다시 가짜 칸으로 올라간다. 물러날 것이 없으면 홈페이지로 간다
+     · 가짜 칸은 브라우저가 '사용자 조작'으로 치는 순간에만 넣는다. 조작 없이 넣은 칸은 Safari·Chrome 이 뒤로 단추에서 건너뛴다.
+       손가락을 대는 순간(pointerdown)과 밀어 넘기기는 조작이 아니고, 톡 누르고 떼는 순간(touchend)은 조작이다 */
+  var framed = window.parent !== window || /[?&]mini=1/.test(location.search);      /* 설교 작성기 안의 성경 칸 — 홈페이지로 보내지 않는다 */
+  var from = '';                                                                    /* 홈페이지에서 들어왔으면 그 주소 */
+  try{ var ru = new URL(document.referrer); if(ru.origin === location.origin && ru.pathname.indexOf('/modu/') !== 0) from = ru.href; }catch(e){}
   function armed(){ var st = history.state; return !!(st && st.modu); }
-  function trap(e){ if(armed() || (e && e.isTrusted === false)) return; try{ history.pushState({ modu:1 }, ''); }catch(err){} }   /* 프로그램이 만든 사건(가짜 Escape 등)은 조작이 아니다 */
-  ['pointerdown', 'touchend', 'keydown'].forEach(function(t){ document.addEventListener(t, trap, { capture:true, passive:true }); });
+  function trap(e){
+    if(framed || armed() || (e && e.isTrusted === false)) return;                   /* 프로그램이 만든 사건(가짜 Escape 등)은 조작이 아니다 */
+    if(e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+    if(navigator.userActivation && !navigator.userActivation.isActive) return;
+    try{ history.replaceState({ moduBase:1 }, ''); history.pushState({ modu:1 }, ''); unwatch(); }catch(err){}
+  }
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function(t){ document.addEventListener(t, trap, { capture:true, passive:true }); });
+  /* 홈페이지로: 홈페이지에서 왔으면 보던 화면으로 되돌아가고, 바로 열었거나(설치한 앱·주소) 새 창이면 홈페이지를 연다 */
+  function goHome(){
+    if(!from){ location.replace('../home.html'); return; }
+    var t = setTimeout(function(){ location.replace(from); }, 1200);                /* 되돌아갈 칸이 없는 새 창 */
+    window.addEventListener('pagehide', function(){ clearTimeout(t); }, { once:true });
+    history.back();
+  }
+  /* 한 단계 물러난다. 물러날 것이 없으면 false */
+  function stepBack(){
+    if(window.HYMN && HYMN.isOpen()){ HYMN.back(); return true; }                   /* 찬송가·교독문: 한 단계씩 뒤로 */
+    if(window.GYODOK_VIEW && GYODOK_VIEW.isOpen()){ GYODOK_VIEW.back(); return true; }
+    if(pick && !pick.hidden){ closePick(); return true; }
+    if(more && !more.hidden){ closeMore(); return true; }
+    if(S.showNav && narrow.matches && $('booknav').getClientRects().length){ toggleNav(); return true; }
+    var esc1 = function(){ document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true })); return true; };
+    var mp = $('menupop'); if(mp && !mp.hidden) return esc1();
+    if(wb && wb.classList.contains('mo-on')){ wb.classList.remove('mo-on'); return true; }
+    if(document.querySelector('.cmenu')){ if(window.APP && APP.closeCMenu) APP.closeCMenu(); return true; }
+    var upd = document.querySelector('.upd-ov'); if(upd && !upd.hidden) return esc1();
+    if(anyPopupOpen && anyPopupOpen()) return esc1();
+    return !!(goBackToRead && goBackToRead());
+  }
   window.addEventListener('popstate', function(){
-    if(window.HYMN && HYMN.isOpen()){ HYMN.back(); return; }                 /* 찬송가·교독문: 한 단계씩 뒤로 */
-    if(window.GYODOK_VIEW && GYODOK_VIEW.isOpen()){ GYODOK_VIEW.back(); return; }
-    if(pick && !pick.hidden){ closePick(); return; }
-    if(more && !more.hidden){ closeMore(); return; }
-    if(S.showNav && narrow.matches){ toggleNav(); return; }
-    var mp = $('menupop'); if(mp && !mp.hidden){ document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true })); return; }
-    if(wb && wb.classList.contains('mo-on')){ wb.classList.remove('mo-on'); return; }
-    if(document.querySelector('.cmenu')){ if(window.APP && APP.closeCMenu) APP.closeCMenu(); return; }
-    var upd = document.querySelector('.upd-ov'); if(upd && !upd.hidden){ document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true })); return; }
-    if(anyPopupOpen && anyPopupOpen()){ document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true })); return; }
-    if(goBackToRead) goBackToRead();
+    var st = history.state;
+    if(st && st.modu){                                                              /* 다시 가짜 칸으로 올라왔다 — 그 칸에 남은 #hymn= 이 닫은 악보를 또 열지 않게 지운다 */
+      if(location.hash) try{ history.replaceState(st, '', location.pathname + location.search); }catch(e){}
+      return;
+    }
+    if(framed){ stepBack(); return; }
+    if(!st || !st.moduBase) return;                                                 /* 주소의 #… 만 바뀐 것 */
+    if(stepBack()) history.forward(); else goHome();
   });
+  /* 안드로이드에서 바로 연 앱: 한 번도 누르지 않고 밀어 읽기만 했으면 가짜 칸이 없어 뒤로가 곧 바탕 화면이다 → 뒤로 신호를 직접 받는다 */
+  var watcher = null;
+  function unwatch(){ if(watcher){ var w = watcher; watcher = null; w.destroy(); } }
+  function watch(){
+    if(watcher || from || framed || armed() || !window.CloseWatcher || !/Android/.test(navigator.userAgent)) return;
+    try{ watcher = new CloseWatcher(); }catch(e){ return; }
+    watcher.onclose = function(){ watcher = null; if(stepBack()) watch(); else goHome(); };
+  }
+  watch();
 
   /* ── 홈 화면에 설치: 안드로이드는 설치 창을 바로 띄우고, 아이폰은 방법을 안내한다. 설치된 앱도 켤 때마다 로그인·정회원 확인을 거친다 ── */
   var deferred = null, standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
