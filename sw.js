@@ -2,7 +2,7 @@
    HTML/CSS/JS는 브라우저 HTTP 캐시까지 우회(no-store)해 항상 새로 받습니다.
    (업데이트 후 옛 화면이 남는 캐시 문제 방지)
    SW_VERSION: 이 값을 바꾸면 브라우저가 서비스워커를 새로 설치→모든 캐시 삭제→즉시 적용. */
-const SW_VERSION = "20260705-archive-xlsx";
+const SW_VERSION = "20261227-redirect";
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (e) => {
@@ -67,7 +67,10 @@ self.addEventListener("fetch", (e) => {
 
   if (freshNeeded) {
     e.respondWith(
-      fetch(e.request.url, { cache: "no-store" }).catch(() => caches.match(e.request))
+      fetch(e.request.url, { cache: "no-store" })
+        // 서버가 다른 주소로 넘긴(301) 페이지를 그대로 돌려주면 브라우저가 "사이트에 연결할 수 없음"으로 막는다 → 넘김으로 돌려준다
+        .then((r) => (r.redirected && e.request.mode === "navigate" ? Response.redirect(r.url, 302) : r))
+        .catch(() => caches.match(e.request))
     );
   } else {
     e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
