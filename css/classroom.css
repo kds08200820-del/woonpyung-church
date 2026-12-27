@@ -252,8 +252,7 @@
 
 /* ════════ 제자훈련 양육반 (js/disciple.js · 2026-11-11 담임목사 지시) — 접두사 dc- ════════ */
 /* 강의실 첫 화면: 문답 교육 / 제자훈련 두 칸으로 나눔(2026-11-11) */
-.cr-sect + .cr-sect { margin-top: 44px; }
-.cr-sect[hidden] + .cr-sect { margin-top: 0; }   /* 양육반 칸(맨 위)이 안 보이는 분은 문답 교육이 바로 맨 위 (2026-11-12) */
+.cr-sect:not([hidden]) ~ .cr-sect { margin-top: 44px; }   /* 양육반 · QT 학교 칸이 안 보이는 분은 문답 교육이 바로 맨 위 */
 .cr-sect-head { margin: 0 0 16px; padding: 14px 0 0; border-top: 3px solid #111; }
 .cr-sect-eye { margin: 0 0 4px; font-size: .76rem; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
 .cr-sect-head h2 { margin: 0 0 6px; font-size: 1.4rem; line-height: 1.35; }
@@ -536,3 +535,36 @@ video.dcs-fit { background: #000; }
 .dcs-toc em.is-now { background: #C9524A; color: #fff; }
 @media (max-width: 560px) { .dcs-mark { padding: 0 12px; font-size: .82rem; } .dcs-nav { gap: 8px; } .dcs-prog { min-width: 24px; } }
 @media (max-width: 560px) { .dcs-slide { padding: 18px 16px 24px; } .dcs-title { font-size: .86rem; } .dcs-stopbtn { padding: 0 10px; font-size: .8rem; } }
+
+/* ── QT 학교(js/qt-school.js) — 2026-12-27 ── */
+.qts-top { display: flex; justify-content: space-between; align-items: center; min-height: 34px; margin-bottom: 10px; }
+.qts-apply { margin: 18px 0 0; }
+.qts-prog { margin: 18px 0 0; }
+.qts-prog .cr-btn { margin-top: 14px; }
+.qts-week { margin-top: 28px; }
+.qts-week h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--accent); }
+.qts-week ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 2px; background: #fff; }
+.qts-week li + li { border-top: 1px solid var(--line); }
+.qts-week li > a, .qts-week li > div { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 9px 14px; box-sizing: border-box; color: var(--ink); text-decoration: none; }
+.qts-week li > a:hover { background: var(--paper-alt); }
+.qts-week .n { flex: 0 0 1.8em; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.qts-week .t { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.qts-week .t b { display: block; font-weight: 600; }
+.qts-week .t small { display: block; margin-top: 2px; font-size: .82rem; line-height: 1.5; color: var(--muted); }
+.qts-week .s { flex: none; font-size: .8rem; color: var(--muted); }
+.qts-week .is-done .s { color: #5E7A55; font-weight: 700; }
+.qts-week .is-off .t b { font-weight: 400; color: var(--muted); }
+.qts-video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 18px; background: #111; border-radius: 2px; }
+.qts-quiz { margin-top: 24px; }
+.qts-quiz h3 { margin: 0 0 8px; font-size: 1rem; color: var(--accent); }
+.qts-quiz .cr-opt.is-right { border-color: #5E7A55; background: #F1F6EF; opacity: 1; }
+.qts-quiz .cr-opt.is-wrong { border-color: #A33A2A; background: #FBEDE4; }
+.qts-res { margin-top: 14px; line-height: 1.7; word-break: keep-all; }
+.qts-msg { margin: 10px 0 0; font-size: .88rem; color: #A33A2A; }
+.qts-msg:empty { display: none; }
+.qts-set label { display: flex; align-items: center; gap: 9px; min-height: 40px; }
+.qts-pick { position: relative; margin-top: 12px; }
+.qts-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.qts-pick:focus-within { outline: 3px solid rgba(17,17,17,.45); outline-offset: 2px; }
+.qts-log { list-style: none; margin: 12px 0 0; padding: 0; font-size: .88rem; line-height: 1.8; }
+.qts-log .is-bad { color: #A33A2A; }

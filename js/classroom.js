@@ -10,7 +10,7 @@
  *  · 재시험(2026-10-26 담임목사): 70점에 못 미치면 새 문제로 다시 본다. 앞선 응시 기록은 지우지 않고(서버 edu_exam_results 에 한 줄씩)
  *    '응시 기록'으로 보여 주며 회차마다 시험지를 다시 볼 수 있다. 통과한 과정은 다시 보지 않는다(하루 10번까지 — 서버가 센다)
  */
-console.log('[classroom.js] v20261111dc2');
+console.log('[classroom.js] v20261227qt1');
 
 (function () {
   var C = window.WPC_CATECHISM;
@@ -189,6 +189,7 @@ console.log('[classroom.js] v20261111dc2');
   function route() {
     var h = decodeURIComponent((location.hash || '').replace(/^#\/?/, '')), p = h.split('/');
     if (p[0] === 'disciple') return { disc: p.slice(1), cid: null, step: '' };   // 제자훈련 양육반 — js/disciple.js
+    if (p[0] === 'qt') return { qt: p.slice(1), cid: null, step: '' };             // QT 학교 — js/qt-school.js
     var cid = C.courses[p[0]] ? p[0] : null;
     return { cid: cid, step: cid ? (p[1] || '') : '' };
   }
@@ -201,7 +202,7 @@ console.log('[classroom.js] v20261111dc2');
   function toTop() {
     var y = 0, h = document.getElementById('header');
     var rt = route();
-    if (rt.cid || (rt.disc && rt.disc.length)) y = Math.max(0, root.getBoundingClientRect().top + window.pageYOffset - (h ? h.offsetHeight : 0) - 12);
+    if (rt.cid || rt.qt || (rt.disc && rt.disc.length)) y = Math.max(0, root.getBoundingClientRect().top + window.pageYOffset - (h ? h.offsetHeight : 0) - 12);
     try { window.scrollTo({ top: y, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y); }
   }
   window.addEventListener('hashchange', function () { render(); toTop(); });
@@ -211,6 +212,7 @@ console.log('[classroom.js] v20261111dc2');
   function render() {
     var r = route();
     if (r.disc) { if (window.WPCDisciple) return window.WPCDisciple.render(r.disc, DCTX); return go('#', true); }
+    if (r.qt) { if (window.WPCQtSchool) return window.WPCQtSchool.render(r.qt, DCTX); return go('#', true); }
     if (!r.cid) return renderHome();
     if (!S) return renderNeedLogin(r.cid);
     if (!r.step) return go('#' + r.cid + '/' + firstTodo(r.cid), true);
@@ -229,6 +231,7 @@ console.log('[classroom.js] v20261111dc2');
   function renderHome() {
     var html = '<div class="cr-wrap is-home">' +
       '<section class="cr-sect is-disc" id="crDisc" aria-label="제자훈련 양육반" hidden></section>' +
+      '<section class="cr-sect" id="crQt" aria-label="QT 학교" hidden></section>' +
       '<section class="cr-sect" aria-labelledby="crSecQ"><header class="cr-sect-head"><p class="cr-sect-eye">문답 교육</p>' +
       '<h2 id="crSecQ">학습 · 세례(입교) · 유아세례</h2></header>' +
       // (2026-11-12 담임목사 "설명하려 하지 말 것") '이렇게 진행됩니다' 안내 칸·설명 문단은 두지 않는다
@@ -242,6 +245,7 @@ console.log('[classroom.js] v20261111dc2');
     bindLogin();
     // 양육반: 등록된 분(수강생·인도자)과 관리자에게만 — 서버에서 내 반을 확인한 뒤에 채운다
     if (S && window.WPCDisciple && window.WPCDisciple.mount) window.WPCDisciple.mount(root.querySelector('#crDisc'), DCTX);
+    if (window.WPCQtSchool) window.WPCQtSchool.mount(root.querySelector('#crQt'), DCTX);
   }
   function courseCard(cid) {
     var c = C.courses[cid], p = pct(cid), pass = passedOf(cid), started = doneOf(cid).length > 0;
