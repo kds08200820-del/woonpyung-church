@@ -233,8 +233,11 @@
           (music.now.length ? '' : '<p style="' + SUB + 'margin:4px 0">저장된 반주곡이 아직 없습니다.</p>') +
           music.now.map(function (x, i) {
             var next = music.later.filter(function (y) { return y.label === x.label && y.slot === x.slot; });
-            return '<div style="' + LINE + '"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>' + esc(x.label) + (x.slot > 1 ? ' ' + x.slot : '') + '</b> ' + (songsHTML(x) || '<span style="' + SUB + '">곡 없음</span>') +
-              ((x.memo != null ? x.memo : x.detail) ? '<div style="' + SUB + '">' + esc(x.memo != null ? x.memo : x.detail) + '</div>' : '') + next.map(function (y) { return '<div style="' + SUB + '">' + md(y.day) + '부터 ' + songsHTML(y) + '</div>'; }).join('') +
+            var memo = x.memo != null ? x.memo : x.detail, now = songsHTML(x) || '<span style="' + SUB + '">곡 없음</span>';
+            /* 다음 주일부터로 바꾼 곡이 있으면 새 곡을 먼저 — 옛 곡이 앞에 남아 바뀌지 않은 것으로 보였다(2026-12-27) */
+            return '<div style="' + LINE + '"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>' + esc(x.label) + (x.slot > 1 ? ' ' + x.slot : '') + '</b> ' + (next.length
+              ? next.map(function (y) { return '<div><b>' + md(y.day) + '부터 새 곡</b> ' + songsHTML(y) + (y.memo ? ' <span style="' + SUB + '">' + esc(y.memo) + '</span>' : '') + '</div>'; }).join('') + '<div style="' + SUB + '">그 전까지는 지금 곡 ' + now + (memo ? ' · ' + esc(memo) : '') + '</div>'
+              : now + (memo ? '<div style="' + SUB + '">' + esc(memo) + '</div>' : '')) +
               '</div><button type="button" class="btn btn-line" data-ac="' + i + '" style="' + BTN + '">바꾸기</button></div><div class="sv-mform"></div></div>';
           }).join('') +
           music.later.filter(function (y) { return !music.now.some(function (x) { return x.label === y.label && x.slot === y.slot; }); }).map(function (y) { return '<div style="' + LINE + '"><b>' + esc(y.label) + '</b> ' + songsHTML(y) + '<div style="' + SUB + '">' + md(y.day) + '부터</div></div>'; }).join('') +
@@ -245,7 +248,7 @@
     /* 곡 고르기 — 모두의 찬양(CCM) · 새찬송가에서 찾기 + 악보 올리기(곡명 필수). o: {kind, day, days?, label?, slot?, cur, max, memo?} */
     function musicForm(box, o) {
       if (box.innerHTML) { box.innerHTML = ''; return; }
-      var F = { items: (o.cur && o.cur.items || []).slice(), images: (o.cur && o.cur.images || []).slice(), book: 'c', up: 0 };
+      var F = { items: (o.cur && o.cur.items || []).slice(), images: (o.cur && o.cur.images || []).slice(), old: (o.cur && o.cur.images || []).slice(), out: [], book: 'c', up: 0 };
       if (F.items[0]) F.book = F.items[0].b === 'h' ? 'h' : 'c';
       box.innerHTML = '<div style="' + BOX + '"><div class="mf-sel" style="font-size:.92rem;margin-bottom:8px"></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn mf-book" data-b="c" style="' + BTN + '">모두의 찬양 · CCM</button><button type="button" class="btn mf-book" data-b="h" style="' + BTN + '">찬송가</button>' +
@@ -255,14 +258,16 @@
         '<div class="mf-files" style="font-size:.86rem;margin-top:6px"></div><label class="mf-tl" style="display:block;margin-top:8px;font-size:.84rem">올린 악보의 곡명 (꼭 적어 주세요)<input type="text" class="mf-title" maxlength="80" value="' + esc(o.cur && o.cur.title || '') + '" style="' + FIELD + 'display:block;width:100%;margin-top:4px"></label>' +
         (o.listen ? '<label style="display:block;margin-top:10px;font-size:.84rem">듣기 링크 (선택, 유튜브 주소 등 — 성가대원이 눌러 듣습니다)<input type="url" class="mf-listen" maxlength="500" placeholder="https://" value="' + esc(o.cur && o.cur.listen || '') + '" style="' + FIELD + 'display:block;width:100%;margin-top:4px"></label>' : '') +
         (o.memo ? '<label style="display:block;margin-top:10px;font-size:.84rem">메모 (선택)<input type="text" class="mf-memo" maxlength="100" placeholder="예: 전주 4마디, 2절까지" value="' + esc(o.cur ? (o.cur.memo != null ? o.cur.memo : o.cur.detail || '') : '') + '" style="' + FIELD + 'display:block;width:100%;margin-top:4px"></label>' : '') +
-        (o.days ? '<label style="display:block;margin-top:10px;font-size:.84rem">언제부터<select class="mf-day" style="' + FIELD + 'display:block;margin-top:4px">' + o.days.map(function (d) { return '<option value="' + d + '">' + md(d) + ' 주일부터</option>'; }).join('') + '</select></label>' : '') +
+        (o.days ? '<label style="display:block;margin-top:10px;font-size:.84rem">언제부터<select class="mf-day" style="' + FIELD + 'display:block;margin-top:4px">' + o.days.map(function (d) { return '<option value="' + d + '"' + (d === o.from ? ' selected' : '') + '>' + md(d) + ' 주일부터</option>'; }).join('') + '</select></label>' : '') +
         '<div style="margin-top:12px"><button type="button" class="btn btn-solid mf-save" style="' + BTN + '">저장</button> <span class="mf-err" role="status" style="font-size:.84rem;color:#A33A2A"></span></div></div>';
       function $(s) { return box.querySelector(s); }
       function err(t) { $('.mf-err').textContent = t || ''; }
       function same(a, b) { return a.b === b.b && Number(a.n) === Number(b.n); }
       function paint() {
         $('.mf-sel').innerHTML = F.items.length ? '고른 곡: ' + F.items.map(function (x, i) { return '<b>' + esc(songLabel(x)) + '</b> <button type="button" class="btn btn-line" data-rm="' + i + '" aria-label="' + esc(songTitle(x)) + ' 빼기" style="padding:1px 8px;font-size:.8rem">빼기</button>'; }).join(' ') : '아래에서 곡을 눌러 고르세요.' + (o.max > 1 ? ' ' + o.max + '곡까지 고를 수 있습니다.' : '');
-        $('.mf-files').innerHTML = F.images.map(function (u, i) { return '<span style="margin-right:12px"><a href="' + esc(u) + '" target="_blank" rel="noopener">악보 ' + (i + 1) + '</a> <button type="button" class="btn btn-line" data-rmf="' + i + '" aria-label="악보 ' + (i + 1) + ' 빼기" style="padding:1px 8px;font-size:.8rem">빼기</button></span>'; }).join('') + (F.up ? '올리는 중… (' + F.up + ')' : '');
+        $('.mf-files').innerHTML = F.images.map(function (u, i) { return '<span style="margin-right:12px"><a href="' + esc(u) + '" target="_blank" rel="noopener">악보 ' + (i + 1) + '</a> <button type="button" class="btn btn-line" data-rmf="' + i + '" aria-label="악보 ' + (i + 1) + ' 빼기" style="padding:1px 8px;font-size:.8rem">빼기</button></span>'; }).join('') + (F.up ? '올리는 중… (' + F.up + ')' : '') +
+          (F.out.length ? '<div style="' + SUB + 'margin-top:4px">먼저 있던 악보 ' + F.out.length + '장은 새 악보로 바꿨습니다. <button type="button" class="btn btn-line mf-back" style="padding:1px 8px;font-size:.8rem">함께 쓰기</button></div>' : '');
+        if ($('.mf-back')) $('.mf-back').onclick = function () { F.images = F.out.concat(F.images); F.out = []; F.old = []; paint(); };
         $('.mf-tl').hidden = !F.images.length && !F.up; $('.mf-tl').style.display = $('.mf-tl').hidden ? 'none' : 'block';
         each2(box, '[data-rm]', function (b) { b.onclick = function () { F.items.splice(+b.dataset.rm, 1); paint(); list(); }; });
         each2(box, '[data-rmf]', function (b) { b.onclick = function () { F.images.splice(+b.dataset.rmf, 1); paint(); }; });
@@ -293,7 +298,11 @@
         F.up += fs.length; paint();
         fs.reduce(function (p, f) {
           return p.then(function () { return ChurchUpload.upload(f, { folder: o.kind === 'accomp' ? 'worship/accomp' : 'worship/songs', compress: false }); })
-            .then(function (r) { F.images.push(r.url); }, function (e) { err('「' + f.name + '」 올리기 실패: ' + errText(e)); }).then(function () { F.up--; if (box.contains(inp)) paint(); });
+            .then(function (r) {
+              /* 새 악보를 올리면 불러온 옛 악보는 뺀다 — 옛 악보 뒤에 붙어 함께 저장되었다(2026-12-27) */
+              if (F.old.length) { F.out = F.images.filter(function (u) { return F.old.indexOf(u) >= 0; }); F.images = F.images.filter(function (u) { return F.old.indexOf(u) < 0; }); F.old = []; }
+              F.images.push(r.url);
+            }, function (e) { err('「' + f.name + '」 올리기 실패: ' + errText(e)); }).then(function () { F.up--; if (box.contains(inp)) paint(); });
         }, Promise.resolve());
       };
       $('.mf-save').onclick = function () {
@@ -318,7 +327,7 @@
       var sundaysAhead = []; for (var i = 0; i < 12; i++) { var d = at(music.sunday || music.today); d.setDate(d.getDate() + i * 7); sundaysAhead.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)); }
       each('[data-an]', function (b) { b.onclick = function () { var d = music.days.filter(function (x) { return x.day === b.dataset.an; })[0]; musicForm(formOf(b), { kind: 'anthem', day: d.day, cur: d.song, max: 2, listen: true }); }; });
       each('[data-anclear]', function (b) { b.onclick = function () { if (confirm(md(b.dataset.anclear) + ' 성가곡을 비울까요?')) act(b, function () { return rpc('worship_music_set', { p_kind: 'anthem', p_input: { day: b.dataset.anclear, clear: true } }); }, '성가곡을 비웠습니다'); }; });
-      each('[data-ac]', function (b) { b.onclick = function () { var x = music.now[+b.dataset.ac]; musicForm(formOf(b), { kind: 'accomp', label: x.label, slot: x.slot, cur: x, max: 4, memo: true, days: sundaysAhead }); }; });
+      each('[data-ac]', function (b) { b.onclick = function () { var x = music.now[+b.dataset.ac], y = music.later.filter(function (z) { return z.label === x.label && z.slot === x.slot; })[0]; musicForm(formOf(b), { kind: 'accomp', label: x.label, slot: x.slot, cur: y || x, from: y && y.day, max: 4, memo: true, days: sundaysAhead }); }; });
       each('[data-acnew]', function (b) { b.onclick = function () { var box = el.querySelector('#svAcNew'); box.innerHTML = ''; musicForm(box, { kind: 'accomp', label: b.dataset.acnew, slot: 1, max: 4, memo: true, days: sundaysAhead }); box.firstChild.insertAdjacentHTML('afterbegin', '<div style="font-weight:700;margin-bottom:8px">' + b.dataset.acnew + '</div>'); }; });
     }
 
