@@ -6,7 +6,7 @@
  *    #qt          과정 — 수강신청 · 4주 28편 차례 · 과제 · 자료 · 수료증
  *    #qt/<편>     강의 — 영상을 끝까지 보면 퀴즈가 열린다. 맞히면 그 편을 마친다. 관리자는 공개 전에도 영상과 퀴즈를 본다
  *                 끝까지 보면 퀴즈가 나오고 NEXT_SEC 초 뒤 다음 편으로 이어진다(2026-12-27 담임목사 요청). 못 푼 퀴즈는 '퀴즈 남음'으로 남아 나중에 푼다
- *    #qt/task/<주> 과제 내기
+ *    #qt/task/<주> 과제 내기 — 인쇄한 교재의 QR(k-logos.com/qt/1~4 → qt/<주>/index.html)이 여기로 온다. 기수는 그 사람의 지금 기수
  *    #qt/preview  교재 미리보기(로그인 없이) — images/qt/book-01~11.webp. 교재 전체 PDF 는 공개 저장소에 두지 않는다
  *    #qt/manage   관리자 — 영상 · 퀴즈 · 자료 올리기와 공개(기수가 달라도 같이 쓴다)
  *  · 올리는 파일 이름: qt-01.mp4 · qt-01.json(제목 · 소개 · 퀴즈) · PDF 자료. 여러 개를 한꺼번에 고를 수 있다
@@ -118,9 +118,16 @@ console.log('[qt-school.js] v20261227qt5');
     X = ctx;
     var seq = ++SEQ, p = (rest && rest[0]) || '';
     if (p === 'preview') return renderPreview();
+    var tw = p === 'task' && +rest[1] >= 1 && +rest[1] <= WEEKS ? +rest[1] : 0;
+    if (!X.sess && tw) {
+      card('<h2>QT 학교 ' + tw + '주 과제</h2><p>로그인하면 과제를 올릴 수 있습니다.</p><div class="cr-acts"><button type="button" class="cr-btn" data-login>로그인</button><a class="cr-line" href="#">강의실 첫 화면</a></div>');
+      $('[data-login]').onclick = X.openLogin;
+      return;
+    }
     if (!ST) setHTML('<p class="qt-loading">불러오는 중…</p>');
     load().then(function () {
       if (seq !== SEQ) return;
+      if (tw) return ST.status === 'active' ? renderTask(tw) : noTask(tw);
       if (!ST.run && !ST.admin) {
         card('<h2>QT 학교</h2><p>지금은 신청을 받는 기수가 없습니다.' + (X.sess ? '' : ' 수강 중이면 로그인해 주십시오.') + '</p><div class="cr-acts">' + (X.sess ? '' : '<button type="button" class="cr-btn" data-login>로그인</button>') + '<a class="cr-line" href="#">강의실 첫 화면</a></div>');
         if (!X.sess) $('[data-login]').onclick = X.openLogin;
@@ -129,7 +136,6 @@ console.log('[qt-school.js] v20261227qt5');
       if (p === 'manage' && ST.admin) return renderManage();
       var l = /^\d+$/.test(p) && ST.lessons.filter(function (x) { return x.no === +p; })[0];
       if (l && ST.can) return renderLesson(l);
-      if (p === 'task' && ST.status === 'active' && +rest[1] >= 1 && +rest[1] <= WEEKS) return renderTask(+rest[1]);
       renderCourse();
     }).catch(function (e) {
       if (seq !== SEQ) return;
@@ -387,13 +393,18 @@ console.log('[qt-school.js] v20261227qt5');
   }
 
   /* ═════════════ 과제 내기 ═════════════ */
+  function noTask(w) {      // 교재의 QR 로 왔는데 수강생이 아닐 때
+    var open = ST.run && ST.run.applying && !ST.status;
+    card('<h2>QT 학교 ' + w + '주 과제</h2><p>' + (ST.status === 'pending' ? '신청을 확인하고 있습니다. 수강이 허락되면 과제를 올릴 수 있습니다.' : ST.status === 'stopped' ? '지금은 과제를 올릴 수 없습니다. 교회에 문의해 주십시오.'
+      : '수강생만 과제를 올릴 수 있습니다.' + (open ? ' 먼저 수강신청을 해 주십시오.' : ' 다른 계정으로 신청하셨다면 그 계정으로 로그인해 주십시오.')) + '</p><div class="cr-acts">' + (open ? '<a class="cr-btn" href="#qt">수강신청하기</a>' : '<a class="cr-line" href="#">강의실 첫 화면</a>') + '</div>');
+  }
   function renderTask(w) {
     var t = taskOf(w), files = t ? t.files.slice() : [], sheet = ST.files.filter(function (f) { return f.published && f.week === w; })[0], locked = !!ST.cert;
     setHTML('<div class="qts-top"><a class="cr-nav-back" href="#qt">‹ QT 학교</a></div><article class="cr-lesson"><header class="cr-l-head"><p class="cr-l-eye">' + esc(runName(ST.run)) + '</p><h2>' + w + '주 과제</h2>' +
       (t ? '<p class="cr-l-meta">' + (t.returned ? '다시 내 주십시오' : kd(t.at) + '에 냈습니다') + '</p>' : '') + '</header>' +
       (t && t.returned && t.reply ? '<p class="cr-warn">' + esc(t.reply) + '</p>' : '') +
       (sheet ? '<div class="cr-acts" style="margin-top:16px"><button type="button" class="cr-line" data-sheet>과제지 내려받기</button></div>' : '') +
-      (locked ? '' : '<p class="qts-how">과제지 첫 장의 \'마침\' 표를 찍어 올려 주세요. 한 주에 나흘 이상 하시면 됩니다.' + (w === WEEKS ? ' 4주는 D형 큐티도 함께 찍어 올려 주세요.' : '') + '</p>' +
+      (locked ? '' : '<p class="qts-how">교재 과제 첫 쪽의 \'마침\' 표를 찍어 올려 주세요. 한 주에 나흘 이상 하시면 됩니다.' + (w === WEEKS ? ' 4주는 D형 큐티도 함께 찍어 올려 주세요.' : '') + '</p>' +
         '<div class="cr-acts"><label class="cr-btn qts-pick qts-cam">사진 찍어 올리기<input type="file" accept="image/*" capture="environment"></label><label class="cr-line qts-pick">사진 · PDF 고르기<input type="file" multiple accept="image/*,.pdf"></label></div>') +
       '<div class="qts-tf"></div>' +
       '<label class="qts-field">글로 쓰기(선택)<textarea maxlength="5000" rows="4"' + (locked ? ' disabled' : '') + '>' + esc(t ? t.note : '') + '</textarea></label>' +
@@ -418,7 +429,7 @@ console.log('[qt-school.js] v20261227qt5');
     });
     send.onclick = function () {
       var note = $('textarea').value.trim();
-      if (!note && !files.length) { msg.textContent = '과제지를 찍어 올려 주십시오.'; return; }
+      if (!note && !files.length) { msg.textContent = '과제를 찍어 올려 주십시오.'; return; }
       if (files.length > 10) { msg.textContent = '파일은 10개까지 낼 수 있습니다.'; return; }
       send.disabled = true; msg.textContent = '내는 중…';
       load().then(function () {      // 로그인 토큰을 먼저 새로 받아 둔다

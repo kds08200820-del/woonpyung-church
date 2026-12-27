@@ -591,7 +591,7 @@
     sdk.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
     sdk.onload = function () {
       const auth = document.createElement("script");
-      auth.src = "js/auth.js?v=20261227au1";
+      auth.src = "js/auth.js?v=20261227qr1";
       document.body.appendChild(auth);
       // 처음 배우기(2026-12-27): 새로 만든 계정(또는 방금 로그인해 돌아온 때)만 부른다 — js/newcomer.js 가 다시 가린다
       if (!window.WPLearn && !document.getElementById("gRoot") && ((cachedUser && String(cachedUser.created_at || "") >= "2026-12-26") || (!cachedUser && /(^|[#&])access_token=/.test(location.hash)))) {
