@@ -2,7 +2,7 @@
  * 데이터는 Supabase(visitations/counsels/memos 등, 관리자 RLS)에 저장.
  * 콘솔: [affairs.js] v20260712memo
  */
-console.log('[affairs.js] v20261227qt2');
+console.log('[affairs.js] v20261227qt4');
 
 (function () {
   var root = document.getElementById('afRoot');
@@ -12953,7 +12953,7 @@ console.log('[affairs.js] v20261227qt2');
           notReady: function (e) { return /42P01|42883|PGRST20[0-9]|does not exist|schema cache|Could not find/i.test((e && e.message) || ''); } });
       };
       if (window.WPCQtSchool) return open();
-      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261227qt2'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261227qt4'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
     }
     function eduPeople(txt) { try { var a = JSON.parse(txt || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && p.name; }) : []; } catch (e) { return []; } }
     function withDisciple(cb) {

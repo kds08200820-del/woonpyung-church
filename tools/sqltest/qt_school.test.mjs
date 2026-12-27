@@ -37,6 +37,8 @@ insert into public.member_links values ('${A}', '정회원', '테스트_가|1980
 for (const f of ['member_files', 'affairs_modules', '20261022_0940_edu_extra', '20261111_1900_edu_disciple']) await db.exec(fs.readFileSync(repo + '/supabase/' + f + '.sql', 'utf8'));
 const mig = fs.readFileSync(repo + '/supabase/20261227_1000_qt_school.sql', 'utf8');
 await db.exec(mig); await db.exec(mig);
+const book = fs.readFileSync(repo + '/supabase/20261227_1800_qt_book.sql', 'utf8');
+await db.exec(book); await db.exec(book);
 ok(true, '두 번 실행');
 
 const as = async (uid, sql, params) => {
@@ -45,7 +47,7 @@ const as = async (uid, sql, params) => {
 };
 const rpc = async (uid, fn, ...args) => (await as(uid, `select public.${fn}(${args.map((_, i) => '$' + (i + 1)).join(',')}) r`, args))[0].r;
 const denied = async (uid, sql) => { try { await as(uid, sql); return false; } catch (e) { return /permission denied|row-level security/.test(e.message); } };
-const V = no => `resources/${ADMIN}/17654000000${String(no).padStart(2, '0')}-v.mp4`, P1 = `resources/${ADMIN}/1765400000099-c.pdf`;
+const V = no => `resources/${ADMIN}/17654000000${String(no).padStart(2, '0')}-v.mp4`, P1 = `resources/${ADMIN}/1765400000099-c.pdf`, P2 = `resources/${ADMIN}/1765400000098-t.pdf`;
 const info = (no, x = {}) => JSON.stringify({ id: 'qt-0' + no, ch: no, week: Math.floor((no - 1) / 7) + 1, title: '제목' + no, summary: '소개', q: '문제' + no, o: ['정답', '나', '다', '라'], ex: '풀이' + no, ...x });
 const access = (uid, keys) => rpc(uid, 'file_access', keys);
 
@@ -79,6 +81,7 @@ let s = await rpc(ADMIN, 'qts_state');
 ok(s.run === null && s.can && s.lessons.length === 2 && s.lessons[0].key === V(1) && (await access(ADMIN, [V(1)])).length === 1, '공개 전에도 관리자는 영상을 봄');
 await rpc(ADMIN, 'qts_admin_publish', 'lesson', 1, true);
 await rpc(ADMIN, 'qts_admin_file', '교재.pdf', '교재', null, P1); await rpc(ADMIN, 'qts_admin_publish', 'file', 1, true);
+await rpc(ADMIN, 'qts_admin_file', 'QT학교_1주_과제.pdf', '1주 과제', 1, P2); await rpc(ADMIN, 'qts_admin_publish', 'file', 2, true);
 
 // 4) 공지 → 신청 받기 → 허락
 ok(!(await rpc(ADMIN, 'qts_admin_run', OTHER, 'open', null, null)).ok, '다른 교육은 QT 학교로 못 엶');
@@ -90,11 +93,21 @@ s = await rpc(null, 'qts_state');
 ok(s.run.applying && s.lessons.length === 1 && s.lessons[0].key === null && s.files[0].key === null, '로그인 전: 제목만, 파일 자리 없음');
 ok((await rpc(A, 'qts_apply', RUN)).status === 'pending', '신청하면 기다림');
 s = await rpc(A, 'qts_state');
-ok(s.can === false && s.lessons[0].key === null && (await access(A, [V(1), P1])).length === 0 && !(await rpc(A, 'qts_watched', RUN, 1)).ok, '허락 전: 영상 · 자료 · 퀴즈 안 열림');
+ok(s.can === false && s.lessons[0].key === null && (await access(A, [V(1), P1, P2])).length === 0 && !(await rpc(A, 'qts_book', RUN)).ok && !(await rpc(A, 'qts_watched', RUN, 1)).ok, '허락 전: 영상 · 자료 · 퀴즈 안 열림');
 r = await rpc(ADMIN, 'qts_admin_state', RUN);
 ok(r.people.length === 1 && r.people[0].name === '테스트_가' && r.people[0].linked, '신청자 목록');
 await rpc(ADMIN, 'qts_admin_enroll', RUN, A, 'active');
-ok(JSON.stringify(await access(A, [V(1), V(2), P1])) === JSON.stringify([V(1), P1]), '허락 뒤: 공개한 영상과 자료만 열림');
+s = await rpc(A, 'qts_state');
+ok(JSON.stringify(await access(A, [V(1), V(2), P1, P2])) === JSON.stringify([V(1), P2]) && s.book === null && s.files.find(f => !f.week).key === null && s.files.find(f => f.week).key === P2, '허락 뒤: 공개한 영상과 과제지만, 교재는 신청 전이라 안 열림', s.files);
+ok((await rpc(A, 'qts_book', RUN)).ok && !(await rpc(B, 'qts_book', RUN)).ok && await denied(null, `select public.qts_book('${RUN}')`), '교재 신청: 허락받은 본인만');
+s = await rpc(A, 'qts_state');
+ok(s.book && s.files.find(f => !f.week).key === P1 && JSON.stringify(await access(A, [V(1), V(2), P1])) === JSON.stringify([V(1), P1]), '교재를 신청하면 바로 열림');
+await rpc(A, 'qts_book', RUN);
+ok((await rpc(A, 'qts_state')).book === s.book && (await rpc(ADMIN, 'qts_admin_state', RUN)).people[0].book === s.book, '다시 눌러도 처음 신청한 때 · 관리자 화면에도');
+await db.exec(`update public.edu_records set edu_date = current_date + 9 where id = '${RUN}'`);
+s = await rpc(A, 'qts_state');
+ok(s.started === false && !s.can && s.lessons[0].key === null && JSON.stringify(await access(A, [V(1), P1, P2])) === JSON.stringify([P1, P2]) && /개강/.test((await rpc(A, 'qts_watched', RUN, 1)).error) && (await access(ADMIN, [V(1)])).length === 1, '개강 전: 교재와 과제지만 열리고 영상은 닫힘, 관리자는 그대로 봄');
+await db.exec(`update public.edu_records set edu_date = current_date where id = '${RUN}'`);
 await rpc(ADMIN, 'qts_admin_run', RUN, 'closed', null, null);
 ok(!(await rpc(B, 'qts_apply', RUN)).ok && (await rpc(B, 'qts_state')).run === null && (await rpc(A, 'qts_state')).can, '마감 뒤: 새 신청은 막고 수강생은 그대로');
 
