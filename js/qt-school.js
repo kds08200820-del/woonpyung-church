@@ -7,13 +7,14 @@
  *    #qt/<편>     강의 — 영상을 끝까지 보면 퀴즈가 열린다. 맞히면 그 편을 마친다. 관리자는 공개 전에도 영상과 퀴즈를 본다
  *                 끝까지 보면 퀴즈가 나오고 NEXT_SEC 초 뒤 다음 편으로 이어진다(2026-12-27 담임목사 요청). 못 푼 퀴즈는 '퀴즈 남음'으로 남아 나중에 푼다
  *    #qt/task/<주> 과제 내기 — 인쇄한 교재의 QR(k-logos.com/qt/1~4 → qt/<주>/index.html)이 여기로 온다. 기수는 그 사람의 지금 기수
+ *    k-logos.com/qt/apply/ 는 2027년 요람에 인쇄한 수강신청 QR 주소 — #qt 로 온다. 신청을 받지 않는 때에도 안내가 나와야 한다
  *    #qt/preview  교재 미리보기(로그인 없이) — images/qt/book-01~12.webp. 교재 전체 PDF 는 공개 저장소에 두지 않는다
  *    #qt/manage   관리자 — 영상 · 퀴즈 · 자료 올리기와 공개(기수가 달라도 같이 쓴다)
  *  · 올리는 파일 이름: qt-01.mp4 · qt-01.json(제목 · 소개 · 퀴즈) · PDF 자료. 여러 개를 한꺼번에 고를 수 있다
  *  · 영상 · 자료는 지키는 폴더(resources)에 두고, 수강을 허락받은 사람만 6시간짜리 서명 주소로 연다(js/upload.js signUrls)
  *  · 과제 파일은 Supabase 비공개 버킷 qts_tasks — 본인과 관리자만
  */
-console.log('[qt-school.js] v20261227qt7');
+console.log('[qt-school.js] v20261227qt8');
 
 (function () {
   var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, BOOK_PAGES = 12, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
@@ -129,7 +130,7 @@ console.log('[qt-school.js] v20261227qt7');
       if (seq !== SEQ) return;
       if (tw) return ST.status === 'active' ? renderTask(tw) : noTask(tw);
       if (!ST.run && !ST.admin) {
-        card('<h2>QT 학교</h2><p>지금은 신청을 받는 기수가 없습니다.' + (X.sess ? '' : ' 수강 중이면 로그인해 주십시오.') + '</p><div class="cr-acts">' + (X.sess ? '' : '<button type="button" class="cr-btn" data-login>로그인</button>') + '<a class="cr-line" href="#">강의실 첫 화면</a></div>');
+        card('<h2>QT 학교</h2><p>지금은 수강신청을 받지 않습니다. 신청이 열리면 이 화면에서 바로 신청할 수 있습니다.' + (X.sess ? '' : ' 수강 중이면 로그인해 주십시오.') + '</p><div class="cr-acts">' + (X.sess ? '' : '<button type="button" class="cr-btn" data-login>로그인</button>') + '<a class="cr-line" href="#">강의실 첫 화면</a></div>');
         if (!X.sess) $('[data-login]').onclick = X.openLogin;
         return;
       }
