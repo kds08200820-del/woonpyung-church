@@ -11,7 +11,7 @@
  *    교적에서 골라 같은 양식의 증명서를 발급하고 그 성도의 자료실(member_files)에 넣는다. 강의실 이수 기록이 있으면 저절로 잇는다.
  *    서버: supabase/20261025_2000_edu_cert_pastor.sql (edu_is_pastor · 목회자만 발급)
  */
-console.log('[edu-admin.js] v20261227qt5');
+console.log('[edu-admin.js] v20261228qt6');
 
 (function () {
   if (window.WPCEduAdmin) return;
@@ -95,7 +95,7 @@ console.log('[edu-admin.js] v20261227qt5');
         var by = {}; q.runs.forEach(function (x) { by[x.id] = x; });
         var r = rows.filter(function (x) { return by[x.id] && by[x.id].applying; })[0] || rows[0], c = by[r.id] || {}, name = (r.title || 'QT 학교') + (r.cohort ? ' ' + r.cohort : '');
         num.textContent = ((c.pending || 0) + (c.active || 0)) + '명';
-        sub.textContent = name + ' · ' + (c.applying ? '신청 받는 중' : '신청 받지 않음') + (c.pending ? ' · 허락 기다림 ' + c.pending : '') + ' · 눌러서 명단';
+        sub.textContent = name + ' · ' + (c.applying ? '신청 받는 중' : c.active ? '수강 ' + c.active + '명' : '신청 받지 않음') + (c.active && c.rate != null ? ' · 평균 진도 ' + c.rate + '%' : '') + (c.pending ? ' · 허락 기다림 ' + c.pending : '') + (c.active ? ' · 눌러서 진도 보기' : ' · 눌러서 명단');
         card.onclick = function () { openQt(r.id); };
         X.note('qt', c.pending ? '<b>' + esc(name) + '</b> 수강신청 <b>' + c.pending + '명</b>이 허락을 기다립니다.' : '', '신청자 보기', card.onclick, 'eduQtCard');
       });
@@ -105,14 +105,14 @@ console.log('[edu-admin.js] v20261227qt5');
     var m = overlay(860);
     m.box.innerHTML = '<div style="text-align:right"><button class="btn btn-line" data-x="close" style="padding:3px 11px">닫기</button></div><div data-qt><p class="qt-loading">불러오는 중…</p></div>';
     m.box.querySelector('[data-x="close"]').onclick = m.close;
-    if (!document.getElementById('crCss')) { var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261227qt5'; document.head.appendChild(l); }
+    if (!document.getElementById('crCss')) { var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261228qt8'; document.head.appendChild(l); }
     var root = m.box.querySelector('[data-qt]');
     function open() {
       if (!window.WPCQtSchool) { root.textContent = '화면을 불러오지 못했습니다. 새로 고쳐 주십시오.'; return; }
       window.WPCQtSchool.people(id, { root: root, api: X.api, esc: X.esc, sess: X.sess, notReady: notReady, rpc: function (n, a) { return X.api('POST', 'rpc/' + n, a || {}); } });
     }
     if (window.WPCQtSchool) return open();
-    var s = document.createElement('script'); s.src = 'js/qt-school.js?v=20261227qt5'; s.onload = open; s.onerror = open; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = 'js/qt-school.js?v=20261228qt11'; s.onload = open; s.onerror = open; document.body.appendChild(s);
   }
   // 이수자 표(대시보드·창 공용)
   function drawList(box, rows, redraw) {

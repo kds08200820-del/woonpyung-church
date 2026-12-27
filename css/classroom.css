@@ -592,6 +592,15 @@ video.dcs-fit { background: #000; }
 .qts-pay dt { color: var(--muted); white-space: nowrap; }
 .qts-pay dd { margin: 0; overflow-wrap: anywhere; }
 .qts-pay dd small { display: block; font-size: .85rem; color: var(--ink-soft); }
+.qts-start { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; min-height: 44px; cursor: pointer; line-height: 1.6; }
+.qts-start input { flex: none; width: 20px; height: 20px; margin: 3px 0 0; }
+.qts-start small { display: block; font-size: .85rem; color: var(--muted); }
+.qts-week h3 small { font-size: .84rem; font-weight: 400; color: var(--muted); }
+.qts-pledge { font-size: 1.05rem; }
+.qts-rate .cr-bar { display: inline-block; width: 72px; vertical-align: middle; }
+.qts-rate td small { display: block; font-size: .78rem; color: var(--muted); }
+.qts-rate td small.ok { color: #5E7A55; font-weight: 700; }
+.qts-rate th:first-child, .qts-rate td:first-child { position: sticky; left: 0; background: #fff; }
 .qts-ok { flex: 1 0 100%; box-sizing: border-box; margin: 0; padding: 14px 16px; border: 1px solid #5E7A55; border-radius: 2px; background: #F1F6EF; line-height: 1.6; word-break: keep-all; }
 .qts-ok b { display: block; font-size: 1.12rem; color: #3F5A38; }
 .qts-sent { margin: auto; box-sizing: border-box; max-height: calc(100dvh - 24px); overflow: auto; width: min(420px, calc(100vw - 32px)); padding: 26px 22px 22px; border: 0; border-radius: 4px; background: #fff; color: var(--ink); text-align: center; line-height: 1.7; word-break: keep-all; }

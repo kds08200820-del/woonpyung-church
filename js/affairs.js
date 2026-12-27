@@ -2,7 +2,7 @@
  * 데이터는 Supabase(visitations/counsels/memos 등, 관리자 RLS)에 저장.
  * 콘솔: [affairs.js] v20260712memo
  */
-console.log('[affairs.js] v20261227qt4');
+console.log('[affairs.js] v20261228qt5');
 
 (function () {
   var root = document.getElementById('afRoot');
@@ -1840,7 +1840,7 @@ console.log('[affairs.js] v20261227qt4');
       function go() { if (document.body.contains(panel)) window.WPCEduAdmin.dash(panel, ctx); }
       if (window.WPCEduAdmin) { go(); return; }
       function add(src, next) { var s = document.createElement('script'); s.src = src; s.onload = next; s.onerror = function () { var b = panel.querySelector('#eduList'); if (b) b.innerHTML = '<p style="color:#92918E;font-size:.86rem;margin:0">강의실 화면을 불러오지 못했습니다.</p>'; }; document.body.appendChild(s); }
-      add('js/catechism-data.js?v=20261025inf1', function () { add('js/edu-admin.js?v=20261227qt5', function () { if (window.WPCEduAdmin) go(); }); });
+      add('js/catechism-data.js?v=20261025inf1', function () { add('js/edu-admin.js?v=20261228qt6', function () { if (window.WPCEduAdmin) go(); }); });
     }
     // 교회 PC 워커(AI 답변 · 주일 자료 · 카카오톡) 마지막 확인이 40분 넘게 지났으면 「해야 할 일」에 올린다(2026-11-25)
     //   supabase/20261125_1400_worker_health.sql — 실행 전이거나 기록이 없으면 조용히 넘어간다
@@ -12959,7 +12959,7 @@ console.log('[affairs.js] v20261227qt4');
       box.innerHTML = '<button type="button" class="btn btn-line" id="edu_back" style="padding:6px 14px;font-size:.84rem;margin-bottom:12px">‹ 교육 목록</button><div class="fin-card" id="edu_run"><p class="qt-loading">불러오는 중…</p></div>';
       box.querySelector('#edu_back').onclick = loadList;
       if (!document.getElementById('crCss')) {
-        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261227qt5'; document.head.appendChild(l);
+        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261228qt8'; document.head.appendChild(l);
       }
       var s = sess(), open = function () {
         var root = box.querySelector('#edu_run'); if (!root) return;
@@ -12969,7 +12969,7 @@ console.log('[affairs.js] v20261227qt4');
           notReady: function (e) { return /42P01|42883|PGRST20[0-9]|does not exist|schema cache|Could not find/i.test((e && e.message) || ''); } });
       };
       if (window.WPCQtSchool) return open();
-      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261227qt5'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261228qt11'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
     }
     function eduPeople(txt) { try { var a = JSON.parse(txt || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && p.name; }) : []; } catch (e) { return []; } }
     function withDisciple(cb) {

@@ -49,6 +49,11 @@ await db.exec(fee); await db.exec(fee);
 ok(JSON.stringify((await db.query('select fee, pay_form::int, apply_state from public.qts_runs')).rows) === JSON.stringify([{ fee: 10000, pay_form: 2, apply_state: 'draft' }]), '1기 10,000원 · 모두의찬양 계좌 · 신청은 아직 안 엶');
 await db.exec(`update public.qts_runs set fee = 5000`); await db.exec(fee);
 ok((await db.query('select fee from public.qts_runs')).rows[0].fee === 5000, '다시 실행해도 바꾼 수강료는 그대로');
+const md5 = async () => JSON.stringify((await db.query(`select proname, md5(prosrc) h from pg_proc where proname in ('qts_state','qts_admin_state','qts_can_file','qts_watched') order by 1`)).rows.map(x => x.h.slice(0, 8)));
+console.log('  앞 판 함수', await md5());
+const got = fs.readFileSync(repo + '/supabase/20261228_0900_qt_pace.sql', 'utf8');
+await db.exec(got); await db.exec(got);
+ok((await db.query('select start_by from public.qts_runs')).rows[0].start_by === 'run', '교재 수령 확인: 두 번 실행 · 있던 기수는 꺼진 채로');
 await db.exec(`delete from public.edu_records where course_code = 'qt'`);
 
 const as = async (uid, sql, params) => {
@@ -149,8 +154,9 @@ ok(s.tasks[0].returned && s.tasks[0].reply === '조금 더 적어 주세요', '�
 ok(!(await rpc(ADMIN, 'qts_admin_cert', RUN, A)).ok, '덜 마치면 발급 안 됨');
 for (let n = 1; n <= 28; n++) { if (n > 1) await rpc(ADMIN, 'qts_admin_lesson', n, info(n), V(n)); await rpc(ADMIN, 'qts_admin_publish', 'lesson', n, true); }
 const key = (await db.query('select no, quiz_a from public.qts_lessons order by no')).rows;
-for (const k of key) { await rpc(A, 'qts_watched', RUN, k.no); await rpc(A, 'qts_answer', RUN, k.no, k.quiz_a); }
+await db.exec(`update public.edu_records set edu_date = current_date - 28 where id = '${RUN}'`);
 for (const w of [2, 3, 4]) await rpc(A, 'qts_task_save', RUN, w, '글', null);
+for (const k of key) { await rpc(A, 'qts_watched', RUN, k.no); await rpc(A, 'qts_answer', RUN, k.no, k.quiz_a); }
 ok((await rpc(A, 'qts_state')).ready === false && !(await rpc(ADMIN, 'qts_admin_cert', RUN, A)).ok, '돌려보낸 과제를 다시 내기 전에는 발급 안 됨');
 await rpc(A, 'qts_task_save', RUN, 1, '더 적음', null);
 ok((await rpc(A, 'qts_state')).ready === true, '28편 퀴즈와 4주 과제 → 발급 대상');
@@ -199,6 +205,76 @@ g = await rpc(C, 'qts_state'); r = await rpc(ADMIN, 'qts_admin_state', RUN2);
 ok(g.paid && g.pay === null && g.status === 'pending' && r.fee === 10000 && r.pay_form === 2 && r.people.find(p => p.id === C).paid, '입금 확인: 계좌가 사라지고 관리자 화면에 남음 · 허락은 따로');
 await rpc(ADMIN, 'qts_admin_paid', RUN2, C, false);
 ok((await rpc(C, 'qts_state')).paid === null, '입금 확인 취소');
+
+// 10) 교재 수령 확인 · 주차별 열림 · 다짐 · 진도(20261228_0900)
+const days = (await db.query(`select public.qts_open_day(m, f::date, g::date)::text d from (values
+  ('run','2027-01-10',null), ('receipt','2027-01-10',null), ('receipt','2027-01-10','2027-01-05'), ('receipt','2027-01-10','2027-01-13'),
+  ('sunday',null,null), ('sunday',null,'2027-02-14'), ('sunday',null,'2027-02-15'), ('sunday',null,'2027-02-20'), ('sunday','2027-02-15','2027-02-10'), ('sunday','2027-02-14','2027-02-10')) v(m,f,g)`)).rows.map(x => x.d);
+ok(JSON.stringify(days) === JSON.stringify(['2027-01-10', null, '2027-01-10', '2027-01-13', null, '2027-02-14', '2027-02-21', '2027-02-21', '2027-02-21', '2027-02-14']), '열리는 날: 1기식(전이면 개강일 · 뒤면 바로) · 주일식(주일이면 그날 · 아니면 다음 주일 · 시작일 전이면 시작일부터)', days);
+ok(!(await rpc(C, 'qts_admin_start', RUN2, 'sunday')).ok && !(await rpc(C, 'qts_admin_got', RUN2, C, true)).ok && await denied(null, `select public.qts_got('${RUN2}')`) && await denied(C, `select public.qts_week_open('${RUN2}','${C}',1)`), '방식 · 대신 확인은 관리자만, 안쪽 함수 막힘');
+ok(!(await rpc(ADMIN, 'qts_admin_start', RUN2, 'x')).ok && !(await rpc(ADMIN, 'qts_admin_start', OTHER, 'sunday')).ok, '모르는 방식 · 다른 교육은 거절');
+await db.exec(`update public.edu_records set edu_date = null, end_date = null where id = '${RUN2}'`);
+await rpc(ADMIN, 'qts_admin_enroll', RUN2, C, 'active');
+g = await rpc(C, 'qts_state');
+ok(g.can && g.started && g.mine.need === false && (await access(C, [V(1)])).length === 1 && !(await rpc(C, 'qts_got', RUN2)).ok, '꺼져 있으면 전과 같음(바로 열림 · 확인 단추 없음)');
+await rpc(ADMIN, 'qts_admin_start', RUN2, 'receipt');
+g = await rpc(C, 'qts_state');
+ok(!g.can && !g.started && g.mine.got === null && g.lessons.every(l => !l.key) && (await access(C, [V(1)])).length === 0 && !(await rpc(C, 'qts_watched', RUN2, 1)).ok, '확인을 누르기 전에는 영상이 막힘');
+r = await rpc(ADMIN, 'qts_admin_state', RUN2);
+ok(r.start_by === 'receipt' && r.people.find(p => p.id === C).got === null, '관리 화면: 아직 누르지 않은 분');
+ok((await rpc(C, 'qts_got', RUN2)).ok, '교재 수령 확인');
+g = await rpc(C, 'qts_state');
+ok(g.can && g.mine.got && (await access(C, [V(1)])).length === 1 && (await rpc(C, 'qts_watched', RUN2, 1)).ok, '시작일 뒤에 누르면 바로 열림');
+const t0 = g.mine.got; await rpc(C, 'qts_got', RUN2);
+ok((await rpc(C, 'qts_state')).mine.got === t0, '다시 눌러도 처음 누른 때가 남음');
+await db.exec(`update public.edu_records set edu_date = (now() at time zone 'Asia/Seoul')::date + 5 where id = '${RUN2}'`);
+g = await rpc(C, 'qts_state');
+ok(!g.can && g.mine.from === g.run.from && (await access(C, [V(1)])).length === 0, '시작일 전에 눌렀으면 시작일에 열림');
+await db.exec(`update public.edu_records set edu_date = null where id = '${RUN2}'`);
+await rpc(ADMIN, 'qts_admin_start', RUN2, 'sunday');
+const kst = new Date(Date.now() + 9 * 3600e3), dow = kst.getUTCDay(), iso = n => new Date(kst.getTime() + n * 864e5).toISOString().slice(0, 10), nx = (7 - dow) % 7;
+g = await rpc(C, 'qts_state');
+ok(g.mine.from === iso(nx) && g.mine.to === iso(nx + 27) && g.mine.until === iso(nx + 34) && g.can === (nx === 0), '주일식: 다가오는 주일부터 4주 · 보충 1주', g.mine);
+await db.exec(`update public.qts_enroll set got_at = now() - interval '8 days' where user_id = '${C}'`);
+ok((await rpc(C, 'qts_state')).can && (await access(C, [V(1)])).length === 1, '그 주일이 지나면 열림');
+ok((await rpc(ADMIN, 'qts_admin_state', RUN2)).people.find(p => p.id === C).from <= iso(0), '관리 화면: 열린 날');
+await rpc(ADMIN, 'qts_admin_got', RUN2, C, false);
+ok(!(await rpc(C, 'qts_state')).can && (await rpc(ADMIN, 'qts_admin_got', RUN2, C, true)).ok && (await rpc(C, 'qts_state')).mine.got, '관리자: 확인 취소 · 대신 확인');
+await rpc(B, 'qts_apply', RUN2);
+ok(!(await rpc(B, 'qts_got', RUN2)).ok && !(await rpc(ADMIN, 'qts_admin_got', RUN2, B, true)).ok && (await rpc(B, 'qts_state')).mine === null, '허락받기 전에는 누를 수 없음');
+
+// 11) 주차별 열림: 날이 되고 앞 주 과제를 내야 다음 주 일곱 편이 열린다
+const wd = (await db.query(`select public.qts_week_day(m, f::date, g::date, w)::text d from (values
+  ('run','2027-01-10',null,1), ('run','2027-01-10',null,2), ('run','2027-01-10',null,4), ('receipt','2027-01-10','2027-01-05',2), ('receipt','2027-01-10','2027-01-13',2), ('receipt','2027-01-10','2027-01-20',2),
+  ('sunday',null,'2027-02-16',1), ('sunday',null,'2027-02-16',4), ('sunday',null,null,2)) v(m,f,g,w)`)).rows.map(x => x.d);
+ok(JSON.stringify(wd) === JSON.stringify(['2027-01-10', '2027-01-17', '2027-01-31', '2027-01-17', '2027-01-17', '2027-01-20', '2027-02-21', '2027-03-14', null]), '주마다 열리는 날: 1기 1/10 · 1/17 · 1/31, 주일식은 자기 첫 주일부터', wd);
+const RUN3 = (await as(ADMIN, `insert into public.edu_records(title, cohort, edu_date, course_code) values ('QT 학교', '3기', (now() at time zone 'Asia/Seoul')::date - 3, 'qt') returning id`))[0].id;
+await rpc(ADMIN, 'qts_admin_run', RUN3, 'open', null, null); await rpc(ADMIN, 'qts_admin_enroll', RUN2, B, 'stopped');
+const D = U(4); await db.exec(`insert into auth.users values ('${D}')`);
+await rpc(D, 'qts_apply', RUN3);
+ok(!(await rpc(D, 'qts_pledge', RUN3, '06:30')).ok, '다짐: 허락받기 전에는 안 됨');
+await rpc(ADMIN, 'qts_admin_enroll', RUN3, D, 'active');
+const st3 = async () => rpc(D, 'qts_state'), opened = x => x.mine.weeks.map(w => +w.open).join('');
+g = await st3();
+ok(opened(g) === '1000' && g.lessons.filter(l => l.key).length === 7 && (await access(D, [V(1), V(7), V(8)])).length === 2 && g.mine.weeks[1].day === iso(4), '첫 주: 일곱 편만 열림', g.mine);
+ok((await rpc(D, 'qts_watched', RUN3, 7)).ok && /과제/.test((await rpc(D, 'qts_watched', RUN3, 8)).error), '한 주 안에서는 순서 없이, 다음 주는 막힘');
+ok(!(await rpc(D, 'qts_task_save', RUN3, 2, '미리', null)).ok && (await rpc(D, 'qts_task_save', RUN3, 1, '했음', null)).ok && opened(await st3()) === '1000', '열리지 않은 주 과제는 못 냄 · 과제를 일찍 내도 날이 되어야 열림');
+await db.exec(`update public.edu_records set edu_date = edu_date - 7 where id = '${RUN3}'`);
+ok(opened(await st3()) === '1100' && (await access(D, [V(8), V(14), V(15)])).length === 2, '날이 되고 과제를 냈으면 2주 일곱 편이 열림');
+await rpc(ADMIN, 'qts_admin_return', RUN3, D, 1, '다시');
+ok(opened(await st3()) === '1100' && (await rpc(D, 'qts_task_save', RUN3, 1, '다시 냄', null)).ok, '과제를 돌려보내도 열린 주는 그대로, 다시 낼 수 있음');
+await db.exec(`update public.edu_records set edu_date = edu_date - 21 where id = '${RUN3}'`);
+ok(opened(await st3()) === '1100', '날이 지나도 앞 주 과제를 내지 않으면 안 열림');
+await rpc(D, 'qts_task_save', RUN3, 2, '함', null);
+ok(opened(await st3()) === '1110', '2주 과제를 내면 3주가 바로 열림');
+ok(!(await rpc(D, 'qts_pledge', RUN3, '25:00')).ok && !(await rpc(D, 'qts_pledge', RUN3, null)).ok && (await rpc(D, 'qts_pledge', RUN3, '06:30')).ok && (await rpc(D, 'qts_pledge', RUN3, '21:00')).ok && (await st3()).mine.pledge === '21:00' && await denied(null, `select public.qts_pledge('${RUN3}','06:30')`), '다짐 시간: 적고 바꿈');
+r = await rpc(ADMIN, 'qts_admin_state', RUN3);
+const pd = r.people.find(p => p.id === D);
+ok(!JSON.stringify(r).includes('21:00') && !JSON.stringify(r).includes('pledge'), '다짐은 관리자 화면에 실리지 않음');
+await rpc(D, 'qts_answer', RUN3, 7, (await db.query('select quiz_a from public.qts_lessons where no = 7')).rows[0].quiz_a);
+const pe = (await rpc(ADMIN, 'qts_admin_state', RUN3)).people.find(p => p.id === D);
+ok(JSON.stringify(pd.weeks) === '[0,0,0,0]' && JSON.stringify(pe.weeks) === '[1,0,0,0]' && pe.open === 3 && pe.last && pe.passed === 1 && pe.watched === 1, '진도: 주차별로 마친 강의 · 열린 주 · 마지막 수강', pe);
+ok((await rpc(ADMIN, 'qts_admin_runs')).runs.find(x => x.id === RUN3).rate === 4 && (await rpc(ADMIN, 'qts_admin_runs')).runs.find(x => x.id === RUN).rate === 100, '기수 목록: 평균 진도');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
