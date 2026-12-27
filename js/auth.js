@@ -27,6 +27,26 @@
   function openModal() { modal.hidden = false; document.body.style.overflow = "hidden"; }
   function closeModal() { modal.hidden = true; document.body.style.overflow = ""; if (msg) msg.hidden = true; }
 
+  // 로그인하고 돌아올 자리(QT 학교 교재의 QR 처럼 # 뒤가 있는 주소). 카카오와 가입 메일은 # 뒤를 잃고 돌아온다 — 20분까지만
+  const BACK = "wpc_login_back";
+  function keepBack() {
+    try {
+      if (location.hash.length > 1 && !/access_token=|error=/.test(location.hash)) localStorage.setItem(BACK, JSON.stringify({ to: location.pathname + location.search + location.hash, at: Date.now() }));
+      else localStorage.removeItem(BACK);
+    } catch (e) {}
+  }
+  function goBack() {
+    try {
+      const b = JSON.parse(localStorage.getItem(BACK) || "null");
+      if (!b) return;
+      localStorage.removeItem(BACK);
+      if (Date.now() - b.at > 20 * 60e3 || !/^\/(?!\/)/.test(b.to)) return;
+      const same = b.to.split("#")[0] === location.pathname + location.search;
+      location.replace(b.to);
+      if (same) location.reload();   // # 만 바뀌면 화면이 새 로그인을 모른다
+    } catch (e) {}
+  }
+
   function setMode(m) {
     mode = m;
     titleEl.textContent = m === "login" ? "로그인" : "회원가입";
@@ -122,6 +142,7 @@
     toggleBtn.addEventListener("click", () => setMode(mode === "login" ? "signup" : "login"));
 
     kakaoBtn.addEventListener("click", async () => {
+      keepBack();
       const { error } = await sb.auth.signInWithOAuth({
         provider: "kakao",
         options: {
@@ -142,6 +163,7 @@
           if (String(password || "").length < 8) throw new Error("비밀번호는 8자 이상이어야 합니다.");
           if (!fd.get("terms")) throw new Error("이용약관과 개인정보처리방침에 동의해 주세요.");
           const wantChannel = !!fd.get("channel");
+          keepBack();
           const { error } = await sb.auth.signUp({
             email, password, options: { data: { name: name || email.split("@")[0], terms_agreed_at: new Date().toISOString() } },
           });
@@ -155,6 +177,7 @@
           const { error } = await sb.auth.signInWithPassword({ email, password });
           if (error) throw error;
           closeModal();
+          try { localStorage.removeItem(BACK); } catch (e) {}
           location.reload();
         }
       } catch (err) {
@@ -201,7 +224,7 @@
     } catch (e) {}
   })();
 
-  sb.auth.onAuthStateChange(() => renderAuth());
+  sb.auth.onAuthStateChange((ev, session) => { if (session) goBack(); renderAuth(); });
   renderAuth();
   window.dispatchEvent(new CustomEvent("sb-ready", { detail: { sb } }));
 })();
