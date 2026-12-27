@@ -5,19 +5,22 @@
  *  · 흐름: 교육 개설 → 공지 → 신청 받기 → 허락 → 수강(영상 → 퀴즈 · 주차별 과제) → 수료증
  *    #qt          과정 — 수강신청 · 4주 28편 차례 · 과제 · 자료 · 수료증
  *    #qt/<편>     강의 — 영상을 끝까지 보면 퀴즈가 열린다. 맞히면 그 편을 마친다. 관리자는 공개 전에도 영상과 퀴즈를 본다
+ *                 끝까지 보면 퀴즈가 나오고 NEXT_SEC 초 뒤 다음 편으로 이어진다(2026-12-27 담임목사 요청). 못 푼 퀴즈는 '퀴즈 남음'으로 남아 나중에 푼다
  *    #qt/task/<주> 과제 내기
  *    #qt/manage   관리자 — 영상 · 퀴즈 · 자료 올리기와 공개(기수가 달라도 같이 쓴다)
  *  · 올리는 파일 이름: qt-01.mp4 · qt-01.json(제목 · 소개 · 퀴즈) · PDF 자료. 여러 개를 한꺼번에 고를 수 있다
  *  · 영상 · 자료는 지키는 폴더(resources)에 두고, 수강을 허락받은 사람만 6시간짜리 서명 주소로 연다(js/upload.js signUrls)
  *  · 과제 파일은 Supabase 비공개 버킷 qts_tasks — 본인과 관리자만
  */
-console.log('[qt-school.js] v20261227qt2');
+console.log('[qt-school.js] v20261227qt3');
 
 (function () {
-  var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15;
+  var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
   var X = null;      // classroom.js 가 넘기는 것: { root, api, rpc, esc, sess, openLogin, notReady, rerender }
   var ST = null;     // rpc qts_state 결과
   var SEQ = 0;       // 화면이 바뀐 뒤 늦게 온 응답을 버린다
+  var VID = null;    // 영상 칸 하나를 편마다 다시 쓴다 — 아이폰은 한 번 눌러 재생한 칸이라야 다음 편도 소리와 함께 저절로 재생된다
+  var AUTO = 0;      // 이어서 저절로 재생할 편
 
   function esc(s) { return X.esc(s); }
   function weekOf(no) { return Math.floor((no - 1) / WEEK) + 1; }
@@ -175,53 +178,118 @@ console.log('[qt-school.js] v20261227qt2');
   }
 
   /* ═════════════ 강의(한 편) ═════════════ */
+  function previewing(l) { return ST.status !== 'active' || !l.published; }      // 관리자 미리 보기
   function renderLesson(l) {
-    var on = open_(), i = on.indexOf(l), prev = on[i - 1], next = i >= 0 ? on[i + 1] : null;
+    var pv = previewing(l), on = pv ? ST.lessons.filter(function (x) { return x.key; }) : open_(), i = on.indexOf(l), prev = on[i - 1], next = i >= 0 ? on[i + 1] : null;
+    var auto = AUTO === l.no;
+    AUTO = 0;
     setHTML('<div class="qts-top"><a class="cr-nav-back" href="#qt">‹ QT 학교</a></div>' +
       '<article class="cr-lesson"><header class="cr-l-head"><p class="cr-l-eye">' + weekOf(l.no) + '주 · ' + l.no + '편</p><h2>' + esc(l.title) + '</h2>' +
       (l.summary ? '<p class="cr-l-meta">' + esc(l.summary) + '</p>' : '') + '</header>' +
-      '<video class="qts-video" controls playsinline preload="metadata" controlslist="nodownload"></video><p class="qts-msg" data-v role="status"></p>' +
+      '<div data-video></div><p class="qts-msg" data-v role="status"></p><div class="qts-next" hidden></div>' +
       '<section class="qts-quiz" aria-live="polite"></section>' +
       '<div class="cr-l-foot">' + (prev ? '<a class="cr-line" href="#qt/' + prev.no + '">‹ ' + prev.no + '편</a>' : '<span></span>') +
       (next ? '<a class="cr-line" href="#qt/' + next.no + '">' + next.no + '편 ›</a>' : '') + '</div></article>');
-    playVideo(l);
-    if (ST.status !== 'active') previewQuiz(l);      // 관리자 미리 보기
+    playVideo(l, auto);
+    if (pv) previewQuiz(l);
     else if (l.watched) showQuiz(l);
     else $('.qts-quiz').innerHTML = '<p class="cr-note">영상을 끝까지 보면 퀴즈가 열립니다.</p>';
   }
-  function playVideo(l) {
-    var v = $('.qts-video'), msg = $('[data-v]'), LS = 'wpc_qts_' + X.sess.uid + '_' + (ST.run ? ST.run.id : '') + '_' + l.no, free = l.watched || !l.published || ST.status !== 'active', far = 0, retried = false;
+  function videoBox() {      // 앞 편의 것을 비우고 다시 쓴다
+    var v = VID;
+    if (v) {
+      ['ontimeupdate', 'onpause', 'onplay', 'onseeked', 'onerror', 'onended', 'onloadedmetadata'].forEach(function (k) { v[k] = null; });
+      v.pause(); v.removeAttribute('src'); v.load();
+    } else {
+      v = VID = document.createElement('video');
+      v.className = 'qts-video'; v.controls = true; v.preload = 'metadata';
+      v.setAttribute('playsinline', ''); v.setAttribute('controlslist', 'nodownload');
+    }
+    $('[data-video]').appendChild(v);
+    return v;
+  }
+  function playVideo(l, auto) {
+    var v = videoBox(), seq = SEQ, msg = $('[data-v]'), LS = 'wpc_qts_' + X.sess.uid + '_' + (ST.run ? ST.run.id : '') + '_' + l.no, free = l.watched || previewing(l), far = 0, retried = false;
     try { far = +localStorage.getItem(LS) || 0; } catch (e) { }
     if (!l.key) { msg.textContent = '영상을 준비하고 있습니다.'; return; }
     function src(at) {
       return fileUrl(l.key).then(function (u) {
-        if (!document.body.contains(v)) return;
+        if (seq !== SEQ || !document.body.contains(v)) return;
         v.src = u;
-        if (at) v.addEventListener('loadedmetadata', function () { v.currentTime = Math.min(at, v.duration - 1); }, { once: true });
+        v.onloadedmetadata = function () { v.onloadedmetadata = null; if (at) v.currentTime = Math.min(at, v.duration - 1); };
+        if (!auto) return;
+        auto = false;
+        var p = v.play();
+        if (p) p.catch(function (e) { if (seq === SEQ && e && e.name === 'NotAllowedError') msg.textContent = '저절로 재생되지 않았습니다. 재생 단추를 눌러 주십시오.'; });
       }).catch(function (e) { msg.textContent = why(e); });
     }
     function keep() { try { localStorage.setItem(LS, String(Math.floor(far))); } catch (e) { } }
     src(free ? 0 : far);
     // 처음 볼 때는 아직 안 본 곳으로 건너뛰지 못한다(본 데까지는 자유롭게). 마친 뒤에는 마음대로
-    v.addEventListener('timeupdate', function () { if (!v.seeking && v.currentTime > far && v.currentTime - far < 3) { far = v.currentTime; if (Math.floor(far) % 5 === 0) keep(); } });
-    v.addEventListener('pause', keep);
-    v.addEventListener('seeked', function () { if (!free && v.currentTime > far + 1.5) v.currentTime = far; });      // seeking 안에서 되돌리면 크롬이 멈춘다
-    v.addEventListener('error', function () {      // 서명 주소의 시간이 지났을 때 한 번 다시 받는다
+    v.ontimeupdate = function () { if (!v.seeking && v.currentTime > far && v.currentTime - far < 3) { far = v.currentTime; if (Math.floor(far) % 5 === 0) keep(); } };
+    v.onpause = keep;
+    v.onplay = function () { if (v.readyState) msg.textContent = ''; stopNext(); };      // 다시 보면 이어지기를 멈춘다
+    v.onseeked = function () { if (!free && v.currentTime > far + 1.5) v.currentTime = far; };      // seeking 안에서 되돌리면 크롬이 멈춘다
+    v.onerror = function () {      // 서명 주소의 시간이 지났을 때 한 번 다시 받는다
       if (retried || !v.src) { msg.textContent = '영상을 불러오지 못했습니다. 화면을 새로 고쳐 주십시오.'; return; }
       retried = true; src(v.currentTime || far);
-    });
+    };
     function done() {
       msg.textContent = '';
       call('qts_watched', { p_edu: ST.run.id, p_no: l.no }).then(function () {
         free = true; l.watched = true;
-        if (document.body.contains(v)) showQuiz(l);
+        if (seq === SEQ) showQuiz(l, function () { countNext(l); });
       }).catch(function (e) {
-        if (!document.body.contains(v)) return;
+        if (seq !== SEQ) return;
         msg.innerHTML = esc(why(e)) + ' <button type="button" class="cr-line cr-sm">퀴즈 열기</button>';
         msg.querySelector('button').onclick = done;
       });
     }
-    v.addEventListener('ended', function () { if (l.published && !l.watched && ST.status === 'active' && far > v.duration - 3) done(); });
+    v.onended = function () {
+      small(v);
+      if (previewing(l) || l.watched) countNext(l);
+      else if (far > v.duration - 3) done();
+    };
+  }
+  function small(v) {      // 전체 화면이면 풀어서 퀴즈가 보이게
+    try {
+      if (document.fullscreenElement) document.exitFullscreen().catch(function () { });
+      else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+      else if (v.webkitDisplayingFullscreen) v.webkitExitFullscreen();
+    } catch (e) { }
+  }
+
+  /* ── 다음 편으로 이어지기 ── */
+  var TICK = 0;
+  function stopNext() {
+    clearInterval(TICK); TICK = 0;
+    var box = $('.qts-next');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+  function goNext(no) { stopNext(); AUTO = no; location.hash = '#qt/' + no; }
+  function countNext(l) {
+    var box = $('.qts-next'), seq = SEQ, no = l.no + 1, pv = previewing(l);
+    if (!box || (VID && !VID.paused && !VID.ended)) return;      // 기다리는 사이 다시 보기 시작함
+    stopNext();
+    box.hidden = false;
+    var next = ST.lessons.filter(function (x) { return x.no === no && x.key && (pv || x.published); })[0];
+    var left = pv ? 0 : ST.lessons.filter(function (x) { return x !== l && x.published && x.watched && !x.passed; }).length;
+    if (!next) {
+      box.innerHTML = '<p>' + (l.no === TOTAL ? '마지막 강의입니다.' : no + '편은 아직 준비 중입니다.') + (left ? ' 풀지 않은 퀴즈가 ' + left + '개 있습니다.' : '') + '</p><a class="cr-line cr-sm" href="#qt">강의 차례</a>';
+    } else {
+      var end = Date.now() + NEXT_SEC * 1000;
+      box.innerHTML = '<p><b data-sec>' + NEXT_SEC + '</b>초 뒤 ' + no + '편이 이어집니다.</p><button type="button" class="cr-line cr-sm" data-go>지금 보기</button><button type="button" class="cr-line cr-sm" data-stay>멈추기</button>';
+      box.querySelector('[data-go]').onclick = function () { goNext(no); };
+      box.querySelector('[data-stay]').onclick = function () { clearInterval(TICK); TICK = 0; box.querySelector('p').textContent = '이어지기를 멈췄습니다.'; this.remove(); };
+      TICK = setInterval(function () {
+        if (seq !== SEQ || !document.body.contains(box)) { clearInterval(TICK); return; }
+        var s = Math.ceil((end - Date.now()) / 1000);
+        if (s <= 0) return goNext(no);
+        box.querySelector('[data-sec]').textContent = s;
+      }, 250);
+    }
+    var q = $('.qts-quiz').getBoundingClientRect();
+    if (q.bottom > window.innerHeight || q.top < 0) box.scrollIntoView({ block: 'start' });      // 퀴즈가 화면에 들어오게
   }
   function previewQuiz(l) {
     var box = $('.qts-quiz'), head = l.published ? '' : '<p class="cr-warn">공개 전입니다. 관리자에게만 보입니다.</p>';
@@ -233,7 +301,7 @@ console.log('[qt-school.js] v20261227qt2');
       }).join('') + '</div><div class="qts-res"><p>' + esc(z.ex || '') + '</p></div>';
     }).catch(function (e) { if (document.body.contains(box)) box.innerHTML = head + '<p class="cr-note">' + esc(why(e)) + '</p>'; });
   }
-  function showQuiz(l) {
+  function showQuiz(l, then) {
     var box = $('.qts-quiz');
     call('qts_quiz', { p_edu: ST.run.id, p_no: l.no }).then(function (z) {
       if (!document.body.contains(box)) return;
@@ -257,7 +325,8 @@ console.log('[qt-school.js] v20261227qt2');
           }).catch(function (e) { res.textContent = why(e); btns.forEach(function (x) { x.disabled = false; }); });
         };
       });
-    }).catch(function (e) { if (document.body.contains(box)) box.innerHTML = '<p class="cr-note">' + esc(why(e)) + '</p>'; });
+    }).catch(function (e) { if (document.body.contains(box)) box.innerHTML = '<p class="cr-note">' + esc(why(e)) + '</p>'; })
+      .then(function () { if (then && document.body.contains(box)) then(); });
   }
 
   /* ═════════════ 과제 내기 ═════════════ */

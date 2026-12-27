@@ -555,6 +555,10 @@ video.dcs-fit { background: #000; }
 .qts-week .is-done .s { color: #5E7A55; font-weight: 700; }
 .qts-week .is-off .t b { font-weight: 400; color: var(--muted); }
 .qts-video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 18px; background: #111; border-radius: 2px; }
+.qts-next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--paper-alt); scroll-margin-top: calc(var(--cr-top, 64px) + 10px); }
+.qts-next[hidden] { display: none; }
+.qts-next p { flex: 1 1 15em; margin: 0; word-break: keep-all; }
+.qts-next b { font-variant-numeric: tabular-nums; }
 .qts-quiz { margin-top: 24px; }
 .qts-quiz h3 { margin: 0 0 8px; font-size: 1rem; color: var(--accent); }
 .qts-quiz .cr-opt.is-right { border-color: #5E7A55; background: #F1F6EF; opacity: 1; }
