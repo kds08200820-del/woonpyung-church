@@ -11,7 +11,7 @@
  *  SQL: supabase/20261213_1300_fin_treasurer_transfers.sql
  *  토스: supertoss://send?bank=은행&accountNo=숫자&amount=금액 (js/forms.js 와 같은 규칙 — 토스 앱이 있는 휴대폰에서 열림)
  */
-console.log('[fin-transfers.js] v20261225pg1 (재정부장 송금 안내 · 계좌 장부 읽기)');
+console.log('[fin-transfers.js] v20261227pp1 (재정부장 송금 안내 · 계좌 장부 읽기 · 선지급 빼기)');
 
 window.FinTransfers = (function () {
   var FIXED = ['담임목사', '원로목사'];   // 늘 장부에 보이는 이름(계좌가 없으면 적으라는 안내)
@@ -248,6 +248,7 @@ window.FinTransfers = (function () {
   // =====================================================================
   //  2) 「지급 완료로 적기」 창 — 재정관리 ▸ 지출결의서
   //   o: { week, rows:[{src,payee,name,memo,hang,amount,petition_id,bank,account_no,holder}], onlineCount, onlineSum,
+  //        held:[{src,payee,memo,amount,why}] (선지급 완료 · 마이너스 줄로 뺀 줄 — 보내지 않고 보여 주기만),
   //        markPaid: function→Promise (온라인 청원 지급 완료로 적기, 없으면 null), done: function }
   // =====================================================================
   function queueDialog(o) {
@@ -283,6 +284,12 @@ window.FinTransfers = (function () {
               '<td class="hide-s"><span class="ac' + (a ? '' : ' no') + '">' + (a ? esc(a.bank + ' ' + a.no) + ' <span style="color:#A9A8A4">(' + a.t + ')</span>' : '계좌 없음 — 재정부장님이 받아 적습니다') + '</span></td></tr>';
           }).join('') + '</tbody></table></div>';
       } else if (ready) h += '<p class="lead">결의서에 금액이 있는 줄이 없습니다.</p>';
+      if (ready && (o.held || []).length) {
+        h += '<p class="lead" data-held style="margin-top:10px">보내지 않는 줄: ' + o.held.map(function (r) {
+          return esc((r.payee ? r.payee + ' ' : '') + (r.memo || '')) + ' ' + won(r.amount) + '원 (' + esc(r.why) + ')' +
+            (have[r.src] === 'pending' ? ' <b style="color:#A0473A">앞서 보낸 송금 안내가 남아 있습니다. 대시보드 「송금 안내」에서 「빼기」를 눌러 주세요.</b>' : '');
+        }).join(' · ') + '</p>';
+      }
       h += '<p class="msg" data-msg hidden></p>' +
         '<div class="foot"><span class="tot" data-tot></span>' +
         (ready ? '<button type="button" class="btn btn-line" data-book>받는 사람 계좌 장부</button>' : '') +
