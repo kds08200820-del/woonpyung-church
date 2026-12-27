@@ -39,7 +39,7 @@ function make(view, o) {
   if (!o.noBook) w.eval(src('fin-transfers.js'));   // noBook: 장부 파일이 끝내 오지 않는 경우(jsdom 은 바깥 스크립트를 읽지 않는다)
   w.eval(src('finance-weekly.js'));
   const calls = [], saves = [], auto = [];
-  const settings = { recurring_claims: '[]' }; settings['petition_' + SUN] = JSON.stringify(saved());
+  const settings = { recurring_claims: '[]' }; settings['petition_' + SUN] = JSON.stringify(o.saved || saved());
   const X = {
     view, M: { settings, vouchers: [], budget, accounts: [] },
     fy: () => 2027, fyRange: () => ({ from: '2026-12-01', to: '2027-11-30' }), carryInfo: () => ({ value: 0, from: '2026-12-01' }), balanceBefore: () => 0,
@@ -151,6 +151,56 @@ for (const view of ['petition', 'report']) {
   ok(d.querySelectorAll('.wk-page.wk-pet').length >= 1 && d.querySelectorAll('[data-savenow]').length === 2, '장부 없이도 결의서 화면 · 인쇄 쪽이 그려짐');
   const rows = [...d.querySelectorAll('#wkPayG tbody tr')].map(tr => [...tr.children].map(txt));
   ok(rows.some(r => r[0].indexOf('가짜갑') === 0 && /302-0000-1111-22/.test(r[3])), '장부가 없어도 청원에 적힌 계좌는 나옴');
+}
+
+// ── 6) 마이너스 줄 · 선지급 완료 (2026-12-27) ──
+{
+  const row = (k, text, amount, note, x) => Object.assign({ k, src: 'm', gwan: '사무 관리비', hang: '사무용품비', text, amount, note }, x);
+  const pick = (d, n) => { const r = [...d.querySelectorAll('#wkPayG tbody tr')].map(tr => [...tr.children].map(txt)).find(r => r[0].indexOf(n) === 0); return r || []; };
+  const openPay = async (w, d) => {   // 「지급 완료로 적기」 → 창에 넘어간 줄을 본다
+    let got = null; w.FinTransfers.queueDialog = q => { got = q; };
+    d.getElementById('wkPayDone').click(); await wait(2); return got;
+  };
+  const toggle = (w, el, on) => { el.checked = on; el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+
+  // 마이너스 줄
+  const A = make('petition', { saved: { at: '', over: {}, order: [], rows: [row('a1', '주보', 180000, '담임목사'), row('a2', '선물', 800000, '담임목사'), row('a3', '선물 지급함', -800000, '담임목사')] } });
+  A.X.today = () => SUN; await wait(10);
+  ok(pick(A.d, '담임목사')[2] === '180,000' && /3건/.test(pick(A.d, '담임목사')[0]), '마이너스 줄이 받는 분별 합계에서 빠짐: ' + pick(A.d, '담임목사').slice(0, 3).join(' | '));
+  ok(/담임목사 3건\s*180,000원/.test(txt(A.d.querySelector('.wk-page.wk-pet .pays'))), '인쇄 쪽도 마이너스 줄을 뺀 180,000원');
+  ok(txt(A.d.querySelector('#wkPayG tfoot')).replace(/[^\d,]/g, '') === txt(A.d.getElementById('wkPetSum')), '받는 분별 합계의 합 = 결의서 합계');
+  let q = await openPay(A.w, A.d);
+  ok(q && q.rows.filter(r => r.payee === '담임목사').map(r => r.amount).join() === '180000' && q.held.length === 1, '송금 안내: 상쇄된 800,000원 줄은 보내지 않음');
+  ok(A.d.querySelector('tr[data-key="a3"] [data-prel]').hidden && !A.d.querySelector('tr[data-key="a2"] [data-prel]').hidden, '마이너스 줄에는 선지급 칸이 없음');
+  toggle(A.w, A.d.querySelector('tr[data-key="a2"] [data-pre]'), true); await wait(3);
+  ok(/두 번 빠졌습니다/.test(pick(A.d, '담임목사')[1]), '선지급 표시 + 같은 금액 마이너스 줄: 두 번 빠졌다고 알림');
+  // 일부만 뺀 줄
+  const C = make('petition', { saved: { at: '', over: {}, order: [], rows: [row('c1', '가', 100000, '담임목사'), row('c2', '나', 300000, '담임목사'), row('c3', '일부 드림', -120000, '담임목사')] } });
+  C.X.today = () => SUN; await wait(10);
+  q = await openPay(C.w, C.d);
+  const mine = q.rows.filter(r => r.payee === '담임목사');
+  ok(mine.length === 2 && mine.reduce((a, r) => a + r.amount, 0) === 280000 && pick(C.d, '담임목사')[2] === '280,000' && mine.some(r => r.src === 'c2' && r.amount === 180000), '일부만 뺀 줄: 안내 합계 = 이체할 금액 280,000 (줄 열쇠 그대로)');
+
+  // 선지급 완료 체크
+  const S = make('petition', { saved: { at: '', over: {}, order: [], rows: [row('s1', '주보', 180000, '담임목사'), row('s2', '선물', 800000, '담임목사')] } });
+  S.X.today = () => SUN; await wait(10);
+  const rate0 = txt(S.d.querySelector('tr[data-key="s2"] td.rate')), sum0 = txt(S.d.getElementById('wkPetSum'));
+  toggle(S.w, S.d.querySelector('tr[data-key="s2"] [data-pre]'), true); await wait(6);
+  ok(pick(S.d, '담임목사')[2].startsWith('180,000') && /선지급 800,000 뺌/.test(pick(S.d, '담임목사')[2]), '선지급 줄은 이체할 금액에서 빠짐');
+  ok(txt(S.d.querySelector('tr[data-key="s2"] td.rate')) === rate0 && txt(S.d.getElementById('wkPetSum')) === sum0, '결의서 합계 · 집행률은 그대로');
+  ok(JSON.parse(S.settings['petition_' + SUN]).rows[1].prepaid === true, '표시가 결의서와 함께 저장됨');
+  const page = txt(S.d.querySelector('.wk-page.wk-pet'));
+  ok(/\[선지급\] 선물/.test(page) && /이체할 금액 합계\s*270,790원/.test(page), '인쇄 쪽: [선지급] 표시 · 이체할 금액 합계');
+  toggle(S.w, S.d.querySelector('[data-preo="11"]'), true); await wait(6);
+  ok(JSON.parse(S.settings['petition_' + SUN]).over[11].prepaid === true && pick(S.d, '가짜갑')[2].startsWith('0'), '온라인 청원도 선지급 표시 · 이체할 금액 0');
+  ok(!/고침<\/span>/.test(S.d.querySelector('tr[data-o="11"]').innerHTML), '선지급 표시만으로는 청원에 「고침」이 붙지 않음');
+  const P = await S.w.FinWeekly.planWeek(S.X, SUN);
+  ok(P.add.length === 3, '지출 전표에는 선지급 줄도 그대로 들어감');
+  q = await openPay(S.w, S.d);
+  ok(q.rows.map(r => r.amount).join() === '180000' && q.held.length === 2 && q.held.every(h => h.why === '선지급 완료'), '송금 안내: 선지급 줄은 보내지 않음');
+  toggle(S.w, S.d.querySelector('[data-preo="11"]'), false); toggle(S.w, S.d.querySelector('tr[data-key="s2"] [data-pre]'), false); await wait(6);
+  const back = JSON.parse(S.settings['petition_' + SUN]);
+  ok(!('prepaid' in back.rows[1]) && !back.over[11] && pick(S.d, '담임목사')[2] === '980,000', '끄면 처음대로');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

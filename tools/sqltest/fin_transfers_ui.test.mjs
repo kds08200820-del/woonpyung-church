@@ -149,11 +149,13 @@ const DATA = {
     { src: 'kSent', payee: '전기', name: '전기', memo: '전기요금', amount: 40000 },
     { src: 'kZero', payee: '없음', memo: '0원', amount: 0 }
   ];
-  w.FinTransfers.queueDialog({ week: '2026-12-13', rows, onlineCount: 1, onlineSum: 50000, markPaid: () => { marked++; return Promise.resolve({ ok: true, count: 1 }); }, done: () => { doneCb++; } });
+  const held = [{ src: 'kSent', payee: '담임목사', memo: '선물', amount: 800000, why: '선지급 완료' }];
+  w.FinTransfers.queueDialog({ week: '2026-12-13', rows, held, onlineCount: 1, onlineSum: 50000, markPaid: () => { marked++; return Promise.resolve({ ok: true, count: 1 }); }, done: () => { doneCb++; } });
   await wait(5);
   const dlg = w.document.querySelector('.ft-dlg');
   const trs = dlg.querySelectorAll('tbody tr');
   ok(trs.length === 5, '0원 줄은 빼고 5줄');
+  ok(/보내지 않는 줄: 담임목사 선물 800,000원 \(선지급 완료\).*앞서 보낸 송금 안내가 남아/.test(dlg.querySelector('[data-held]').textContent), '선지급 줄은 보내지 않는 줄로 보임 · 앞서 보낸 안내가 남으면 알림');
   const box = i => trs[i].querySelector('input[type=checkbox]');
   ok(box(0).checked && box(1).checked && box(2).checked, '새 줄은 기본으로 고름');
   ok(box(3).disabled && /송금 완료/.test(trs[3].textContent), '이미 송금 완료된 줄은 못 고름');
