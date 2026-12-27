@@ -128,6 +128,8 @@
           <span role="button" tabindex="0" data-go="qtvideo" class="hp-qbox" id="hpGV" hidden><i>오늘의 말씀 영상</i><b>오늘의 QT 를 영상으로</b><span class="hp-qgo" aria-hidden="true">영상 보기 →</span></span>
           <!-- 한 주간의 이슈 고민(2026-11-27 담임목사 "이곳에 '한 주간의 이슈 고민' 박스를"): 이번 주 이슈 제목 — js/issues-feed.js 가 채우고 보인다 -->
           <span role="button" tabindex="0" data-go="issue" class="hp-qbox" id="hpGI" hidden><i>한 주간의 이슈 고민</i><b id="hpGIT">이번 주 이슈</b><span class="hp-qgo" aria-hidden="true">고민하기 →</span></span>
+          <!-- QT 학교 수강신청(2026-12-27 담임목사 "수강신청하기 버튼을 이곳에"): 신청을 받는 동안만 — js/home-panels.js 가 보인다 -->
+          <span role="button" tabindex="0" data-go="qtschool" class="hp-qbox" id="hpGS" hidden><i id="hpGSL">QT 학교</i><b id="hpGST">수강생을 모집합니다</b><span class="hp-qgo" id="hpGSB">수강신청하기 →</span></span>
         </div>
         <!-- 목회자·방송실에게만: 아래 예배 판에 '설교하기'(관리자)·'전체 보기'(방송실 담당) 단추가 떠 있을 때 여기에도 같은 단추를 보여 준다 -->
         <div class="hp-staff" id="hpStaff" hidden>
@@ -196,6 +198,7 @@
       if (go.getAttribute("data-go") === "worship") { openWorship(); return; }
       if (go.getAttribute("data-go") === "qt") { openQt(go); return; }
       if (go.getAttribute("data-go") === "issue") { location.href = "world.html#issues"; return; }
+      if (go.getAttribute("data-go") === "qtschool") { location.href = "classroom.html#qt"; return; }
       if (go.getAttribute("data-go") === "qtvideo") { var vb = document.getElementById("qtHomeVideo"); if (vb && !vb.hidden) vb.click(); return; }   // 오늘의 말씀 영상 — 아래 「오늘의 말씀」 단추와 같은 영상
       if (go.getAttribute("data-go") === "preach") { var pb = document.querySelector("#home .hw-preach"); if (pb) pb.click(); return; }
       if (go.getAttribute("data-go") === "fs") { var fb = document.querySelector("#home .hw-fsbtn"), hero = document.getElementById("home"); if (fb) { hero.scrollIntoView(); fb.click(); } return; }
@@ -582,7 +585,7 @@
   <script src="js/worship.js?v=20261227w1"></script>
   <script src="js/layout.js?v=20261227au1"></script>
   <script src="js/request-alerts.js?v=20261226meal1"></script>
-  <script src="js/home-panels.js?v=20261227tr1"></script>
+  <script src="js/home-panels.js?v=20261227qt5"></script>
   <script src="js/issues-feed.js?v=20261127bk3"></script>
   <script src="js/counsel.js?v=20261217del1"></script>
   <script src="js/main.js?v=20261227b1"></script>
@@ -590,7 +593,7 @@
   <script src="js/upload.js?v=20261125p1"></script>
   <script src="js/categories.js?v=20260906news2"></script>
   <script src="js/tax-season.js?v=20261224ts1"></script>
-  <script src="js/notices.js?v=20261226meal1"></script>
+  <script src="js/notices.js?v=20261227qt5"></script>
   <script src="js/home-news.js?v=20261227nl1"></script>
   <script src="js/ss-growth.js?v=20261226members"></script>
   <script src="js/promo-video.js?v=20261227pv1" defer></script>

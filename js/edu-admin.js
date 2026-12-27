@@ -11,7 +11,7 @@
  *    교적에서 골라 같은 양식의 증명서를 발급하고 그 성도의 자료실(member_files)에 넣는다. 강의실 이수 기록이 있으면 저절로 잇는다.
  *    서버: supabase/20261025_2000_edu_cert_pastor.sql (edu_is_pastor · 목회자만 발급)
  */
-console.log('[edu-admin.js] v20261124sl1');
+console.log('[edu-admin.js] v20261227qt5');
 
 (function () {
   if (window.WPCEduAdmin) return;
@@ -65,6 +65,7 @@ console.log('[edu-admin.js] v20261124sl1');
     function setCard(numId, subId, n, sub) { var a = panel.querySelector('#' + numId), b = panel.querySelector('#' + subId); if (a) a.textContent = n; if (b) b.textContent = sub; }
     ['eduDoneCard', 'eduProgCard', 'eduCertCard'].forEach(function (id, i) { var c = panel.querySelector('#' + id); if (c) c.onclick = function () { openModal(['done', 'prog', 'cert'][i]); }; });
     var more = panel.querySelector('[data-edu-open]'); if (more) more.onclick = function () { openModal('done'); };
+    dashQt(panel);
     load().then(function () {
       var ps = passed(), nOf = function (c) { return ps.filter(function (r) { return r.course === c; }).length; }, nI = nOf('infant');
       var wait = ps.filter(function (r) { return !certOf(r); });
@@ -82,6 +83,36 @@ console.log('[edu-admin.js] v20261124sl1');
       setCard('eduCertNum', 'eduCertSub', '–', ready ? '준비 중' : '불러오지 못했습니다');
       if (box) box.innerHTML = '<p style="color:#92918E;font-size:.86rem;margin:0">' + (ready ? '강의실 기록 표가 아직 없습니다. 마이그레이션 supabase/20261025_1600_edu_classroom.sql 을 실행하면 이수자가 여기에 나타납니다.' : '이수자 명단을 불러오지 못했습니다: ' + esc((e && e.message) || '')) + '</p>';
     });
+  }
+  // QT 학교 신청자(2026-12-27 담임목사 요청) — 카드를 누르면 신청자 표, 거기서 입금 확인 · 허락까지. 화면은 js/qt-school.js
+  function dashQt(panel) {
+    var card = panel.querySelector('#eduQtCard'), num = panel.querySelector('#eduQtNum'), sub = panel.querySelector('#eduQtSub');
+    if (!card) return;
+    X.api('GET', 'edu_records?select=id,title,cohort,edu_date&course_code=eq.qt&order=edu_date.desc').then(function (rows) {
+      if (!rows || !rows.length) { num.textContent = '–'; sub.textContent = '개설된 기수가 없습니다'; return; }
+      return X.api('POST', 'rpc/qts_admin_runs', {}).then(function (q) {
+        if (!q || !q.ok) throw new Error('admin');
+        var by = {}; q.runs.forEach(function (x) { by[x.id] = x; });
+        var r = rows.filter(function (x) { return by[x.id] && by[x.id].applying; })[0] || rows[0], c = by[r.id] || {}, name = (r.title || 'QT 학교') + (r.cohort ? ' ' + r.cohort : '');
+        num.textContent = ((c.pending || 0) + (c.active || 0)) + '명';
+        sub.textContent = name + ' · ' + (c.applying ? '신청 받는 중' : '신청 받지 않음') + (c.pending ? ' · 허락 기다림 ' + c.pending : '') + ' · 눌러서 명단';
+        card.onclick = function () { openQt(r.id); };
+        X.note('qt', c.pending ? '<b>' + esc(name) + '</b> 수강신청 <b>' + c.pending + '명</b>이 허락을 기다립니다.' : '', '신청자 보기', card.onclick, 'eduQtCard');
+      });
+    }).catch(function () { num.textContent = '–'; sub.textContent = '불러오지 못했습니다'; });
+  }
+  function openQt(id) {
+    var m = overlay(860);
+    m.box.innerHTML = '<div style="text-align:right"><button class="btn btn-line" data-x="close" style="padding:3px 11px">닫기</button></div><div data-qt><p class="qt-loading">불러오는 중…</p></div>';
+    m.box.querySelector('[data-x="close"]').onclick = m.close;
+    if (!document.getElementById('crCss')) { var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261227qt5'; document.head.appendChild(l); }
+    var root = m.box.querySelector('[data-qt]');
+    function open() {
+      if (!window.WPCQtSchool) { root.textContent = '화면을 불러오지 못했습니다. 새로 고쳐 주십시오.'; return; }
+      window.WPCQtSchool.people(id, { root: root, api: X.api, esc: X.esc, sess: X.sess, notReady: notReady, rpc: function (n, a) { return X.api('POST', 'rpc/' + n, a || {}); } });
+    }
+    if (window.WPCQtSchool) return open();
+    var s = document.createElement('script'); s.src = 'js/qt-school.js?v=20261227qt5'; s.onload = open; s.onerror = open; document.body.appendChild(s);
   }
   // 이수자 표(대시보드·창 공용)
   function drawList(box, rows, redraw) {

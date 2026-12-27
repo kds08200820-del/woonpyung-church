@@ -1221,7 +1221,7 @@ console.log('[affairs.js] v20261227qt4');
   // ── 설교 대시보드: 통계 + 성경 권별 커버리지 ──
   function renderSermonDashboard(panel) {
     // ── 오른쪽 '알림 · 해야 할 일' — draw()·load*() 가 note(key, html, 단추, 동작, 카드id) 로 올리고(html 비우면 내림) ──
-    var NOTES = {}, NOTE_ORDER = ['workers', 'sun', 'edu', 'video', 'forms', 'wpjobs'];
+    var NOTES = {}, NOTE_ORDER = ['workers', 'sun', 'edu', 'qt', 'video', 'forms', 'wpjobs'];
     function note(key, html, btn, fn, cardId) {
       if (html) NOTES[key] = { html: html, btn: btn, fn: fn }; else delete NOTES[key];
       var c = cardId && panel.querySelector('#' + cardId);
@@ -1342,6 +1342,7 @@ console.log('[affairs.js] v20261227qt4');
         '<div class="dsh-kpis">' +
         kpi({ id: 'eduDoneCard', label: '교육 이수자', numId: 'eduDoneNum', subId: 'eduDoneSub', sub: '불러오는 중…' }) +
         kpi({ id: 'eduProgCard', label: '강의실 수강 중', numId: 'eduProgNum', subId: 'eduProgSub', sub: '진도·응시 현황' }) +
+        kpi({ id: 'eduQtCard', label: 'QT 학교 신청자', numId: 'eduQtNum', subId: 'eduQtSub', sub: '불러오는 중…' }) +
         kpi({ id: 'eduCertCard', label: '교인 증명서', numId: 'eduCertNum', subId: 'eduCertSub', sub: '학습·세례·입교·유아세례 · 발급 대장' }) +
         '</div>' +
         // 이수자 명단은 늘 펼쳐 두지 않고 '교육 이수자' 카드를 누르면 연다(2026-11-15 담임목사 지시) — edu-admin.js 는 #eduList 가 없으면 건너뛴다
@@ -1820,11 +1821,11 @@ console.log('[affairs.js] v20261227qt4');
     // ── 🎓 교육 · 강의실 — 이수자 명단·수강 현황·증명서(js/edu-admin.js, 처음 열 때 한 번 불러온다) ──
     function loadEduClassroom(panel) {
       if (!panel.querySelector('#eduDoneCard')) return;
-      var ctx = { api: api, esc: esc, note: note, pushBackClose: pushBackClose };
+      var s0 = sess(), ctx = { api: api, esc: esc, note: note, pushBackClose: pushBackClose, sess: s0 && { uid: s0.uid, name: '' } };
       function go() { if (document.body.contains(panel)) window.WPCEduAdmin.dash(panel, ctx); }
       if (window.WPCEduAdmin) { go(); return; }
       function add(src, next) { var s = document.createElement('script'); s.src = src; s.onload = next; s.onerror = function () { var b = panel.querySelector('#eduList'); if (b) b.innerHTML = '<p style="color:#92918E;font-size:.86rem;margin:0">강의실 화면을 불러오지 못했습니다.</p>'; }; document.body.appendChild(s); }
-      add('js/catechism-data.js?v=20261025inf1', function () { add('js/edu-admin.js?v=20261124sl1', function () { if (window.WPCEduAdmin) go(); }); });
+      add('js/catechism-data.js?v=20261025inf1', function () { add('js/edu-admin.js?v=20261227qt5', function () { if (window.WPCEduAdmin) go(); }); });
     }
     // 교회 PC 워커(AI 답변 · 주일 자료 · 카카오톡) 마지막 확인이 40분 넘게 지났으면 「해야 할 일」에 올린다(2026-11-25)
     //   supabase/20261125_1400_worker_health.sql — 실행 전이거나 기록이 없으면 조용히 넘어간다
@@ -12943,7 +12944,7 @@ console.log('[affairs.js] v20261227qt4');
       box.innerHTML = '<button type="button" class="btn btn-line" id="edu_back" style="padding:6px 14px;font-size:.84rem;margin-bottom:12px">‹ 교육 목록</button><div class="fin-card" id="edu_run"><p class="qt-loading">불러오는 중…</p></div>';
       box.querySelector('#edu_back').onclick = loadList;
       if (!document.getElementById('crCss')) {
-        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261227qt2'; document.head.appendChild(l);
+        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261227qt5'; document.head.appendChild(l);
       }
       var s = sess(), open = function () {
         var root = box.querySelector('#edu_run'); if (!root) return;
@@ -12953,7 +12954,7 @@ console.log('[affairs.js] v20261227qt4');
           notReady: function (e) { return /42P01|42883|PGRST20[0-9]|does not exist|schema cache|Could not find/i.test((e && e.message) || ''); } });
       };
       if (window.WPCQtSchool) return open();
-      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261227qt4'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261227qt5'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
     }
     function eduPeople(txt) { try { var a = JSON.parse(txt || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && p.name; }) : []; } catch (e) { return []; } }
     function withDisciple(cb) {

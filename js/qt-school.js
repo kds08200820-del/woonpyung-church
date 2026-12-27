@@ -1,21 +1,22 @@
 /* qt-school.js — 강의실 'QT 학교' (2026-12-27 담임목사 요청)
  *  · classroom.js 가 주소 #qt… 를 이 파일에 넘긴다: WPCQtSchool.render(rest, ctx) · 첫 화면 칸: mount(slot, ctx)
- *  · 교육관리(js/affairs.js)가 기수 운영 화면을 연다: WPCQtSchool.run(기수 id, ctx)
- *  · 서버: supabase/20261227_1000_qt_school.sql · 20261227_1800_qt_book.sql(교재 신청 · 개강일) 의 rpc qts_*  — 실행 전이거나 신청 받는 기수가 없으면 첫 화면에 아무것도 보이지 않는다
+ *  · 교육관리(js/affairs.js)가 기수 운영 화면을 연다: WPCQtSchool.run(기수 id, ctx) · 목회행정 대시보드(js/edu-admin.js)가 신청자 표를 연다: people(기수 id, ctx)
+ *  · 서버: supabase/20261227_1000_qt_school.sql · 20261227_1800_qt_book.sql(교재 신청 · 개강일) · 20261227_2000_qt_fee.sql(수강료 · 입금 확인) 의 rpc qts_*  — 실행 전이거나 신청 받는 기수가 없으면 첫 화면에 아무것도 보이지 않는다
  *  · 흐름: 교육 개설 → 공지 → 신청 받기 → 허락 → 교재 신청(신청하면 바로 PDF) → 개강일부터 수강(영상 → 퀴즈 · 주차별 과제) → 수료증
  *    #qt          과정 — 수강신청 · 4주 28편 차례 · 과제 · 자료 · 수료증
  *    #qt/<편>     강의 — 영상을 끝까지 보면 퀴즈가 열린다. 맞히면 그 편을 마친다. 관리자는 공개 전에도 영상과 퀴즈를 본다
  *                 끝까지 보면 퀴즈가 나오고 NEXT_SEC 초 뒤 다음 편으로 이어진다(2026-12-27 담임목사 요청). 못 푼 퀴즈는 '퀴즈 남음'으로 남아 나중에 푼다
  *    #qt/task/<주> 과제 내기
+ *    #qt/preview  교재 미리보기(로그인 없이) — images/qt/book-01~11.webp. 교재 전체 PDF 는 공개 저장소에 두지 않는다
  *    #qt/manage   관리자 — 영상 · 퀴즈 · 자료 올리기와 공개(기수가 달라도 같이 쓴다)
  *  · 올리는 파일 이름: qt-01.mp4 · qt-01.json(제목 · 소개 · 퀴즈) · PDF 자료. 여러 개를 한꺼번에 고를 수 있다
  *  · 영상 · 자료는 지키는 폴더(resources)에 두고, 수강을 허락받은 사람만 6시간짜리 서명 주소로 연다(js/upload.js signUrls)
  *  · 과제 파일은 Supabase 비공개 버킷 qts_tasks — 본인과 관리자만
  */
-console.log('[qt-school.js] v20261227qt4');
+console.log('[qt-school.js] v20261227qt5');
 
 (function () {
-  var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
+  var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, BOOK_PAGES = 11, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
   var X = null;      // classroom.js 가 넘기는 것: { root, api, rpc, esc, sess, openLogin, notReady, rerender }
   var ST = null;     // rpc qts_state 결과
   var SEQ = 0;       // 화면이 바뀐 뒤 늦게 온 응답을 버린다
@@ -69,6 +70,8 @@ console.log('[qt-school.js] v20261227qt4');
   }
   function kd(d) { var m = String(d || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? +m[2] + '월 ' + +m[3] + '일' : ''; }
   function runName(r) { return (r.title || 'QT 학교') + (r.cohort ? ' ' + r.cohort : ''); }
+  function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }
+  function day(t) { return kd(new Date(t).toLocaleDateString('sv')); }
   function taskOf(w) { return ST.tasks.filter(function (t) { return t.week === w; })[0]; }
   function tasksIn() { return ST.tasks.filter(function (t) { return !t.returned; }).length; }
   function open_() { return ST.lessons.filter(function (l) { return l.published; }); }
@@ -87,13 +90,12 @@ console.log('[qt-school.js] v20261227qt4');
     if (!slot) return;
     load().then(function () {
       if (!document.body.contains(slot) || (!ST.run && !ST.admin)) return;
-      var n = passed(), label = !X.sess ? '로그인하고 신청하기' : ST.cert ? '수료증 보기' : ST.status === 'active' ? (!ST.book ? '교재 신청하기' : before() ? '들어가기' : '이어서 배우기') : ST.status ? '신청 상태 보기' : ST.run ? '수강신청' : '들어가기';
+      var n = passed(), label = !X.sess ? '수강신청하기' : ST.cert ? '수료증 보기' : ST.status === 'active' ? (!ST.book ? '교재 신청하기' : before() ? '들어가기' : '이어서 배우기') : ST.status ? '신청 상태 보기' : ST.run ? '수강신청하기' : '들어가기';
       slot.innerHTML = '<article class="cr-course qts-home"><p class="cr-c-part">4주 과정 · 28편</p><h2>' + esc(ST.run ? runName(ST.run) : 'QT 학교') + '</h2>' +
-        '<p class="cr-c-sub">' + (!ST.run ? '신청 받는 기수가 없어 관리자에게만 보입니다' : ST.run.applying ? '수강신청 받는 중' + (ST.run.apply_to ? ' · ' + kd(ST.run.apply_to) + '까지' : '') : '') + (before() ? (ST.run.applying ? ' · ' : '') + kd(ST.run.from) + ' 개강' : '') + '</p>' +
+        '<p class="cr-c-sub">' + (!ST.run ? '신청 받는 기수가 없어 관리자에게만 보입니다' : ST.run.applying ? '수강신청 받는 중' + (ST.run.apply_to ? ' · ' + kd(ST.run.apply_to) + '까지' : '') + (ST.run.fee ? ' · ' + won(ST.run.fee) + '(교재 포함)' : '') : '') + (before() ? (ST.run.applying ? ' · ' : '') + kd(ST.run.from) + ' 개강' : '') + '</p>' +
         '<div class="cr-c-prog">' + (ST.status === 'active' ? '<div class="cr-c-stat"><span>마친 강의</span><b>' + n + '/' + TOTAL + '</b></div>' + bar(n) : '') +
         '<a class="cr-btn" href="#qt">' + label + '</a></div></article>';
       slot.hidden = false;
-      if (!X.sess) slot.querySelector('a').onclick = function (e) { e.preventDefault(); X.openLogin(); };
     }).catch(function () { });
   }
 
@@ -101,15 +103,15 @@ console.log('[qt-school.js] v20261227qt4');
   function render(rest, ctx) {
     X = ctx;
     var seq = ++SEQ, p = (rest && rest[0]) || '';
-    if (!X.sess) {
-      card('<h2>QT 학교</h2><p>로그인한 뒤 들어올 수 있습니다.</p><div class="cr-acts"><button type="button" class="cr-btn" data-login>로그인</button><a class="cr-line" href="#">강의실 첫 화면</a></div>');
-      $('[data-login]').onclick = X.openLogin;
-      return;
-    }
+    if (p === 'preview') return renderPreview();
     if (!ST) setHTML('<p class="qt-loading">불러오는 중…</p>');
     load().then(function () {
       if (seq !== SEQ) return;
-      if (!ST.run && !ST.admin) return card('<h2>QT 학교</h2><p>지금은 신청을 받는 기수가 없습니다.</p><div class="cr-acts"><a class="cr-line" href="#">강의실 첫 화면</a></div>');
+      if (!ST.run && !ST.admin) {
+        card('<h2>QT 학교</h2><p>지금은 신청을 받는 기수가 없습니다.' + (X.sess ? '' : ' 수강 중이면 로그인해 주십시오.') + '</p><div class="cr-acts">' + (X.sess ? '' : '<button type="button" class="cr-btn" data-login>로그인</button>') + '<a class="cr-line" href="#">강의실 첫 화면</a></div>');
+        if (!X.sess) $('[data-login]').onclick = X.openLogin;
+        return;
+      }
       if (p === 'manage' && ST.admin) return renderManage();
       var l = /^\d+$/.test(p) && ST.lessons.filter(function (x) { return x.no === +p; })[0];
       if (l && ST.can) return renderLesson(l);
@@ -122,20 +124,39 @@ console.log('[qt-school.js] v20261227qt4');
   }
 
   /* ═════════════ 과정 ═════════════ */
-  function howTo() { return before() ? '허락되면 교재를 신청해 받고, ' + kd(ST.run.from) + ' 개강일부터 강의를 볼 수 있습니다.' : '허락되면 교재를 신청해 받고 강의를 볼 수 있습니다.'; }
+  function howTo() { return (ST.run.fee && !ST.paid ? '입금이 확인되면 수강이 허락됩니다. ' : '') + '허락되면 교재를 신청해 받고' + (before() ? ', ' + kd(ST.run.from) + ' 개강일부터' : '') + ' 강의를 볼 수 있습니다.'; }
+  // 교재 표지와 미리보기 — 신청하기 전에 보는 소개
+  function coverHTML() {
+    return '<a class="qts-cover" href="#qt/preview"><img src="images/qt/cover.webp?v=20261227" width="480" height="679" alt="QT 학교 교재 표지"><span>교재 미리보기</span></a>';
+  }
+  // 수강료와 입금 계좌. 계좌는 로그인한 사람에게만 서버가 준다(입금이 확인되면 오지 않는다)
+  function payHTML() {
+    if (!ST.run.fee) return '';
+    var a = ST.pay;
+    return '<dl class="qts-pay"><dt>수강료</dt><dd><b>' + won(ST.run.fee) + '</b> (교재 포함)</dd>' + (ST.paid ? '<dt>입금</dt><dd>' + day(ST.paid) + '에 확인했습니다.</dd>'
+      : '<dt>입금 계좌</dt><dd>' + (!X.sess ? '로그인하면 볼 수 있습니다.' : a ? '<b>' + esc((a.bank ? a.bank + ' ' : '') + a.account) + '</b>' + (a.holder ? ' (예금주 ' + esc(a.holder) + ')' : '') + ' <button type="button" class="cr-line cr-sm" data-copy>계좌번호 복사</button><small>신청하는 분의 이름으로 보내 주십시오.</small>' : '교회에 문의해 주십시오.') + '</dd>') + '</dl>';
+  }
   function bookHTML() {
     if (ST.status !== 'active') return '';
     var b = books();
     return '<div class="cr-card qts-apply"><h2>교재</h2>' + (!ST.book ? '<p>신청하면 교재 PDF를 바로 받을 수 있습니다.</p><div class="cr-acts"><button type="button" class="cr-btn" data-book>교재 신청</button></div>'
-      : b.length ? '<p>' + kd(new Date(ST.book).toLocaleDateString('sv')) + '에 신청했습니다.</p><div class="cr-acts">' + b.map(function (f) { return '<button type="button" class="cr-btn" data-file="' + f.id + '">' + (b.length > 1 ? esc(f.title) : '교재 받기') + '</button>'; }).join('') + '</div>'
+      : b.length ? '<p>' + day(ST.book) + '에 신청했습니다.</p><div class="cr-acts">' + b.map(function (f) { return '<button type="button" class="cr-btn" data-file="' + f.id + '">' + (b.length > 1 ? esc(f.title) : '교재 받기') + '</button>'; }).join('') + '</div>'
         : '<p>신청했습니다. 교재가 올라오면 여기에서 받을 수 있습니다.</p>') + '<p class="qts-msg" data-book-msg role="status"></p></div>';
   }
   function applyHTML() {
     if (ST.status === 'active' || !ST.run) return '';
-    if (ST.status === 'pending') return '<div class="cr-card qts-apply"><h2>신청했습니다</h2><p>' + howTo() + '</p></div>';
     if (ST.status === 'stopped') return '<div class="cr-card qts-apply"><h2>지금은 수강할 수 없습니다</h2><p>교회에 문의해 주십시오.</p></div>';
-    return '<div class="cr-card qts-apply"><h2>수강신청</h2><p>신청한 뒤 ' + howTo() + (ST.run.apply_to ? ' ' + kd(ST.run.apply_to) + '까지 신청할 수 있습니다.' : '') +
-      '</p><div class="cr-acts"><button type="button" class="cr-btn" data-apply>신청하기</button></div><p class="qts-msg" role="status"></p></div>';
+    var sent = ST.status === 'pending';
+    return '<div class="cr-card qts-apply qts-intro">' + coverHTML() + '<div><h2>' + (sent ? '신청했습니다' : '수강신청') + '</h2>' + payHTML() +
+      '<p>' + howTo() + (!sent && ST.run.apply_to ? ' ' + kd(ST.run.apply_to) + '까지 신청할 수 있습니다.' : '') + '</p>' +
+      (sent ? '' : '<div class="cr-acts">' + (X.sess ? '<button type="button" class="cr-btn" data-apply>신청하기</button>' : '<button type="button" class="cr-btn" data-login>로그인하고 신청하기</button>') + '</div>') +
+      '<p class="qts-msg" role="status"></p></div></div>';
+  }
+  function renderPreview() {
+    var h = '';
+    for (var i = 1; i <= BOOK_PAGES; i++) h += '<img src="images/qt/book-' + (i < 10 ? '0' : '') + i + '.webp?v=20261227" width="827" height="1170" alt="교재 미리보기 ' + i + '쪽"' + (i > 2 ? ' loading="lazy"' : '') + '>';
+    setHTML('<div class="qts-top"><a class="cr-nav-back" href="#qt">‹ QT 학교</a></div><header class="cr-l-head"><h2>교재 미리보기</h2><p class="cr-l-meta">교재의 앞부분과 과제 하루치입니다.</p></header>' +
+      '<div class="qts-pages">' + h + '</div><div class="cr-l-foot"><a class="cr-btn" href="#qt">QT 학교로 가기</a></div>');
   }
   function progHTML(n, nx) {
     if (ST.cert) return '<div class="cr-card qts-apply"><h2>수료했습니다</h2><p>' + esc(ST.cert.no) + ' · ' + kd(ST.cert.on) + '</p><div class="cr-acts"><a class="cr-btn" href="edu-print.html?done=' + ST.cert.id + '" target="_blank" rel="noopener">수료증 보기</a></div></div>';
@@ -179,6 +200,12 @@ console.log('[qt-school.js] v20261227qt4');
         call(fn, { p_edu: ST.run.id }).then(function () { X.rerender(); }, function (e) { b.disabled = false; $(msg).textContent = why(e); });
       };
     }
+    if ($('[data-login]')) $('[data-login]').onclick = X.openLogin;
+    var cp = $('[data-copy]');
+    if (cp) cp.onclick = function () {
+      var no = ST.pay.account;
+      Promise.resolve().then(function () { return navigator.clipboard.writeText(no); }).then(function () { cp.textContent = '복사했습니다'; }, function () { prompt('계좌번호를 길게 눌러 복사해 주십시오.', no); });
+    };
     ask('[data-apply]', 'qts_apply', '.qts-msg');
     ask('[data-book]', 'qts_book', '[data-book-msg]');
     each('[data-file]', function (btn) {
@@ -477,23 +504,28 @@ console.log('[qt-school.js] v20261227qt4');
   }
   function noticeText(r) {
     return runName(r) + ' 수강생을 모집합니다.\n\n' + (r.from ? '기간: ' + kd(r.from) + (r.to ? ' ~ ' + kd(r.to) : '부터') + '\n' : '') + '내용: 4주 동안 5분 영상 28편과 퀴즈, 주차별 과제\n교재: 수강을 허락받은 뒤 강의실에서 신청하면 PDF로 받습니다.\n' +
+      (r.fee ? '수강료: ' + won(r.fee) + '(교재 포함). 입금이 확인되면 수강이 허락됩니다. 입금 계좌는 신청 화면에서 안내합니다.\n' : '') +
       (r.apply_to ? '신청 마감: ' + kd(r.apply_to) + '\n' : '') + '신청: 홈페이지에 로그인한 뒤 강의실의 QT 학교에서 신청해 주십시오.' + (r.content ? '\n\n' + r.content : '');
   }
   function renderRun(r) {
     var act = r.people.filter(function (p) { return p.status === 'active'; }), wait = r.people.filter(function (p) { return p.status === 'pending'; }), stop = r.people.filter(function (p) { return p.status === 'stopped'; });
     var btn = function (p, to, label) { return '<button type="button" class="cr-line cr-sm" data-user="' + esc(p.id) + '" data-to="' + to + '">' + label + '</button>'; };
+    var pay = function (p) { return r.fee ? ' · ' + (p.paid ? day(p.paid) + ' 입금 확인' : '입금 전') : ''; };
     var link = function (p) { return p.linked ? '' : ' · 교적에 이어지지 않음'; };
     setHTML('<header class="cr-l-head"><h2>' + esc(runName(r)) + ' 운영</h2><p class="cr-l-meta">공개한 강의 ' + r.published + '/' + TOTAL + '편 · <a href="classroom.html#qt/manage">강의 올리기</a></p></header><p class="qts-msg" data-run-msg role="alert"></p>' +
-      '<section class="qts-week"><h3>1. 공지</h3>' + (r.noticed_at ? '<p class="cr-note">' + kd(new Date(r.noticed_at).toLocaleDateString('sv')) + '에 공지했습니다.</p>' : '') +
+      '<section class="qts-week"><h3>1. 공지</h3>' + (r.noticed_at ? '<p class="cr-note">' + day(r.noticed_at) + '에 공지했습니다.</p>' : '') +
       '<details' + (r.noticed_at ? '' : ' open') + '><summary>공지 쓰기</summary><label class="qts-field">제목<input type="text" data-nt maxlength="100" value="' + esc(runName(r) + ' 수강생 모집') + '"></label>' +
       '<label class="qts-field">내용<textarea data-nb rows="8">' + esc(noticeText(r)) + '</textarea></label><button type="button" class="cr-btn" data-notice>공지 올리기</button></details></section>' +
       '<section class="qts-week"><h3>2. 수강신청</h3><p class="cr-note">' + (r.applying ? '신청을 받고 있습니다' + (r.apply_to ? ' (' + kd(r.apply_to) + '까지)' : '') + '.' : r.state === 'open' ? '신청 마감일이 지났습니다.' : r.state === 'closed' ? '신청을 마감했습니다.' : '아직 신청을 받지 않습니다.') + '</p>' +
       '<div class="cr-acts" style="margin-top:10px"><label class="qts-field qts-date">마감일(선택)<input type="date" data-to-date value="' + esc(r.apply_to || '') + '"></label><button type="button" class="cr-btn" data-state="open">' + (r.applying ? '마감일 바꾸기' : '신청 받기') + '</button>' +
       (r.applying ? '<button type="button" class="cr-line" data-state="closed">마감하기</button>' : '') + '</div>' +
-      '<ol style="margin-top:14px">' + (wait.map(function (p) { return '<li><div><span class="t"><b>' + esc(p.name) + '</b><small>' + kd(p.at) + ' 신청' + link(p) + '</small></span>' + btn(p, 'active', '허락') + btn(p, 'stopped', '거절') + '</div></li>'; }).join('') || '<li><div>기다리는 신청이 없습니다.</div></li>') + '</ol></section>' +
+      '<details data-fee-box' + (r.fee ? '' : ' open') + '><summary>수강료: ' + (r.fee ? won(r.fee) : '없음') + '</summary><div class="cr-acts"><label class="qts-field qts-date">수강료(원, 교재 포함)<input type="number" data-fee min="0" max="1000000" step="1000" value="' + (r.fee || 0) + '"></label>' +
+      '<label class="qts-field qts-date">입금 계좌를 가져올 신청서<select data-form><option value="">불러오는 중…</option></select></label><button type="button" class="cr-btn" data-fee-save disabled>저장</button></div></details>' +
+      '<ol style="margin-top:14px">' + (wait.map(function (p) { return '<li><div><span class="t"><b>' + esc(p.name) + '</b><small>' + kd(p.at) + ' 신청' + pay(p) + link(p) + '</small></span>' + (r.fee && !p.paid ? '<button type="button" class="cr-btn cr-sm" data-payok="' + esc(p.id) + '" data-then="active">입금 확인하고 허락</button>' : '') + btn(p, 'active', r.fee && !p.paid ? '입금 전 허락' : '허락') + btn(p, 'stopped', '거절') + '</div></li>'; }).join('') || '<li><div>기다리는 신청이 없습니다.</div></li>') + '</ol></section>' +
       '<section class="qts-week"><h3>3. 수강 · 4. 수료증</h3><p class="cr-note" style="margin:0 0 10px">교재 신청 ' + act.filter(function (p) { return p.book; }).length + '/' + act.length + '명' + (r.from && r.from > new Date().toLocaleDateString('sv') ? ' · ' + kd(r.from) + ' 개강일부터 영상이 열립니다' : '') + '</p><ol>' + (act.map(function (p) {
         var n = p.tasks.filter(function (t) { return !t.returned; }).length;
-        return '<li><div><span class="t"><b>' + esc(p.name) + '</b><small>강의 ' + p.passed + '/' + TOTAL + ' · 과제 ' + n + '/' + WEEKS + ' · 교재 ' + (p.book ? kd(new Date(p.book).toLocaleDateString('sv')) + ' 신청' : '신청 전') + link(p) + '</small></span>' +
+        return '<li><div><span class="t"><b>' + esc(p.name) + '</b><small>강의 ' + p.passed + '/' + TOTAL + ' · 과제 ' + n + '/' + WEEKS + ' · 교재 ' + (p.book ? day(p.book) + ' 신청' : '신청 전') + pay(p) + link(p) + '</small></span>' +
+          (r.fee && !p.cert ? '<button type="button" class="cr-line cr-sm" data-payok="' + esc(p.id) + '"' + (p.paid ? ' data-off="1">입금 확인 취소' : '>입금 확인') + '</button>' : '') +
           (p.cert ? '<a class="cr-line cr-sm" href="edu-print.html?done=' + p.cert.id + '" target="_blank" rel="noopener">' + esc(p.cert.no) + '</a><button type="button" class="cr-line cr-sm" data-void="' + p.cert.id + '" data-name="' + esc(p.name) + '">발급 취소</button>'
             : (p.ready ? '<button type="button" class="cr-btn cr-sm" data-cert="' + esc(p.id) + '"' + (p.linked ? '' : ' disabled') + '>수료증 발급</button>' : '') + btn(p, 'stopped', '멈추기')) + '</div>' +
           (p.tasks.length ? '<details class="qts-tasks"><summary>낸 과제 보기</summary>' + p.tasks.map(function (t) {
@@ -515,6 +547,18 @@ console.log('[qt-school.js] v20261227qt4');
       go(b, X.api('POST', 'notices', { title: t, body: body, pinned: false, user_id: X.sess.uid, author_name: X.sess.name || '운평장로교회' }).then(function () { return call('qts_admin_run', { p_edu: r.id, p_noticed: true }); }));
     });
     on('[data-state]', function (b) { go(b, call('qts_admin_run', { p_edu: r.id, p_state: b.getAttribute('data-state'), p_to: $('[data-to-date]').value || null })); });
+    on('[data-payok]', function (b) {
+      var u = b.getAttribute('data-payok'), off = !!b.getAttribute('data-off');
+      if (off && !confirm('입금 확인을 취소할까요? 수강은 그대로입니다.')) return;
+      go(b, call('qts_admin_paid', { p_edu: r.id, p_user: u, p_on: !off }).then(function () { return b.getAttribute('data-then') ? call('qts_admin_enroll', { p_edu: r.id, p_user: u, p_status: 'active' }) : null; }));
+    });
+    on('[data-fee-save]', function (b) { go(b, call('qts_admin_fee', { p_edu: r.id, p_fee: Math.round(+$('[data-fee]').value || 0), p_form: +$('[data-form]').value || null })); });
+    X.api('GET', 'app_forms?select=id,title,pay_bank,pay_account,pay_holder&pay_account=neq.&order=id.desc').then(function (fs) {
+      var sel = $('[data-form]');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">고르지 않음</option>' + (fs || []).map(function (f) { return '<option value="' + f.id + '"' + (f.id === r.pay_form ? ' selected' : '') + '>' + esc(f.title + ' (' + f.pay_bank + ' ' + f.pay_account + ' ' + f.pay_holder + ')') + '</option>'; }).join('');
+      $('[data-fee-save]').disabled = false;
+    }).catch(function (e) { msg.textContent = '신청서 계좌를 불러오지 못했습니다. ' + why(e); });
     on('[data-user]', function (b) { go(b, call('qts_admin_enroll', { p_edu: r.id, p_user: b.getAttribute('data-user'), p_status: b.getAttribute('data-to') })); });
     on('[data-cert]', function (b) { go(b, call('qts_admin_cert', { p_edu: r.id, p_user: b.getAttribute('data-cert') })); });
     on('[data-void]', function (b) { if (confirm(b.getAttribute('data-name') + ' 님의 수료증 발급을 취소할까요?')) go(b, call('edu_complete_void', { p_id: +b.getAttribute('data-void'), p_void: true })); });
@@ -522,5 +566,21 @@ console.log('[qt-school.js] v20261227qt4');
     bindTaskFiles(msg);
   }
 
-  window.WPCQtSchool = { render: render, mount: mount, run: run };
+  /* ═════════════ 신청자 표(목회행정 대시보드에서 연다) ═════════════ */
+  function people(id, ctx) {
+    X = ctx;
+    var seq = ++SEQ;
+    call('qts_admin_state', { p_edu: id }).then(function (r) {
+      if (seq !== SEQ) return;
+      var st = { pending: '허락 기다림', active: '수강', stopped: '거절 · 멈춤' };
+      setHTML('<header class="cr-l-head"><h2>' + esc(runName(r)) + ' 신청자 ' + r.people.filter(function (p) { return p.status !== 'stopped'; }).length + '명</h2><p class="cr-l-meta">' + (r.applying ? '신청 받는 중' + (r.apply_to ? ' · ' + kd(r.apply_to) + '까지' : '') : '신청을 받고 있지 않습니다') + (r.from ? ' · ' + kd(r.from) + ' 개강' : '') + '</p></header>' +
+        (r.people.length ? '<div class="qts-tbl"><table><thead><tr><th>이름</th><th>신청한 날</th><th>상태</th>' + (r.fee ? '<th>입금</th>' : '') + '<th>교재</th><th>강의</th></tr></thead><tbody>' + r.people.map(function (p) {
+          return '<tr><td><b>' + esc(p.name) + '</b></td><td>' + day(p.at) + '</td><td>' + (p.cert ? '수료' : st[p.status]) + '</td>' + (r.fee ? '<td>' + (p.paid ? day(p.paid) + ' 확인' : '입금 전') + '</td>' : '') + '<td>' + (p.book ? '받음' : '신청 전') + '</td><td>' + p.passed + '/' + TOTAL + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="cr-note">아직 신청한 분이 없습니다.</p>') +
+        '<div class="cr-acts" style="margin-top:16px"><button type="button" class="cr-btn" data-run>입금 확인 · 허락하기</button></div>');
+      $('[data-run]').onclick = function () { run(id, X); };
+    }).catch(function (e) { if (seq === SEQ) card('<h2>QT 학교</h2><p>' + esc(why(e)) + '</p>'); });
+  }
+
+  window.WPCQtSchool = { render: render, mount: mount, run: run, people: people };
 })();

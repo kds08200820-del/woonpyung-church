@@ -40,6 +40,16 @@ await db.exec(mig); await db.exec(mig);
 const book = fs.readFileSync(repo + '/supabase/20261227_1800_qt_book.sql', 'utf8');
 await db.exec(book); await db.exec(book);
 ok(true, '두 번 실행');
+// 수강료(20261227_2000): 신청서 표가 있어야 한다. 이미 개설된 1기에 10,000원이 적히는지 본 뒤 지운다
+await db.exec(`create table public.app_forms(id bigint primary key, title text, pay_bank text not null default '', pay_account text not null default '', pay_holder text not null default '', published boolean);
+  insert into public.app_forms values (1, '다른 신청서', '은행', '111', '가', true), (2, '찬양집 ''모두의찬양 '' 신청', '은행', '222-3', '나', true), (3, '계좌 없음', '', '', '', true);
+  insert into public.edu_records(title, cohort, course_code) values ('QT 학교', '1기', 'qt')`);
+const fee = fs.readFileSync(repo + '/supabase/20261227_2000_qt_fee.sql', 'utf8');
+await db.exec(fee); await db.exec(fee);
+ok(JSON.stringify((await db.query('select fee, pay_form::int, apply_state from public.qts_runs')).rows) === JSON.stringify([{ fee: 10000, pay_form: 2, apply_state: 'draft' }]), '1기 10,000원 · 모두의찬양 계좌 · 신청은 아직 안 엶');
+await db.exec(`update public.qts_runs set fee = 5000`); await db.exec(fee);
+ok((await db.query('select fee from public.qts_runs')).rows[0].fee === 5000, '다시 실행해도 바꾼 수강료는 그대로');
+await db.exec(`delete from public.edu_records where course_code = 'qt'`);
 
 const as = async (uid, sql, params) => {
   await db.exec(`select set_config('t.uid','${uid || ''}',false); set role ${uid ? 'authenticated' : 'anon'}`);
@@ -170,6 +180,25 @@ await db.exec(`insert into public.resources values ('https://x.test/f/resources/
 ok((await access(B, [`resources/${ADMIN}/9-r.pdf`, `resources/${ADMIN}/8-n.pdf`, `gyojeok/${ADMIN}/1-p.jpg`])).length === 1, '자료실 파일은 예전처럼, 다른 것은 막힘');
 let kept = false; try { await as(ADMIN, `delete from public.edu_records where id = '${RUN}'`); } catch (e) { kept = /foreign key/.test(e.message); }
 ok(kept, '신청이 있는 기수는 지워지지 않음');
+
+// 9) 수강료 · 입금 확인
+const C = U(3);
+await db.exec(`insert into auth.users values ('${C}')`);
+ok(!(await rpc(C, 'qts_admin_fee', RUN2, 0, null)).ok && !(await rpc(C, 'qts_admin_paid', RUN2, C, true)).ok && await denied(null, `select public.qts_admin_fee('${RUN2}', 0, null)`), '수강료 · 입금 확인은 관리자만');
+ok(!(await rpc(ADMIN, 'qts_admin_fee', RUN2, 10000, null)).ok && !(await rpc(ADMIN, 'qts_admin_fee', RUN2, 10000, 3)).ok && !(await rpc(ADMIN, 'qts_admin_fee', RUN2, -1, 2)).ok && !(await rpc(ADMIN, 'qts_admin_fee', OTHER, 1, 2)).ok, '계좌 없는 수강료 · 음수 · 다른 교육은 거절');
+ok((await rpc(ADMIN, 'qts_admin_fee', RUN2, 10000, 2)).ok, '수강료 저장');
+let g = await rpc(null, 'qts_state');
+ok(g.run.fee === 10000 && g.pay === null && !JSON.stringify(g).includes('222-3'), '로그인 전: 수강료는 보이고 계좌는 안 옴');
+ok((await rpc(C, 'qts_state')).pay.account === '222-3', '로그인하면 계좌가 보임');
+ok(!(await rpc(ADMIN, 'qts_admin_paid', RUN2, C, true)).ok, '신청 전에는 입금 확인 안 됨');
+await rpc(C, 'qts_apply', RUN2);
+g = await rpc(C, 'qts_state');
+ok(g.status === 'pending' && g.pay.account === '222-3' && g.paid === null, '신청한 뒤에도 입금 전이면 계좌가 보임');
+await rpc(ADMIN, 'qts_admin_paid', RUN2, C, true);
+g = await rpc(C, 'qts_state'); r = await rpc(ADMIN, 'qts_admin_state', RUN2);
+ok(g.paid && g.pay === null && g.status === 'pending' && r.fee === 10000 && r.pay_form === 2 && r.people.find(p => p.id === C).paid, '입금 확인: 계좌가 사라지고 관리자 화면에 남음 · 허락은 따로');
+await rpc(ADMIN, 'qts_admin_paid', RUN2, C, false);
+ok((await rpc(C, 'qts_state')).paid === null, '입금 확인 취소');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

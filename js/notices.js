@@ -61,11 +61,21 @@ window.ChurchNotices = (function () {
     }).filter(Boolean);
   }
 
+  // QT 학교 공지에는 교재 표지 · 미리보기와 수강신청 단추를 붙인다(신청을 받는 동안만 단추) — 2026-12-27 담임목사
+  const isQt = (n) => /QT\s*학교/.test(n.title || "");
+  let qtOpen = false;
+  function qtHtml(n) {
+    if (n.auto || !isQt(n)) return "";
+    return `<p style="margin:14px 0 0"><a href="classroom.html#qt/preview" style="display:inline-block;text-align:center"><img src="images/qt/cover.webp?v=20261227" width="150" height="212" loading="lazy" alt="QT 학교 교재 표지" style="display:block;border:1px solid var(--line)" /><span style="display:block;margin-top:6px;font-size:.88rem;text-decoration:underline">교재 미리보기</span></a></p>`
+      + (qtOpen ? `<p style="margin:12px 0 0"><a class="btn btn-solid" href="classroom.html#qt">수강신청하기</a></p>` : "");
+  }
+
   async function fetchAll() {
     if (!ready()) { notices = []; return; }
     const mealP = api("POST", "rpc/fellowship_notice", {}).catch(() => []);   // SQL(20261226_2300) 실행 전 · 오류면 없는 것으로
     try { notices = await api("GET", "notices?select=*&order=pinned.desc,created_at.desc&limit=100") || []; loaded = true; }
     catch (e) { notices = []; loaded = true; }  // 테이블 미생성 등 → 빈 목록
+    if (notices.some(isQt)) qtOpen = await api("POST", "rpc/qts_state", {}).then((q) => !!(q && q.run && q.run.applying)).catch(() => false);
     const meals = mealNotices(await mealP, notices);
     const auto = window.WPCTaxSeason && WPCTaxSeason.notice(notices);   // 12월 셋째 주일부터 한 달: 기부금영수증 신청 안내(js/tax-season.js)
     if (auto) notices.unshift(auto);
@@ -114,7 +124,7 @@ window.ChurchNotices = (function () {
 
   function noticeHtml(n, compact, admin) {
     const pin = n.pinned ? `<span class="nt-pin">고정</span>` : "";
-    const link = n.auto && n.link ? `<p style="margin:10px 0 0"><a class="btn btn-line" href="${esc(n.link)}">${esc(n.linkText)}</a></p>` : "";
+    const link = qtHtml(n) || (n.auto && n.link ? `<p style="margin:10px 0 0"><a class="btn btn-line" href="${esc(n.link)}">${esc(n.linkText)}</a></p>` : "");
     if (n.auto) admin = false;   // 저절로 뜨는 안내는 고치거나 지우는 단추가 없다
     const del = admin ? `<button type="button" class="nt-del" data-id="${n.id}" aria-label="삭제">삭제</button>` : "";
     const edit = admin ? `<button type="button" class="nt-edit" data-id="${n.id}" aria-label="수정">수정</button>` : "";

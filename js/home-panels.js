@@ -103,8 +103,21 @@
       put(v); try { localStorage.setItem('h8_tree', JSON.stringify({ uid: uid, v: v })); } catch (e) { }
     }).catch(function () { });
   }
-  sum(); tree();
+  /* ── QT 학교 수강신청 ── 신청을 받는 동안만 정원 칸에 보인다. 신청한 뒤에는 신청 상태를 본다 (2026-12-27 담임목사) */
+  function school() {
+    var el = $('hpGS'); if (!el) return;
+    api('rpc/qts_state', {}).then(function (q) {
+      var r = q && q.run;
+      el.hidden = !(r && r.applying);
+      if (el.hidden) return;
+      var m = String(r.apply_to || '').match(/^\d+-(\d+)-(\d+)/);
+      $('hpGSL').textContent = (r.title || 'QT 학교') + (r.cohort ? ' ' + r.cohort : '');
+      $('hpGST').textContent = q.status === 'active' ? '수강하고 있습니다' : q.status ? '신청했습니다' : m ? +m[1] + '월 ' + +m[2] + '일까지 신청' : '수강생을 모집합니다';
+      $('hpGSB').textContent = q.status ? '들어가기 →' : '수강신청하기 →';
+    }).catch(function () { });
+  }
+  sum(); tree(); school();
   var was = !!sess();
-  setInterval(function () { var now = !!sess(); if (now !== was) { was = now; sum(); tree(); } }, 2000);   // 이 화면에서 로그인 · 로그아웃하면 다시 그린다
+  setInterval(function () { var now = !!sess(); if (now !== was) { was = now; sum(); tree(); school(); } }, 2000);   // 이 화면에서 로그인 · 로그아웃하면 다시 그린다
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { sum(); tree(); } });
 })();
