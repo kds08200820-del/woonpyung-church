@@ -1,30 +1,34 @@
 /* promo-video.js — 첫 화면(index.html · home.html) 홍보 영상 팝업 (2026-12-27 담임목사 요청: QT 학교 홍보 영상을 첫 화면에서 자동재생)
- *  · 영상 넣는 법: 세로(9:16) mp4 와 표지 jpg 를 저장소에 올리고 아래 SET 의 video · poster 에 적는다. video 가 비어 있으면 아무것도 하지 않는다(내릴 때도 비운다)
+ *  · 영상 바꾸는 법: video/qt-school-promo.mp4(세로 9:16, 720×1280 으로 줄여 10MB 안쪽) · images/promo/qt-school.jpg 를 같은 이름으로 덮어쓰고, 아래 SET 의 ?v= 와 두 html 의 promo-video.js?v= 를 올린다
+ *    줄이기: ffmpeg -i 원본.mp4 -vf scale=720:1280 -c:v libx264 -crf 25 -pix_fmt yuv420p -g 48 -c:a aac -b:a 96k -movflags +faststart video/qt-school-promo.mp4
+ *  · 내리는 법: SET 의 video 를 비운다(그러면 아무것도 하지 않는다)
  *  · 브라우저가 소리 나는 자동재생을 막으므로 소리 없이 시작하고 「소리 켜기」를 둔다. 자동재생이 막힌 기기(절전 등)에서는 「재생」 단추가 보인다
  *  · 표지와 영상이 실제로 열릴 때만 띄운다 — 파일이 없거나 끊기면 빈 창이 뜨지 않는다
- *  · 닫으면 그날은 다시 뜨지 않고(두 첫 화면이 함께 기억), 「다시 보지 않기」는 이 영상에 한해 계속. 영상 주소가 바뀌면 새로 뜬다
+ *  · 닫으면 그날은 다시 뜨지 않고(두 첫 화면이 함께 기억), 「1주일간 보지 않기」는 7일, 「다시 보지 않기」는 계속. 목소리 등만 바꾼 새 파일에도 이 선택은 이어지고, SET 의 id 를 바꾸면(다른 홍보) 새로 뜬다
  *  · 뜨지 않는 때: 주소에 ?… · #… 가 붙어 들어왔을 때(알림 · 로그인 복귀 · 방송실 등), 다른 창이 열려 있을 때, 예배 중이거나 곧 시작할 때, 글을 쓰고 있을 때
  */
-console.log('[promo-video.js] v20261227pv1');
+console.log('[promo-video.js] v20261227pv2');
 
 (function () {
   'use strict';
   var SET = window.WPC_PROMO || {
-    video: '',        // 예: 'video/qt-school-promo.mp4?v=20261227a'
-    poster: '',       // 예: 'images/promo/qt-school.jpg?v=20261227a'
+    id: 'qt-school-1',
+    video: 'video/qt-school-promo.mp4?v=20261227a',
+    poster: 'images/promo/qt-school.jpg?v=20261227a',
+    end: '2027-01-10',      // 이날부터는 저절로 뜨지 않는다(영상에 '수강신청 1월 9일까지'가 나온다). 비우면 계속
     title: 'QT 학교 홍보 영상',
     link: '',         // 예: 'classroom.html#qt' — 수강신청을 받기 시작하면 적는다. 비우면 단추가 없다
     linkText: 'QT 학교 알아보기'
   };
-  var KEY = 'wpc_promo', WAIT = 15000;      // WAIT: 이 안에 준비되지 않으면 이번에는 띄우지 않는다(ms)
-  if (!SET.video || !SET.poster) return;
+  var KEY = 'wpc_promo', WAIT = 15000, NEVER = -1;      // WAIT: 이 안에 준비되지 않으면 이번에는 띄우지 않는다(ms)
+  if (!SET.video || !SET.poster || (SET.end && day(0) >= SET.end)) return;
   if ((location.search && !/^\?(source=pwa|home=1)$/.test(location.search)) || location.hash.length > 1) return;
 
-  function today() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+  function day(n) { return new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10); }      // 한국 날짜, n일 뒤
   function seen() {
-    try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); return !!s && s.v === SET.video && (s.never === true || s.day === today()); } catch (e) { return false; }
+    try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); return !!s && s.id === SET.id && s.until > day(0); } catch (e) { return false; }
   }
-  function remember(never) { try { localStorage.setItem(KEY, JSON.stringify({ v: SET.video, day: today(), never: !!never })); } catch (e) { } }
+  function remember(days) { try { localStorage.setItem(KEY, JSON.stringify({ id: SET.id, until: days === NEVER ? '9999' : day(days) })); } catch (e) { } }      // until: 이날부터 다시 뜬다
   if (seen()) return;
 
   function shown(el) { return !!el && el.getClientRects().length > 0; }
@@ -47,7 +51,7 @@ console.log('[promo-video.js] v20261227pv1');
     '.pv-row{display:flex;gap:8px;padding:10px 10px 0}' +
     '.pv-btn{flex:1 1 0;display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 8px;border:1px solid #fff;border-radius:2px;background:transparent;color:#fff;font:inherit;font-size:.96rem;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap}' +
     '.pv-btn.on,.pv a.pv-btn{background:#fff;color:#111}' +
-    '.pv-never{display:block;width:100%;min-height:44px;border:0;background:none;color:#D9D8D5;font:inherit;font-size:.86rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
+    '.pv-later{padding:0 10px;gap:4px}.pv-later button{flex:1 1 auto;padding:0;white-space:nowrap;min-height:44px;border:0;background:none;color:#D9D8D5;font:inherit;font-size:.84rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
     '.pv button:focus-visible,.pv a:focus-visible{outline:3px solid #E9B44C;outline-offset:-3px}';
 
   var still = false;      // 움직임 줄이기 · 데이터 절약: 저절로 틀지 않고 표지와 「재생」만
@@ -79,10 +83,10 @@ console.log('[promo-video.js] v20261227pv1');
       box.innerHTML = '<div class="pv-box"><div class="pv-stage"><button type="button" class="pv-play" hidden>재생</button></div>' +
         '<div class="pv-row"><button type="button" class="pv-btn on pv-sound">소리 켜기</button><button type="button" class="pv-btn pv-close">닫기</button></div>' +
         '<div class="pv-row pv-more" hidden><a class="pv-btn"></a></div>' +
-        '<button type="button" class="pv-never">다시 보지 않기</button></div>';
+        '<div class="pv-row pv-later"><button type="button" class="pv-week">1주일간 보지 않기</button><button type="button" class="pv-never">다시 보지 않기</button></div></div>';
       var stage = box.querySelector('.pv-stage'), play = box.querySelector('.pv-play'), sound = box.querySelector('.pv-sound'), first = true;
       stage.insertBefore(v, play);
-      if (SET.link) { var a = box.querySelector('.pv-more a'); a.href = SET.link; a.textContent = SET.linkText; a.addEventListener('click', function () { remember(false); }); box.querySelector('.pv-more').hidden = false; box.classList.add('has-link'); }
+      if (SET.link) { var a = box.querySelector('.pv-more a'); a.href = SET.link; a.textContent = SET.linkText; a.addEventListener('click', function () { remember(1); }); box.querySelector('.pv-more').hidden = false; box.classList.add('has-link'); }
 
       function label() { sound.textContent = v.muted ? '소리 켜기' : '소리 끄기'; sound.classList.toggle('on', v.muted); }
       function start() { var p = v.play(); if (p && p.catch) p.catch(function () { if (v.paused) { play.textContent = '재생'; play.hidden = false; } }); }
@@ -96,9 +100,10 @@ console.log('[promo-video.js] v20261227pv1');
         first = false;
         if (v.paused) { play.hidden = true; start(); }
       });
-      box.querySelector('.pv-close').addEventListener('click', function () { close(false); });
-      box.querySelector('.pv-never').addEventListener('click', function () { close(true); });
-      box.addEventListener('click', function (e) { if (e.target === box) close(false); });
+      box.querySelector('.pv-close').addEventListener('click', function () { close(1); });
+      box.querySelector('.pv-week').addEventListener('click', function () { close(7); });
+      box.querySelector('.pv-never').addEventListener('click', function () { close(NEVER); });
+      box.addEventListener('click', function (e) { if (e.target === box) close(1); });
       document.addEventListener('keydown', keys, true);
       document.addEventListener('visibilitychange', hide);
       document.documentElement.classList.add('pv-lock');
@@ -111,14 +116,14 @@ console.log('[promo-video.js] v20261227pv1');
       if (document.hidden) { paused = !v.paused; v.pause(); } else if (paused) { paused = false; v.play().catch(function () { box.querySelector('.pv-play').hidden = false; }); }
     }
     function keys(e) {
-      if (e.key === 'Escape') { e.stopPropagation(); close(false); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); close(1); return; }
       if (e.key !== 'Tab') return;
       var f = Array.prototype.filter.call(box.querySelectorAll('button, a[href]'), shown), i = f.indexOf(document.activeElement);
       e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
     }
-    function close(never) {      // never: null = 오류로 닫음(기억하지 않음)
+    function close(days) {      // 며칠 동안 띄우지 않을지. null = 오류로 닫음(기억하지 않음)
       if (!box) return;
-      if (never !== null) remember(never);
+      if (days !== null) remember(days);
       document.removeEventListener('keydown', keys, true);
       document.removeEventListener('visibilitychange', hide);
       document.documentElement.classList.remove('pv-lock');
