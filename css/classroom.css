@@ -598,6 +598,11 @@ video.dcs-fit { background: #000; }
 .qts-tbl table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .qts-tbl th, .qts-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 .qts-tbl th { font-weight: 400; font-size: .84rem; color: var(--muted); }
+.qts-promos { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 12px; }
+.qts-promo { position: relative; display: block; width: 260px; max-width: 100%; aspect-ratio: 9 / 16; padding: 0; border: 0; border-radius: 2px; overflow: hidden; background: #111; cursor: pointer; }
+.qts-promo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.qts-promo span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 132px; padding: 14px 22px; border-radius: 2px; background: #fff; color: #111; font-family: inherit; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.qts-promo:focus-visible { outline: 3px solid #E9B44C; outline-offset: 2px; }
 .qts-intro .cr-acts { justify-content: flex-start; }
 @media (max-width: 560px) { .qts-cover { width: 140px; } .qts-intro > div { flex-basis: 100%; } }
 .qts-how { margin: 16px 0 12px; line-height: 1.7; word-break: keep-all; }
