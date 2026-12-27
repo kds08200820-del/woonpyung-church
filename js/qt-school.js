@@ -7,16 +7,16 @@
  *    #qt/<편>     강의 — 영상을 끝까지 보면 퀴즈가 열린다. 맞히면 그 편을 마친다. 관리자는 공개 전에도 영상과 퀴즈를 본다
  *                 끝까지 보면 퀴즈가 나오고 NEXT_SEC 초 뒤 다음 편으로 이어진다(2026-12-27 담임목사 요청). 못 푼 퀴즈는 '퀴즈 남음'으로 남아 나중에 푼다
  *    #qt/task/<주> 과제 내기 — 인쇄한 교재의 QR(k-logos.com/qt/1~4 → qt/<주>/index.html)이 여기로 온다. 기수는 그 사람의 지금 기수
- *    #qt/preview  교재 미리보기(로그인 없이) — images/qt/book-01~11.webp. 교재 전체 PDF 는 공개 저장소에 두지 않는다
+ *    #qt/preview  교재 미리보기(로그인 없이) — images/qt/book-01~12.webp. 교재 전체 PDF 는 공개 저장소에 두지 않는다
  *    #qt/manage   관리자 — 영상 · 퀴즈 · 자료 올리기와 공개(기수가 달라도 같이 쓴다)
  *  · 올리는 파일 이름: qt-01.mp4 · qt-01.json(제목 · 소개 · 퀴즈) · PDF 자료. 여러 개를 한꺼번에 고를 수 있다
  *  · 영상 · 자료는 지키는 폴더(resources)에 두고, 수강을 허락받은 사람만 6시간짜리 서명 주소로 연다(js/upload.js signUrls)
  *  · 과제 파일은 Supabase 비공개 버킷 qts_tasks — 본인과 관리자만
  */
-console.log('[qt-school.js] v20261227qt6');
+console.log('[qt-school.js] v20261227qt7');
 
 (function () {
-  var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, BOOK_PAGES = 11, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
+  var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, BOOK_PAGES = 12, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
   var X = null;      // classroom.js 가 넘기는 것: { root, api, rpc, esc, sess, openLogin, notReady, rerender }
   var ST = null;     // rpc qts_state 결과
   var SEQ = 0;       // 화면이 바뀐 뒤 늦게 온 응답을 버린다
@@ -174,7 +174,7 @@ console.log('[qt-school.js] v20261227qt6');
   }
   function renderPreview() {
     var h = '';
-    for (var i = 1; i <= BOOK_PAGES; i++) h += '<img src="images/qt/book-' + (i < 10 ? '0' : '') + i + '.webp?v=20261227b" width="827" height="1170" alt="교재 미리보기 ' + i + '쪽"' + (i > 2 ? ' loading="lazy"' : '') + '>';
+    for (var i = 1; i <= BOOK_PAGES; i++) h += '<img src="images/qt/book-' + (i < 10 ? '0' : '') + i + '.webp?v=20261227c" width="827" height="1174" alt="교재 미리보기 ' + i + '쪽"' + (i > 2 ? ' loading="lazy"' : '') + '>';
     setHTML('<div class="qts-top"><a class="cr-nav-back" href="#qt">‹ QT 학교</a></div><header class="cr-l-head"><h2>교재 미리보기</h2><p class="cr-l-meta">교재의 앞부분과 과제 하루치입니다.</p></header>' +
       '<div class="qts-pages">' + h + '</div><div class="cr-l-foot"><a class="cr-btn" href="#qt">QT 학교로 가기</a></div>');
   }
@@ -404,7 +404,7 @@ console.log('[qt-school.js] v20261227qt6');
       (t ? '<p class="cr-l-meta">' + (t.returned ? '다시 내 주십시오' : kd(t.at) + '에 냈습니다') + '</p>' : '') + '</header>' +
       (t && t.returned && t.reply ? '<p class="cr-warn">' + esc(t.reply) + '</p>' : '') +
       (sheet ? '<div class="cr-acts" style="margin-top:16px"><button type="button" class="cr-line" data-sheet>과제지 내려받기</button></div>' : '') +
-      (locked ? '' : '<p class="qts-how">교재 과제 첫 쪽의 \'마침\' 표를 찍어 올려 주세요. 한 주에 나흘 이상 하시면 됩니다.' + (w === WEEKS ? ' 4주는 D형 큐티도 함께 찍어 올려 주세요.' : '') + '</p>' +
+      (locked ? '' : '<p class="qts-how">교재 과제 첫 쪽의 \'마침\' 표를 찍어 올려 주세요. 한 주에 나흘 이상 하시면 됩니다.' + (w === WEEKS ? ' 4주는 D형 큐티 두 쪽도 펼쳐서 함께 찍어 올려 주세요.' : '') + '</p>' +
         '<div class="cr-acts"><label class="cr-btn qts-pick qts-cam">사진 찍어 올리기<input type="file" accept="image/*" capture="environment"></label><label class="cr-line qts-pick">사진 · PDF 고르기<input type="file" multiple accept="image/*,.pdf"></label></div>') +
       '<div class="qts-tf"></div>' +
       '<label class="qts-field">글로 쓰기(선택)<textarea maxlength="5000" rows="4"' + (locked ? ' disabled' : '') + '>' + esc(t ? t.note : '') + '</textarea></label>' +
