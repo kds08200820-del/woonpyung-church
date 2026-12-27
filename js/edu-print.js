@@ -2,9 +2,10 @@
  *  edu-print.html?sheet=<결과 번호>  : 서버에 저장된 시험지·결과 (본인·관리자만 — RLS)
  *  edu-print.html?local=learn|baptism|infant : 이 기기에 보관된 마지막 시험 결과(서버 저장 전)
  *  edu-print.html?cert=<증명서 번호>  : 증명서 (관리자·본인만 — RLS)
+ *  edu-print.html?done=<수료 번호>    : 수료증 — 수료 대장 edu_completions (관리자 · 인도자 · 본인만 — RLS)
  *  인쇄 창에서 'PDF로 저장' 을 고르면 PDF 가 된다. 자료실(member_files)의 강의실 항목이 이 주소로 연결된다.
  */
-console.log('[edu-print.js] v20261124sl1 (교회 직인: 설정에 올린 그림)');
+console.log('[edu-print.js] v20261227dn1 (수료증)');
 
 (function () {
   var C = window.WPC_CATECHISM || { courses: {}, church: {} };
@@ -126,7 +127,26 @@ console.log('[edu-print.js] v20261124sl1 (교회 직인: 설정에 올린 그림
       '</div></div></div>';
   }
 
-  var sheetId = Q.get('sheet'), certId = Q.get('cert'), local = Q.get('local');
+  /* ── 수료증(QT 학교 · 제자훈련 양육반) — 자료실의 '수료증' 이 여는 쪽 (2026-12-27) ── */
+  function doneHTML(c, pastorSeal, churchSeal) {
+    var m = String(c.member_key || '').match(/\|(\d{4})(\d\d)(\d\d)$/), chName = CH.name || '운평장로교회';
+    var course = c.title + (c.cohort ? ' ' + c.cohort : '') + (c.class_name ? ' ' + c.class_name : '');
+    var row = function (l, v) { return v ? '<tr><td class="l">' + esc(l) + '</td><td class="v">' + esc(v) + '</td></tr>' : ''; };
+    return '<div class="page cert"><div class="frame"><div class="frame-in">' + (c.voided_at ? '<div class="void"><span>취 소</span></div>' : '') +
+      '<div class="c-no">제 ' + esc(c.cert_no) + ' 호</div><div class="c-title">수료증</div>' +
+      '<table class="c-tb">' + row('성 명', c.member_name) + row('생년월일', m ? kdate(m[1] + '-' + m[2] + '-' + m[3]) : '') + row('과 정', course) + row('수료일', kdate(c.completed_on)) + '</table>' +
+      '<p class="c-body">위 사람은 본 교회가 개설한 「' + esc(c.title) + '」의 모든 과정을 성실히 마쳤으므로 이 증서를 드립니다.</p>' +
+      '<p class="c-date">' + esc(kdate(c.completed_on)) + '</p>' +
+      '<div class="c-sign"><div class="dn">' + esc(CH.denom || '대한예수교장로회(합동)') + ' ' + esc(CH.presbytery || '') + '</div>' +
+      '<div class="ch">' + esc(chName.slice(0, -1)) + '<span class="last">' + esc(chName.slice(-1)) + (churchSeal ? '<img src="' + esc(churchSeal) + '" alt="교회 직인">' : '') + '</span></div>' +
+      '<div class="ps">담임목사 ' + esc((CH.pastor || '').split('').join(' ')) + '<span class="in">(인)' + (pastorSeal ? '<img src="' + esc(pastorSeal) + '" alt="당회장 도장">' : '') + '</span></div></div>' +
+      '</div></div></div>';
+  }
+  function seals() {
+    return get('app_settings?key=in.(edu_img_pastor_seal,edu_img_church_seal,rcp_img_seal)&select=key,value').then(function (x) { var s = {}; (x || []).forEach(function (r) { s[r.key] = r.value || ''; }); return s; }, function () { return {}; });
+  }
+
+  var sheetId = Q.get('sheet'), certId = Q.get('cert'), doneId = Q.get('done'), local = Q.get('local');
   if (local) {
     var s = sess(), store = null;
     try { store = JSON.parse(localStorage.getItem('wpc_cr_v1_' + (s ? s.uid : 'guest'))); } catch (e) { }
@@ -150,12 +170,24 @@ console.log('[edu-print.js] v20261124sl1 (교회 직인: 설정에 올린 그림
       var c = rows && rows[0];
       if (!c) return message('볼 수 없는 증명서입니다', '본인의 증명서이거나 관리자일 때만 볼 수 있습니다.');
       var p = c.result_id ? get('edu_exam_results?id=eq.' + c.result_id + '&select=id,course,score,created_at').then(function (x) { return x && x[0]; }, function () { return null; }) : Promise.resolve(null);
-      var ps = get('app_settings?key=in.(edu_img_pastor_seal,edu_img_church_seal,rcp_img_seal)&select=key,value').then(function (x) { var s = {}; (x || []).forEach(function (r) { s[r.key] = r.value || ''; }); return s; }, function () { return {}; });
+      var ps = seals();
       return Promise.all([p, ps]).then(function (two) {
         var res = two[0], st = two[1] || {};
         doc.innerHTML = certHTML(c, res, st.edu_img_pastor_seal || '', st.edu_img_church_seal || st.rcp_img_seal || '');
         certPage();
         ready(c.member_name + ' ' + certTitle(c));
+      });
+    }).catch(function (e) { message('불러오지 못했습니다', (e && e.message) || '잠시 뒤에 다시 열어 주십시오.'); });
+    return;
+  }
+  if (doneId && /^\d+$/.test(doneId)) {
+    get('edu_completions?id=eq.' + doneId + '&select=*').then(function (rows) {
+      var c = rows && rows[0];
+      if (!c) return message('볼 수 없는 수료증입니다', '본인의 수료증이거나 관리자일 때만 볼 수 있습니다.');
+      return seals().then(function (st) {
+        doc.innerHTML = doneHTML(c, st.edu_img_pastor_seal || '', st.edu_img_church_seal || st.rcp_img_seal || '');
+        certPage();
+        ready(c.member_name + ' ' + c.title + ' 수료증');
       });
     }).catch(function (e) { message('불러오지 못했습니다', (e && e.message) || '잠시 뒤에 다시 열어 주십시오.'); });
     return;

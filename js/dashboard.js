@@ -1041,10 +1041,10 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     if (!keys.length) { el.innerHTML = empty; return; }
     var inlist = keys.map(function (k) { return '"' + encodeURIComponent(k) + '"'; }).join(',');
     el.innerHTML = head + '<p class="qt-loading">불러오는 중…</p></div>';
-    fetch(url + '/rest/v1/member_files?select=id,category,title,file_url,file_name,doc_date,created_at&member_key=in.(' + inlist + ')&order=created_at.desc', { headers: { apikey: ak, Authorization: 'Bearer ' + tok } })
+    fetch(url + '/rest/v1/member_files?select=id,member_key,category,title,file_url,file_name,doc_date,created_at&member_key=in.(' + inlist + ')&order=created_at.desc', { headers: { apikey: ak, Authorization: 'Bearer ' + tok } })
       .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(t || ('HTTP ' + r.status)); }); return r.json(); })
       .then(function (rows) {
-        rows = rows || [];
+        rows = (rows || []).filter(function (f) { return f.member_key === me.memberKey || !/^edu-print\.html\?done=/.test(f.file_url || ''); });   // 수료증은 본인 것만(배우자 것은 배우자 계정에서)
         if (!rows.length) { el.innerHTML = empty; return; }
         var d = function (f) { return ((String(f.doc_date || '').slice(0, 10)) || (String(f.created_at || '').slice(0, 10))).replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$1. $2. $3.'); };
         // (2026-11-11 담임목사 "분류·파일·일자가 붙어 있어 보기 불편") 표 대신 한 줄에 한 문서 — 분류 꼬리표 · 파일 이름 · 일자(오른쪽), 줄마다 구분선

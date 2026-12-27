@@ -2,7 +2,7 @@
  * 데이터는 Supabase(visitations/counsels/memos 등, 관리자 RLS)에 저장.
  * 콘솔: [affairs.js] v20260712memo
  */
-console.log('[affairs.js] v20261125wk1');
+console.log('[affairs.js] v20261227qt2');
 
 (function () {
   var root = document.getElementById('afRoot');
@@ -12922,6 +12922,39 @@ console.log('[affairs.js] v20261125wk1');
     // ── 제자훈련 양육반(2026-11-11 담임목사 지시): 기수 → 반 → 수강생. 반 하나 = edu_records 한 줄(course_code 'disciple') ──
     //    강의 내용·대목은 js/disciple-data.js(처음 열 때 한 번 불러온다), 반별 진도·출석은 supabase/20261111_1900_edu_disciple.sql
     function isDisc(r) { return !!r && r.course_code === 'disciple'; }
+    // ── QT 학교(20261227_1000_qt_school.sql): 기수 하나 = edu_records 한 줄(course_code 'qt'). 공지 · 신청 · 허락 · 과제 · 수료증은 js/qt-school.js 의 운영 화면 ──
+    function isQt(r) { return !!r && r.course_code === 'qt'; }
+    function qtHTML(rows, sum) {
+      return '<div class="fin-card"><b style="font-size:1.02rem">QT 학교</b> <span class="fin-pill">4주 · 영상 28편</span>' +
+        '<div style="overflow:auto;margin-top:12px"><table class="fin-table"><thead><tr><th>기수</th><th>기간</th><th>공지</th><th>신청</th><th>수강</th><th>수료</th><th>관리</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          var q = sum[r.id] || {};
+          return '<tr><td style="white-space:nowrap"><b>' + esc(r.title || 'QT 학교') + (r.cohort ? ' ' + esc(r.cohort) : '') + '</b></td>' +
+            '<td style="white-space:nowrap">' + esc((r.edu_date || '') + (r.end_date ? ' ~ ' + r.end_date : '')) + '</td>' +
+            '<td style="white-space:nowrap">' + (q.noticed ? '했음' : '아직') + '</td>' +
+            '<td style="white-space:nowrap">' + (q.applying ? '받는 중' : q.state === 'open' || q.state === 'closed' ? '마감' : '아직') + (q.pending ? ' · <b>기다림 ' + q.pending + '명</b>' : '') + '</td>' +
+            '<td style="white-space:nowrap">' + (q.active || 0) + '명</td><td style="white-space:nowrap">' + (q.done || 0) + '명</td>' +
+            '<td style="white-space:nowrap"><button class="btn btn-solid edu-run" data-id="' + esc(r.id) + '" style="padding:3px 11px;font-size:.78rem">운영</button> <button class="btn btn-line edu-edit" data-id="' + esc(r.id) + '" style="padding:3px 9px;font-size:.78rem">수정</button>' +
+            (q.pending || q.active || q.done ? '' : ' <button class="btn btn-line edu-del" data-id="' + esc(r.id) + '" style="padding:3px 9px;font-size:.78rem">삭제</button>') + '</td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+    }
+    function qtRun(id) {
+      var box = panel.querySelector('#edu_list');
+      box.innerHTML = '<button type="button" class="btn btn-line" id="edu_back" style="padding:6px 14px;font-size:.84rem;margin-bottom:12px">‹ 교육 목록</button><div class="fin-card" id="edu_run"><p class="qt-loading">불러오는 중…</p></div>';
+      box.querySelector('#edu_back').onclick = loadList;
+      if (!document.getElementById('crCss')) {
+        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261227qt2'; document.head.appendChild(l);
+      }
+      var s = sess(), open = function () {
+        var root = box.querySelector('#edu_run'); if (!root) return;
+        if (!window.WPCQtSchool) { root.textContent = '화면을 불러오지 못했습니다. 새로 고쳐 주십시오.'; return; }
+        window.WPCQtSchool.run(id, { root: root, api: api, esc: esc, sess: s && { uid: s.uid, name: '' },
+          rpc: function (n, a) { return api('POST', 'rpc/' + n, a || {}); },
+          notReady: function (e) { return /42P01|42883|PGRST20[0-9]|does not exist|schema cache|Could not find/i.test((e && e.message) || ''); } });
+      };
+      if (window.WPCQtSchool) return open();
+      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261227qt2'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
+    }
     function eduPeople(txt) { try { var a = JSON.parse(txt || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && p.name; }) : []; } catch (e) { return []; } }
     function withDisciple(cb) {
       if (window.WPC_DISCIPLE) { cb(); return; }
@@ -12952,7 +12985,7 @@ console.log('[affairs.js] v20261125wk1');
     function eduDelete(id) {
       if (!confirm('이 교육 과정을 삭제할까요?')) return;
       api('DELETE', 'edu_records?id=eq.' + id, null, 'return=minimal').then(loadList).catch(function (e) {
-        if (/foreign key|23503|edu_meetings|edu_completions|edu_lesson/i.test(e.message)) alert('모임·과제·수료 기록이 달린 반은 삭제할 수 없습니다. 기록을 지키기 위해 막아 두었습니다.');
+        if (/foreign key|23503|qts_enroll|edu_meetings|edu_completions|edu_lesson/i.test(e.message)) alert('모임·과제·수료 기록이 달린 반은 삭제할 수 없습니다. 기록을 지키기 위해 막아 두었습니다.');
         else alert('삭제 실패: ' + e.message);
       });
     }
@@ -12995,7 +13028,8 @@ console.log('[affairs.js] v20261125wk1');
       Promise.all([
         api('GET', 'edu_records?select=*&order=edu_date.desc,created_at.desc'),
         api('POST', 'rpc/edu_my_classes', { p_course: 'disciple' }).catch(function () { return []; }),   // 표가 아직 없으면 요약 없이 목록만
-        new Promise(function (res) { withDisciple(res); })
+        new Promise(function (res) { withDisciple(res); }),
+        api('POST', 'rpc/qts_admin_runs', {}).catch(function () { return null; })
       ]).then(function (out) {
           var rows = out[0];
           eduAllRows = rows || [];
@@ -13006,8 +13040,9 @@ console.log('[affairs.js] v20261125wk1');
           if (!rows || !rows.length) {
             box.innerHTML = '<div class="fin-card"><p style="color:var(--ink-soft);margin:0">개설된 교육이 없습니다. 위 <b>교육 개설</b>로 시작하세요.</p></div>'; return;
           }
-          var disc = discHTML(rows.filter(isDisc)), plain = rows.filter(function (r) { return !isDisc(r); });
-          box.innerHTML = disc.html + (plain.length ?
+          var disc = discHTML(rows.filter(isDisc)), qt = rows.filter(isQt), plain = rows.filter(function (r) { return !isDisc(r) && !isQt(r); });
+          var qtSum = {}; ((out[3] && out[3].runs) || []).forEach(function (q) { qtSum[q.id] = q; });
+          box.innerHTML = (qt.length ? qtHTML(qt, qtSum) : '') + disc.html + (plain.length ?
             '<div class="fin-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>교육 목록 (' + plain.length + '건)</b></div>' +
             '<div style="overflow:auto"><table class="fin-table"><thead><tr>' +
             '<th>교육명</th><th>기수</th><th>반</th><th>기간</th><th>대상/부서</th><th>강사</th><th>참석자</th><th>관리</th>' +
@@ -13033,6 +13068,7 @@ console.log('[affairs.js] v20261125wk1');
           Array.prototype.forEach.call(box.querySelectorAll('.edu-edit'), function (b) {
             b.onclick = function () { eduEditor(byId[b.dataset.id]); };
           });
+          Array.prototype.forEach.call(box.querySelectorAll('.edu-run'), function (b) { b.onclick = function () { qtRun(b.dataset.id); }; });
           Array.prototype.forEach.call(box.querySelectorAll('.edu-del'), function (b) {
             b.onclick = function () { eduDelete(b.dataset.id); };
           });
@@ -13068,7 +13104,7 @@ console.log('[affairs.js] v20261125wk1');
         '<h3 style="margin:0;color:var(--accent,#111111)">' + (rec.id ? '교육 수정' : '교육 개설') + '</h3>' +
         '<button type="button" id="edu_xbtn" style="background:none;border:none;font-size:1.5rem;cursor:pointer;color:#A7A6A3;line-height:1">×</button></div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-bottom:18px">' +
-        '<div class="af-field" style="grid-column:1/-1"><label>과정 틀</label><select id="edu_f_course" style="width:100%;box-sizing:border-box"><option value="">일반 교육</option><option value="disciple"' + (isDisc(rec) ? ' selected' : '') + '>제자훈련 양육반 (13강 · 반별 진도)</option></select>' +
+        '<div class="af-field" style="grid-column:1/-1"><label>과정 틀</label><select id="edu_f_course" style="width:100%;box-sizing:border-box"><option value="">일반 교육</option><option value="disciple"' + (isDisc(rec) ? ' selected' : '') + '>제자훈련 양육반 (13강 · 반별 진도)</option><option value="qt"' + (isQt(rec) ? ' selected' : '') + '>QT 학교 (4주 · 영상 28편)</option></select>' +
         '<div id="edu_course_hint" style="font-size:.75rem;color:#898885;margin-top:4px;display:none">교육명과 기수가 같은 반(목요반·토요반·주일반)을 하나씩 개설합니다. 진도와 출석은 반마다 따로 남습니다.</div></div>' +
         '<div class="af-field" style="grid-column:1/-1;position:relative"><label>교육명</label><input type="text" id="edu_f_title" autocomplete="off" value="' + esc(rec.title || '') + '" placeholder="예: 새가족반, 제자훈련반" style="width:100%;box-sizing:border-box"></div>' +
         '<div class="af-field"><label>기수</label><input type="text" id="edu_f_cohort" value="' + esc(rec.cohort || '') + '" placeholder="예: 1기" style="width:100%;box-sizing:border-box"></div>' +
@@ -13078,7 +13114,7 @@ console.log('[affairs.js] v20261125wk1');
         '<div class="af-field"><label>대상/부서</label><input type="text" id="edu_f_target" value="' + esc(rec.target || '') + '" placeholder="예: 새가족, 중등부" style="width:100%;box-sizing:border-box"></div>' +
         '<div class="af-field"><label>강사/인도자</label><input type="text" id="edu_f_teacher" value="' + esc(rec.teacher || '') + '" style="width:100%;box-sizing:border-box"></div>' +
         '<div class="af-field edu-disc-only" style="grid-column:1/-1"><label>모임 안내</label><input type="text" id="edu_f_meet" value="' + esc(rec.meet_info || '') + '" placeholder="예: 목요일 오전 10시 · 교육관" style="width:100%;box-sizing:border-box"></div>' +
-        '<div class="af-field" style="grid-column:1/-1"><label>이수 달란트</label><input type="number" id="edu_f_talent" min="0" max="1000" step="0.5" value="' + esc(rec.talent_reward ? rec.talent_reward : '') + '" placeholder="0" style="width:140px;box-sizing:border-box"> <span style="font-size:.75rem;color:#898885">종료일이 지나면 아래 참석자·이수자의 신앙 정원 지갑에 한 번 들어갑니다. 비우면 주지 않습니다.</span></div>' +
+        '<div class="af-field edu-no-qt" style="grid-column:1/-1"><label>이수 달란트</label><input type="number" id="edu_f_talent" min="0" max="1000" step="0.5" value="' + esc(rec.talent_reward ? rec.talent_reward : '') + '" placeholder="0" style="width:140px;box-sizing:border-box"> <span style="font-size:.75rem;color:#898885">종료일이 지나면 아래 참석자·이수자의 신앙 정원 지갑에 한 번 들어갑니다. 비우면 주지 않습니다.</span></div>' +
         '<div class="af-field" style="grid-column:1/-1"><label>내용/비고</label><textarea id="edu_f_content" style="min-height:70px;width:100%;box-sizing:border-box">' + esc(rec.content || '') + '</textarea></div>' +
         '</div>' +
         '<div class="edu-disc-only" style="margin-bottom:20px">' +
@@ -13088,14 +13124,14 @@ console.log('[affairs.js] v20261125wk1');
         '<div id="edu_lbox" style="display:flex;flex-wrap:wrap;gap:6px;min-height:46px;padding:8px 10px;border:1px solid #F4F3F0;border-radius:4px;background:#FEFDFA;align-items:flex-start"></div>' +
         '<div style="font-size:.75rem;color:#A7A6A3;margin-top:5px">비워 두면 관리자(담임목사)가 인도합니다. 교적에서 고른 사람(🔗)이 자기 계정으로 강의실에 들어오면 인도자용 화면이 나옵니다.</div>' +
         '</div>' +
-        '<div style="margin-bottom:20px">' +
+        '<div class="edu-no-qt" style="margin-bottom:20px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
         '<label style="font-size:.82rem;color:var(--ink-soft);font-weight:600"><span id="edu_plabel">참석자 / 이수자</span> <span id="edu_pcnt" style="color:var(--accent,#111111)">(' + participants.length + '명)</span></label>' +
         '<button type="button" id="edu_add_p" class="btn btn-line" style="padding:4px 13px;font-size:.82rem">＋ 추가</button></div>' +
         '<div id="edu_pbox" style="display:flex;flex-wrap:wrap;gap:6px;min-height:46px;padding:8px 10px;border:1px solid #F4F3F0;border-radius:4px;background:#FEFDFA;align-items:flex-start"></div>' +
         '<div style="font-size:.75rem;color:#A7A6A3;margin-top:5px">추가 버튼을 누르면 입력창이 생깁니다. 이름을 입력하면 교적부에서 검색합니다. Enter 또는 선택으로 추가됩니다.</div>' +
         '</div>' +
-        '<div style="margin-bottom:20px">' +
+        '<div class="edu-no-qt" style="margin-bottom:20px">' +
         '<label style="font-size:.82rem;color:var(--ink-soft);font-weight:600;display:block;margin-bottom:8px">📁 강의 자료실 <span style="font-weight:400;color:#A7A6A3">(수강생·인도자만 접근 가능 · 양육반은 강을 고르면 강의 창에 그림·음성·영상 슬라이드로 나옵니다)</span></label>' +
         '<div id="edu_mat_box">' + (rec.id ? '<p class="qt-loading">불러오는 중…</p>' : '<p style="color:#A7A6A3;font-size:.83rem;padding:10px;border:1px dashed #F4F3F0;border-radius:4px">먼저 저장한 뒤 자료를 첨부할 수 있습니다.</p>') + '</div>' +
         '</div>' +
@@ -13178,6 +13214,10 @@ console.log('[affairs.js] v20261125wk1');
       function syncCourse(fromUser) {
         var on = courseSel.value === 'disciple';
         Array.prototype.forEach.call(ov.querySelectorAll('.edu-disc-only'), function (el) { el.style.display = on ? '' : 'none'; });
+        var qt = courseSel.value === 'qt', ti0 = ov.querySelector('#edu_f_title'), ci0 = ov.querySelector('#edu_f_cohort');   // QT 학교: 수강생은 신청을 허락해 정한다(운영 화면)
+        Array.prototype.forEach.call(ov.querySelectorAll('.edu-no-qt'), function (el) { el.style.display = qt ? 'none' : ''; });
+        if (qt && fromUser && !ti0.value.trim()) ti0.value = 'QT 학교';
+        if (qt && fromUser && !ci0.value.trim()) ci0.value = (eduAllRows.filter(isQt).reduce(function (m, r) { return Math.max(m, parseInt(String(r.cohort || '').replace(/\D/g, ''), 10) || 0); }, 0) + 1) + '기';
         ov.querySelector('#edu_course_hint').style.display = on ? '' : 'none';
         ov.querySelector('#edu_plabel').textContent = on ? '수강생' : '참석자 / 이수자';
         if (on && fromUser) {
@@ -13325,10 +13365,11 @@ console.log('[affairs.js] v20261125wk1');
           attendance: String(participants.length),
           participants: JSON.stringify(participants),
           // 양육반(20261111_1900_edu_disciple.sql): 과정 틀 · 모임 안내 · 인도자
-          course_code: courseSel.value === 'disciple' ? 'disciple' : null,
+          course_code: courseSel.value || null,
           meet_info: courseSel.value === 'disciple' ? (ov.querySelector('#edu_f_meet').value.trim() || null) : null,
           leaders: JSON.stringify(courseSel.value === 'disciple' ? leaders : [])
         };
+        if (courseSel.value === 'qt') { data.participants = '[]'; data.attendance = null; }
         // 이수 달란트: 칸이 있는 DB(20261023_1500 실행 후)에서만 보낸다 — 값이 있거나 이미 칸이 있는 기록일 때
         var tv = parseFloat(ov.querySelector('#edu_f_talent').value);
         if (tv > 0 || rec.talent_reward != null) data.talent_reward = tv > 0 ? Math.min(1000, Math.round(tv * 10) / 10) : 0;
