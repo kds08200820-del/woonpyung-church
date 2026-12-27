@@ -384,6 +384,19 @@ window.WPF = (function () {
         return rpc('fin_petition_mark_paid', { p_ids: (params.ids || []).map(Number) }).then(function (n) { return { ok: true, count: n }; });
       case 'unmarkPetitionsPaid':   // 잘못 적힌 지급 완료 지우기 (supabase/20261125_0900_fin_petition_unpay.sql)
         return rpc('fin_petition_unpay', { p_ids: (params.ids || []).map(Number) }).then(function (n) { return { ok: true, count: n }; });
+      // 장부 원본 PDF 보관함 (supabase/20261227_1400_fin_ledger_docs.sql) — SQL 실행 전에는 { missing: true }
+      case 'listLedgerDocs':
+        return restAll('fin_ledger_docs?select=*&order=id').then(function (rows) { return { ok: true, rows: rows }; }, function (e) {
+          if (/PGRST205|42P01|does not exist|schema cache/i.test(String(e && e.message))) return { ok: true, rows: [], missing: true };
+          throw e;
+        });
+      case 'addLedgerDoc':
+        return rest('POST', 'fin_ledger_docs', params.row, 'return=representation').then(function (rows) { return { ok: true, row: (rows || [])[0] }; });
+      case 'updateLedgerDoc':
+        return rest('PATCH', 'fin_ledger_docs?id=eq.' + Number(params.id), params.row, 'return=representation').then(function (rows) {
+          if (!rows || !rows.length) throw new Error('바꿀 파일을 찾지 못했습니다.');
+          return { ok: true, row: rows[0] };
+        });
       case 'listDeptHeads':
         return rest('GET', 'fin_dept_heads?select=*&order=dept,id&limit=500').then(function (rows) { return { ok: true, rows: rows || [] }; });
       case 'saveDeptHead': {

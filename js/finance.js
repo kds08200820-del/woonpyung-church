@@ -545,7 +545,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   var TABS = [
     ['home', '홈'], ['offering', '헌금전표입력'], ['bulk', '헌금전표엑셀입력'], ['expense', '일반전표입력'], ['ledger', '원장'],
     ['givers', '헌금자통계'], ['gl', '총계정원장'], ['report', '본회계결산서'],
-    ['finrep', '재정보고서'], ['bulletin', '헌금자리스트'], ['receipt', '기부금영수증'], ['receiptlog', '영수증 발급대장'],
+    ['finrep', '재정보고서'], ['bulletin', '헌금자리스트'], ['receipt', '기부금영수증'], ['receiptlog', '영수증 발급대장'], ['ledgerdocs', '장부 원본'],
     ['acct', '계정과목등록'], ['budget', '예산작성'], ['depts', '부서 · 부장 청원'], ['settings', '일반관리'],
     ['set:fy', '회계기수/결산'], ['set:carry', '초기이월금 등록'], ['set:lock', '마감관리'], ['set:rcp', '기부금영수증 설정'],
     ['wk_report', '주간 재정보고서'], ['wk_pet', '지출결의서 작성 · 인쇄'], ['wk_claims', '금주 청구 내역'], ['wk_regular', '정기 지출 등록'],
@@ -561,7 +561,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     { label: '기초코드등록', items: ['acct', 'r:bank', 'r:services', 'go:gyojeok.html', 'set:carry', '|', 'depts'] },
     { label: '예산작성', items: ['budget'] },
     { label: '전표입력', items: ['offering', 'bulk', 'envscan', 'mobile', 'missing', 'expense', '|', 'wk_pet', 'wk_claims', 'wk_regular', 'wk_inst', 'wk_rcpts'] },
-    { label: '장부관리', items: ['finrep', 'wk_report', 'r:fund', 'ledger', 'gl', 'r:rank', 'bulletin', 'givers', 'receipt', 'receiptlog'] },
+    { label: '장부관리', items: ['finrep', 'wk_report', 'r:fund', 'ledger', 'gl', 'r:rank', 'bulletin', 'givers', 'receipt', 'receiptlog', '|', 'ledgerdocs'] },
     { label: '결산/보고서', items: ['r:items', 'report', 'r:summary', 'r:trial', 'r:balance', 'r:income', 'r:weekly', 'r:years', 'r:monthly'] },
     { label: '인쇄', items: ['offsheet', '|', 'r:envprint', 'r:envbulk', 'r:envreq', '|', 'envsticker'] },
     { label: '설정', items: ['settings', 'set:fy', 'set:lock', 'go:gyojeok.html#perm', 'set:rcp', 'aikey', 'r:approval', 'r:browser'] }
@@ -683,6 +683,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     else if (tab === 'bulletin') renderGiverList(p);
     else if (tab === 'receipt') renderReceipt(p);
     else if (tab === 'receiptlog') renderReceiptLog(p);
+    else if (tab === 'ledgerdocs') renderLedgerDocs(p);
     else if (tab === 'budget' || tab === 'acct') renderBudget(p);
     else if (tab === 'settings') renderSettings(p);
     else if (tab === 'depts') renderWeekly(p, 'renderDepts');
@@ -861,6 +862,12 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
     return { M: M, esc: esc, won: won, fmtD: fmtD, today: today, openTab: openTab, rerender: render, printDoc: printDoc, msgCard: msgCard, loading: loading,
       ensureVouchers: ensureVouchers, autoExpense: openAutoExpense, setWeek: (window.FinWeekly && window.FinWeekly.setWeek) || null,
       planWeek: (window.FinWeekly && window.FinWeekly.planWeek) ? function (sun) { return window.FinWeekly.planWeek(wkCtx(), sun); } : null };
+  }
+
+  // 장부 원본 PDF 보관함(2026-12-27) — js/finance-ledger-docs.js
+  function renderLedgerDocs(panel) {
+    if (!window.FinLedgerDocs) { panel.innerHTML = msgCard('불러오기 실패', '장부 원본 화면 파일을 읽지 못했습니다. 새로고침해 주세요.'); return; }
+    window.FinLedgerDocs.render(panel, { M: M, esc: esc, today: today, fyRange: fyRange, msgCard: msgCard, loading: loading, call: function (a, q) { return WPF.call(a, q); } });
   }
 
   /* ── 홈 대시보드 ── */
