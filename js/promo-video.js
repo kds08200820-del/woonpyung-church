@@ -7,7 +7,7 @@
  *  · 닫으면 그날은 다시 뜨지 않고(두 첫 화면이 함께 기억), 「1주일간 보지 않기」는 7일, 「다시 보지 않기」는 계속. 목소리 등만 바꾼 새 파일에도 이 선택은 이어지고, SET 의 id 를 바꾸면(다른 홍보) 새로 뜬다
  *  · 뜨지 않는 때: 주소에 ?… · #… 가 붙어 들어왔을 때(알림 · 로그인 복귀 · 방송실 등), 다른 창이 열려 있을 때, 예배 중이거나 곧 시작할 때, 글을 쓰고 있을 때
  */
-console.log('[promo-video.js] v20261227pv4');
+console.log('[promo-video.js] v20261227pv5');
 
 (function () {
   'use strict';
@@ -17,7 +17,7 @@ console.log('[promo-video.js] v20261227pv4');
     poster: 'images/promo/qt-school.jpg?v=20261227a',
     end: '2027-01-10',      // 이날부터는 저절로 뜨지 않는다(영상에 '수강신청 1월 9일까지'가 나온다). 비우면 계속
     title: 'QT 학교 홍보 영상',
-    link: '',      // 신청이 열리면 'classroom.html#qt'. 비우면 단추가 없다
+    link: 'classroom.html#qt',      // 비우면 단추가 없다
     linkText: '수강신청하기'
   };
   var KEY = 'wpc_promo', WAIT = 15000, NEVER = -1;      // WAIT: 이 안에 준비되지 않으면 이번에는 띄우지 않는다(ms)
