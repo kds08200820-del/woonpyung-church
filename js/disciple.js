@@ -864,12 +864,13 @@ console.log('[disciple.js] v20261123ld2');
   }
   function mount(slot, ctx) {
     X = ctx;
-    if (!D || !slot || !ctx.sess) return;
-    checkAccess(true).then(function (acc) {
-      if (!acc.ok || !document.body.contains(slot)) return;
+    if (!D || !slot || !ctx.sess) return Promise.resolve(false);
+    return checkAccess(true).then(function (acc) {
+      if (!acc.ok || !document.body.contains(slot)) return acc.ok;
       slot.innerHTML = sectHTML(acc);
       slot.hidden = false;
-    }).catch(function () { });
+      return true;
+    }).catch(function () { return null; });   // 강의 목록 줄: true 보임 · false 등록되지 않음 · null 모름
   }
 
   window.WPCDisciple = { render: render, mount: mount };

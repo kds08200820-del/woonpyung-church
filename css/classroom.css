@@ -628,3 +628,14 @@ video.dcs-fit { background: #000; }
 .qts-photo { display: inline-block; vertical-align: middle; min-width: 60px; min-height: 60px; margin: 0 8px 8px 0; padding: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--paper-alt); font: inherit; font-size: .82rem; overflow: hidden; }
 button.qts-photo { cursor: pointer; }
 .qts-photo img { display: block; max-width: 100%; height: 200px; object-fit: contain; }
+
+/* 강의 목록 — 강의실 첫 화면 맨 위(2026-12-28 담임목사 요청) */
+.cr-list { margin: 0 0 44px; }
+.cr-list h2 { margin: 0 0 10px; font-size: 1.4rem; line-height: 1.35; }
+.cr-list ol { list-style: none; margin: 0; padding: 0; border-top: 2px solid #111; }
+.cr-list li { border-bottom: 1px solid var(--line); }
+.cr-list a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 4px; color: var(--ink); text-decoration: none; }
+.cr-list a::after { content: "›"; font-size: 1.3rem; color: var(--muted); }
+.cr-list b { flex: 1; font-size: 1.05rem; font-weight: 700; word-break: keep-all; }
+.cr-list small { font-size: .88rem; color: var(--ink-soft); }
+.cr-list a:hover b { text-decoration: underline; text-underline-offset: 4px; }

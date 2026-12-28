@@ -3,6 +3,17 @@
    헤더(5대메뉴)·푸터·설치배너 주입 + 스크롤/모바일메뉴 + PWA/푸시
    ============================================================ */
 (function () {
+  // 강의 목록(2026-12-28 담임목사 "강의실에 강의 목록을 만들어주세요") — 새 강의는 여기 한 줄만 더하면 위 메뉴와 강의실 첫 화면(js/classroom.js)에 함께 나온다
+  //  hidden: 양육반은 반에 등록된 분과 관리자에게만. 강의실에서 한 번 확인되면 이 기기가 기억한다(wpc_disc)
+  let disc = false;
+  try { disc = localStorage.getItem("wpc_disc") === "1"; } catch (e) {}
+  const COURSES = window.WPC_COURSES = [
+    { key: "qt", href: "classroom.html#qt", label: "QT 학교" },
+    { key: "disc", href: "classroom.html#disciple", label: "제자훈련 양육반", id: "navDisc", hidden: !disc },
+    { key: "learn", href: "classroom.html#learn", label: "학습" },
+    { key: "baptism", href: "classroom.html#baptism", label: "세례(입교)" },
+    { key: "infant", href: "classroom.html#infant", label: "유아세례" },
+  ];
   const NAV = [
     { href: "dashboard.html", label: "대시보드", memberOnly: true },
     // 목회행정(2026-10-23): 교회행정 메뉴 밖으로 빼서 바로 — 관리자(admins)에게만 보인다
@@ -24,7 +35,7 @@
       { href: "audiobook.html", label: "오디오북 듣기" },
     ] },
     // 강의실(2026-10-25 담임목사 "위 메뉴로"): 학습·세례(입교) 교육과정 — 장마다 풀이·진행 막대·이수 시험(js/classroom.js)
-    { href: "classroom.html", label: "강의실" },
+    { href: "classroom.html", label: "강의실", sub: COURSES },
     { href: "story.html", label: "우리 이야기", sub: [
       { href: "story.html#album", label: "우리들 소식" },
       { href: "story.html#notice", label: "공지사항" },
@@ -75,7 +86,7 @@
     const active = (path === n.href.split("#")[0] || (n.also || []).indexOf(path) >= 0) ? ' class="active"' : "";
     const admAttr = n.adminOnly ? ` id="${n.id || "navAdmin"}" style="display:none"` : (n.memberOnly ? ' id="navMember" style="display:none"' : "");
     if (!n.sub) return `<div class="nav-item"${admAttr}><a href="${n.href}"${active}>${n.label}</a></div>`;
-    const subs = n.sub.map((s) => `<a href="${s.href}"${s.id ? ` id="${s.id}"` : ""}${s.hidden ? ' style="display:none"' : ""}>${s.label}</a>`).join("");
+    const subs = n.sub.map((s) => `<a href="${s.href}"${s.id ? ` id="${s.id}"` : ""}${s.hidden ? ' style="display:none !important"' : ""}>${s.label}</a>`).join("");
     return `<div class="nav-item has-sub"${admAttr}>
         <a href="${n.href}"${active}>${n.label}<span class="nav-caret" aria-hidden="true">⌄</span></a>
         <div class="nav-dropdown"><div class="nav-dropdown-inner">${subs}</div></div>
@@ -462,7 +473,7 @@
           .then((r) => (r.ok ? r.json() : null))
           .then((rows) => {
             if (rows && rows.length) {
-              ["navAdmin", "navAffairs"].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = ""; });
+              ["navAdmin", "navAffairs", "navDisc"].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = ""; });
               // auth-card 안에 목회행정 바로가기 버튼 추가 (중복 방지)
               const card = document.querySelector(".auth-card");
               if (card && !card.querySelector(".ac-admin-go")) {

@@ -229,7 +229,7 @@ console.log('[classroom.js] v20261227qt2');
      ② 문답 교육(학습·세례(입교)·유아세례, 누구나 혼자 공부).
      (2026-11-12 담임목사 "양육반 수업을 맨 위로 — 학습·세례 등은 자주 있는 것이 아닙니다") 양육반 칸을 맨 위에 둔다. */
   function renderHome() {
-    var html = '<div class="cr-wrap is-home">' +
+    var html = '<div class="cr-wrap is-home">' + listHTML() +
       '<section class="cr-sect is-disc" id="crDisc" aria-label="제자훈련 양육반" hidden></section>' +
       '<section class="cr-sect" id="crQt" aria-label="QT 학교" hidden></section>' +
       '<section class="cr-sect" aria-labelledby="crSecQ"><header class="cr-sect-head"><p class="cr-sect-eye">문답 교육</p>' +
@@ -244,8 +244,25 @@ console.log('[classroom.js] v20261227qt2');
     root.innerHTML = html;
     bindLogin();
     // 양육반: 등록된 분(수강생·인도자)과 관리자에게만 — 서버에서 내 반을 확인한 뒤에 채운다
-    if (S && window.WPCDisciple && window.WPCDisciple.mount) window.WPCDisciple.mount(root.querySelector('#crDisc'), DCTX);
-    if (window.WPCQtSchool) window.WPCQtSchool.mount(root.querySelector('#crQt'), DCTX);
+    if (S && window.WPCDisciple && window.WPCDisciple.mount) window.WPCDisciple.mount(root.querySelector('#crDisc'), DCTX).then(discRow);
+    else discRow(false);
+    if (window.WPCQtSchool) window.WPCQtSchool.mount(root.querySelector('#crQt'), DCTX).then(function (t) {
+      var b = root.querySelector('[data-row="qt"] small'); if (b && t) b.textContent = t;
+    });
+  }
+  /* 강의 목록(2026-12-28 담임목사) — 이름은 js/layout.js 의 WPC_COURSES 한 곳에만 있다. 오른쪽 글은 지금 상태 */
+  function listHTML() {
+    return '<nav class="cr-list" aria-labelledby="crListT"><h2 id="crListT">강의 목록</h2><ol>' + (window.WPC_COURSES || []).map(function (c) {
+      var p = C.courses[c.key] && S ? (passedOf(c.key) ? '이수 완료' : doneOf(c.key).length ? '공부 중 ' + pct(c.key).pct + '%' : '') : '';
+      return '<li data-row="' + c.key + '"' + (c.hidden || (c.key === 'disc' && !S) ? ' hidden' : '') + '><a href="' + esc(c.href.replace(/^classroom\.html/, '')) + '"><b>' + esc(c.label) + '</b><small>' + esc(p) + '</small></a></li>';
+    }).join('') + '</ol></nav>';
+  }
+  function discRow(on) {      // on: true 볼 수 있음 · false 아님 · null 확인하지 못함(그대로 둔다)
+    if (on === null) return;
+    var li = root.querySelector('[data-row="disc"]'), a = document.getElementById('navDisc');
+    if (li) li.hidden = !on;
+    if (a) a.style.setProperty('display', on ? '' : 'none', on ? '' : 'important');      // 휴대폰 메뉴의 !important 를 이긴다
+    try { if (on) localStorage.setItem('wpc_disc', '1'); else localStorage.removeItem('wpc_disc'); } catch (e) { }
   }
   function courseCard(cid) {
     var c = C.courses[cid], p = pct(cid), pass = passedOf(cid), started = doneOf(cid).length > 0;

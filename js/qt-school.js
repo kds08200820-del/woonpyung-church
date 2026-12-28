@@ -120,16 +120,17 @@ console.log('[qt-school.js] v20261228qt11');
   /* ═════════════ 강의실 첫 화면의 칸 ═════════════ */
   function mount(slot, ctx) {
     X = ctx;
-    if (!slot) return;
-    load().then(function () {
-      if (!document.body.contains(slot) || (!ST.run && !ST.admin)) return;
+    if (!slot) return Promise.resolve('');
+    return load().then(function () {
+      if (!document.body.contains(slot) || (!ST.run && !ST.admin)) return '';
       var n = passed(), label = !X.sess ? '수강신청하기' : ST.cert ? '수료증 보기' : ST.status === 'active' ? (!ST.book && !(ST.mine && ST.mine.need && ST.mine.got) ? '교재 신청하기' : waitGot() ? '교재 수령 확인하기' : before() ? '들어가기' : '이어서 배우기') : ST.status ? '신청 상태 보기' : ST.run ? '수강신청하기' : '들어가기';
       slot.innerHTML = '<article class="cr-course qts-home"><p class="cr-c-part">4주 과정 · 28편</p><h2>' + esc(ST.run ? runName(ST.run) : 'QT 학교') + '</h2>' +
         '<p class="cr-c-sub">' + (!ST.run ? '신청 받는 기수가 없어 관리자에게만 보입니다' : ST.run.applying ? '수강신청 받는 중' + (ST.run.apply_to ? ' · ' + kd(ST.run.apply_to) + '까지' : '') + (ST.run.fee ? ' · ' + won(ST.run.fee) + '(교재 포함)' : '') : '') + (before() && !waitGot() && openDay() ? (ST.run.applying ? ' · ' : '') + openDay() + (ST.mine && ST.mine.need ? '에 강의가 열립니다' : ' 개강') : '') + '</p>' +
         '<div class="cr-c-prog">' + (ST.status === 'active' ? '<div class="cr-c-stat"><span>마친 강의</span><b>' + n + '/' + TOTAL + '</b></div>' + bar(n) : '') +
         '<a class="cr-btn" href="#qt">' + label + '</a></div></article>';
       slot.hidden = false;
-    }).catch(function () { });
+      return ST.cert ? '수료' : ST.status === 'active' ? '수강 중 ' + n + '/' + TOTAL : ST.status ? '신청했습니다' : ST.run && ST.run.applying ? '수강신청 받는 중' : '';      // 강의 목록 줄에 적을 글
+    }).catch(function () { return ''; });
   }
 
   /* ═════════════ 화면 고르기 ═════════════ */
