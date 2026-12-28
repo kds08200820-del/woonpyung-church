@@ -638,9 +638,9 @@ window.WPCQtText = (function () {
   // (텍스트 조립은 WPCQtText 공용 모듈 사용 — 낭독 sig 일치를 위해 단일화)
   const rowToQtContent = window.WPCQtText.rowToQtContent;
   const parseQt = window.WPCQtText.parseQt;
-  function loadQtFromSupabase() {
+  function loadQtFromSupabase(limit) {
     if (!(window.SUPABASE_URL && window.SUPABASE_ANON_KEY)) return Promise.resolve(null);
-    const u = window.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/qt_published?select=sermon_date,title,scripture,qt_bible_text,content,prayer&order=sermon_date.desc&limit=180";
+    const u = window.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/qt_published?select=sermon_date,title,scripture,qt_bible_text,content,prayer&order=sermon_date.desc&limit=" + (limit || 180);
     return fetch(u, { headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: "Bearer " + window.SUPABASE_ANON_KEY } })
       .then((r) => r.ok ? r.json() : null)
       .then((rows) => {
@@ -917,6 +917,7 @@ window.WPCQtText = (function () {
   modal.addEventListener("click", (e) => { if (e.target.hasAttribute("data-close")) closeModal(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeModal(); });
 
+  let opened = false;   // 두 번(먼저 며칠 치 → 전체) 그려도 창은 한 번만 연다
   function afterEntries() {
     entries = entries
       .filter((e) => e.date && e.content)
@@ -924,17 +925,24 @@ window.WPCQtText = (function () {
       .map((e) => ({ ...e, ...digest(e.content) }));
     entries.sort((a, b) => (a.date < b.date ? 1 : -1));
     renderToday();
+    if (!modal.hidden) buildDateList((dateListEl.querySelector(".active") || {}).dataset?.date || entries[0]?.date);
     const wantOpen =
       location.hash === "#qt-open" ||
       new URLSearchParams(location.search).get("qt") === "open";
-    if (wantOpen && entries.length) {
+    if (wantOpen && entries.length && !opened) {
+      opened = true;
       const ts = todayStr();
       openModal(entries.find((e) => e.date === ts) ? ts : entries[0].date);
     }
   }
 
   // QT는 Supabase qt_published 뷰에서만 가져온다(구글시트 레거시 제거 — 2026-06-30)
-  loadQtFromSupabase().then((sb) => {
+  // 반년 치(약 0.8MB)를 기다리지 않게 최근 며칠을 먼저 그리고, 전체는 이어서 받는다 (2026-12-28 속도)
+  loadQtFromSupabase(5).then((sb) => {
+    if (sb && sb.length) { entries = sb; afterEntries(); }
+    return loadQtFromSupabase();
+  }).then((sb) => {
+    if (!sb && entries.length) return;   // 전체를 못 받아도 먼저 그린 오늘 말씀은 그대로 둔다
     entries = sb || [];
     afterEntries();
   }).catch(() => {

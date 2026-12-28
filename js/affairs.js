@@ -2,7 +2,7 @@
  * 데이터는 Supabase(visitations/counsels/memos 등, 관리자 RLS)에 저장.
  * 콘솔: [affairs.js] v20260712memo
  */
-console.log('[affairs.js] v20261227qt4');
+console.log('[affairs.js] v20261228fast1');
 
 (function () {
   var root = document.getElementById('afRoot');
@@ -1257,7 +1257,7 @@ console.log('[affairs.js] v20261227qt4');
       setNavBadge('dashboard', keys.length);
     }
     panel.innerHTML = '<div class="fin-card" style="text-align:center;padding:34px"><p class="qt-loading">설교 데이터를 불러오는 중…</p></div>';
-    api('GET', 'sermons?select=sermon_date,service,title,scripture,content,file_url,media_url&order=sermon_date.desc')
+    api('GET', 'sermons?select=id,sermon_date,service,title,scripture,file_url,media_url&order=sermon_date.desc')   // 본문(5MB)은 제목을 누를 때 한 편만 — sermonContentModal
       .then(function (rows) { draw(rows || []); })
       .catch(function (e) { panel.innerHTML = msgCard('불러오기 실패', (e && e.message) || '설교 데이터를 불러오지 못했습니다.'); });
 
@@ -2690,6 +2690,12 @@ console.log('[affairs.js] v20261227qt4');
     // 설교 한 편 내용 보기(제목·본문·묵상). 뒤로가기로 닫혀 목록으로 돌아감.
     function sermonContentModal(r) {
       if (!r) return;
+      if (r.content === undefined && r.id) {   // 목록에는 본문이 없다 → 이 한 편만 받아서 연다
+        if (r._opening) return; r._opening = true;
+        api('GET', 'sermons?select=content&id=eq.' + r.id + '&limit=1').then(function (x) { r._opening = false; r.content = (x && x[0] && x[0].content) || ''; sermonContentModal(r); })
+          .catch(function (e) { r._opening = false; alert('본문을 불러오지 못했습니다: ' + e.message); });
+        return;
+      }
       var meta = [r.service, fmtD(r.sermon_date), r.scripture].filter(Boolean).map(esc).join(' · ');
       var raw = r.content || '';
       var isHtml = /<(p|div|h[1-6]|ul|ol|li|blockquote|br|span|mark|b|i|strong|em|u|s|font)\b/i.test(raw);
@@ -3867,6 +3873,9 @@ console.log('[affairs.js] v20261227qt4');
     var WTPL = {}, smView = 'list', smRows = [], smKk = {}, calYM = null, smTableState = { svc: '전체', ser: '전체', year: String(_now.getFullYear()), month: pad2(_now.getMonth() + 1), week: '전체', sort: 'desc', perPage: 20, page: 1 };
     var SERVICE_COLORS = { '주일 낮 예배': '#5267a9', '주일 밤 예배': '#8066a5', '수요기도회': '#287b70', '금요기도회': '#a66180', '새벽기도': '#388698', '매일 QT': '#6F6E6B', '성찬식 설교': '#8e4a5a', '특별집회': '#b35f53', '기타': '#748197' };
     function svcColor(s) { return SERVICE_COLORS[s] || '#797875'; }
+    // 전체 목록이 다 온 뒤에 할 일(지난 날짜 열기 · 한꺼번에 바꾸기) — 일부만 보고 「없다」고 여기지 않게
+    var smFull = false, smWait = [], smFrom = (function () { var d = new Date(_now.getFullYear(), _now.getMonth() - 1, 1); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-01'; })();
+    function whenFull(fn) { if (smFull) fn(); else smWait.push(fn); }
     function serviceChip(service) {
       return '<span class="sm-service" style="--service-color:' + svcColor(service) + '"><i aria-hidden="true"></i>' + esc(service || '미분류') + '</span>';
     }
@@ -3885,7 +3894,9 @@ console.log('[affairs.js] v20261227qt4');
     // 예배 매니저 = 설교 매니저로 들어가는 입구 (2026-11-14 담임목사 지시: 설교문·예배 순서·발표·발송을 설교 매니저 한 화면에서)
     //   날짜·제목·'이번 주일 준비'를 누르면 같은 설교 매니저 편집기가 열리고 예배 순서 칸으로 바로 간다.
     function edOpen(r) { sermonEditor(r, worshipMode ? { focusOrder: true } : undefined); }
-    function openDay(ds) {   // 그 날짜의 기존 설교(주일 낮 예배 우선)를 연다 — 없으면 그 날짜의 주일 낮 예배 새 설교
+    function openDay(ds) {
+      if (!smFull && (ds < smFrom || !smRows.length)) { whenFull(function () { openDay(ds); }); return; }
+      // 그 날짜의 기존 설교(주일 낮 예배 우선)를 연다 — 없으면 그 날짜의 주일 낮 예배 새 설교
       var exist = smRows.filter(function (r) { return fmtD(r.sermon_date) === ds; });
       var pick = null, i; for (i = 0; i < exist.length; i++) { if (exist[i].service === '주일 낮 예배') { pick = exist[i]; break; } }
       if (!pick && exist.length) pick = exist[0];
@@ -3903,6 +3914,7 @@ console.log('[affairs.js] v20261227qt4');
     var BMAP2 = {'창세기':1,'창':1,'출애굽기':2,'출':2,'레위기':3,'레':3,'민수기':4,'민':4,'신명기':5,'신':5,'여호수아':6,'수':6,'사사기':7,'삿':7,'룻기':8,'룻':8,'사무엘상':9,'삼상':9,'사무엘하':10,'삼하':10,'열왕기상':11,'왕상':11,'열왕기하':12,'왕하':12,'역대상':13,'대상':13,'역대하':14,'대하':14,'에스라':15,'스':15,'느헤미야':16,'느':16,'에스더':17,'에':17,'욥기':18,'욥':18,'시편':19,'시':19,'잠언':20,'잠':20,'전도서':21,'전':21,'아가':22,'아':22,'이사야':23,'사':23,'예레미야':24,'렘':24,'예레미야애가':25,'애가':25,'애':25,'에스겔':26,'겔':26,'다니엘':27,'단':27,'호세아':28,'호':28,'요엘':29,'욜':29,'아모스':30,'암':30,'오바댜':31,'옵':31,'요나':32,'욘':32,'미가':33,'미':33,'나훔':34,'나':34,'하박국':35,'합':35,'스바냐':36,'습':36,'학개':37,'학':37,'스가랴':38,'슥':38,'말라기':39,'말':39,'마태복음':40,'마':40,'마가복음':41,'막':41,'누가복음':42,'눅':42,'요한복음':43,'요':43,'사도행전':44,'행':44,'로마서':45,'롬':45,'고린도전서':46,'고전':46,'고린도후서':47,'고후':47,'갈라디아서':48,'갈':48,'에베소서':49,'엡':49,'빌립보서':50,'빌':50,'골로새서':51,'골':51,'데살로니가전서':52,'살전':52,'데살로니가후서':53,'살후':53,'디모데전서':54,'딤전':54,'디모데후서':55,'딤후':55,'디도서':56,'딛':56,'빌레몬서':57,'몬':57,'히브리서':58,'히':58,'야고보서':59,'약':59,'베드로전서':60,'벧전':60,'베드로후서':61,'벧후':61,'요한일서':62,'요일':62,'요한이서':63,'요이':63,'요한삼서':64,'요삼':64,'유다서':65,'유':65,'요한계시록':66,'계':66,'계시록':66};
     function parseScripRef(ref) { return wpScripRef(ref); }   // 책 이름·약어·장 넘는 범위 모두 (공용)
     function bulkFillUrm() {
+      if (!smFull) { whenFull(bulkFillUrm); return; }
       var todo = smRows.filter(function (r) {
         return !r.qt_bible_text && r.scripture;
       });
@@ -3948,6 +3960,7 @@ console.log('[affairs.js] v20261227qt4');
 
     // ── 새벽기도 → 매일 QT 예배종류 일괄 전환 ──
     function bulkConvertDawnToQt() {
+      if (!smFull) { whenFull(bulkConvertDawnToQt); return; }
       var todo = smRows.filter(function (r) { return r.service === '새벽기도'; });
       if (!todo.length) { alert('전환할 "새벽기도" 항목이 없습니다.'); return; }
       if (!confirm('"새벽기도" ' + todo.length + '개를 모두 "매일 QT"로 전환합니다.\n계속할까요?')) return;
@@ -4023,6 +4036,7 @@ console.log('[affairs.js] v20261227qt4');
       return t.trim().split('\n').map(function (l) { l = l.trim(); return l ? '<p>' + esc(l) + '</p>' : '<p><br></p>'; }).join('').replace(/(<p><br><\/p>){2,}/g, '<p><br></p>');
     }
     function openStyleBatch(y, m) {
+      if (!smFull) { whenFull(function () { openStyleBatch(y, m); }); return; }
       var QT = '매일 QT', DAWN = '새벽기도', WD = ['일', '월', '화', '수', '목', '금', '토'];
       var ym = y + '-' + pad2(m + 1), byDate = {}, todayStr = today();
       smRows.forEach(function (r) {
@@ -4235,7 +4249,17 @@ console.log('[affairs.js] v20261227qt4');
 
     function loadList() {
       loadKk();
-      api('GET', 'sermons?select=*&order=sermon_date.desc,created_at.desc').then(function (rows) { smRows = rows || []; renderView(); repAfterList(); }).catch(function (e) {
+      // 전체(1천여 편 · 7MB)는 1~3초 걸린다 → 처음에는 지난달부터만 먼저 받아 그리고, 전체가 오면 갈아 끼운다 (2026-12-28 속도)
+      if (!smFull && !smRows.length) {
+        api('GET', 'sermons?select=*&sermon_date=gte.' + smFrom + '&order=sermon_date.desc,created_at.desc').then(function (rows) {
+          if (smFull || !rows || !rows.length || !document.body.contains(panel)) return;
+          smRows = rows; renderView();
+        }).catch(function () { /* 전체를 기다린다 */ });
+      }
+      api('GET', 'sermons?select=*&order=sermon_date.desc,created_at.desc').then(function (rows) {
+        smRows = rows || []; smFull = true; renderView(); repAfterList();
+        var w = smWait; smWait = []; w.forEach(function (fn) { fn(); });
+      }).catch(function (e) {
         var listBox = panel.querySelector('#sm_list');
         if (/42P01|PGRST205|does not exist|schema cache|Could not find the table/i.test(e.message)) listBox.innerHTML = msgCard('테이블 준비 필요', 'Supabase → SQL Editor 에서 supabase/affairs_modules.sql 을 1회 실행해 주세요.');
         else listBox.innerHTML = msgCard('조회 실패', e.message);
@@ -14981,8 +15005,20 @@ function missionLine(line){
       if (tries++ < 20) { setTimeout(boot, 400); return; }
       root.innerHTML = msgCard('로그인이 필요합니다', '상단에서 로그인 후 이용해 주세요.'); return;
     }
+    // 이 기기에서 관리자로 확인된 적이 있는 분이면 기다리지 않고 먼저 연다(2026-12-28 속도). 확인은 뒤에서 하고, 관리자가 아니면 바로 닫는다.
+    //   자료는 서버가 물음마다 권한을 보므로 틀이 먼저 보여도 자료는 새지 않는다
+    var OKKEY = 'wpc_af_ok', known = false;
+    try { known = localStorage.getItem(OKKEY) === s.uid; } catch (e) { /* noop */ }
+    if (known) start();
     api('GET', 'admins?uid=eq.' + s.uid + '&select=uid').then(function (rows) {
-      if (!rows || !rows.length) { root.innerHTML = msgCard('접근 권한이 없습니다', '행정관리는 관리자만 이용할 수 있습니다.'); return; }
+      if (!rows || !rows.length) {
+        try { localStorage.removeItem(OKKEY); } catch (e) { /* noop */ }
+        root.innerHTML = msgCard('접근 권한이 없습니다', '행정관리는 관리자만 이용할 수 있습니다.'); return;
+      }
+      try { localStorage.setItem(OKKEY, s.uid); } catch (e) { /* noop */ }
+      if (!known) start();
+    }).catch(function (e) { if (!known) root.innerHTML = msgCard('오류', e.message); });
+    function start() {
       var pq = presentQuery(); if (pq) { presentFromUrl(pq); return; }   /* 히어로 '설교하기' → 발표자 모드로 바로 */
       try {   // 정원 첫 화면 '입금 확인 하기' → affairs.html?tab=forms&f=번호&filter=claimed|due : 그 신청서의 신청 목록을 바로 연다
         var fq = new URLSearchParams(location.search);
@@ -14995,7 +15031,7 @@ function missionLine(line){
       maybeQtIncoming();
       bdayTagDevice();
       try { if (new URLSearchParams(location.search).get('bday')) bdayModal(); } catch (e) { /* noop */ }
-    }).catch(function (e) { root.innerHTML = msgCard('오류', e.message); });
+    }
   }
 
   // ── 매주 월요일 생일자 알림 (2026-11-22 담임목사 지시, supabase/20261122_1200_birthday_week_push.sql) ──
