@@ -1840,7 +1840,7 @@ console.log('[affairs.js] v20261228qt6');
       function go() { if (document.body.contains(panel)) window.WPCEduAdmin.dash(panel, ctx); }
       if (window.WPCEduAdmin) { go(); return; }
       function add(src, next) { var s = document.createElement('script'); s.src = src; s.onload = next; s.onerror = function () { var b = panel.querySelector('#eduList'); if (b) b.innerHTML = '<p style="color:#92918E;font-size:.86rem;margin:0">강의실 화면을 불러오지 못했습니다.</p>'; }; document.body.appendChild(s); }
-      add('js/catechism-data.js?v=20261025inf1', function () { add('js/edu-admin.js?v=20261228qt7', function () { if (window.WPCEduAdmin) go(); }); });
+      add('js/catechism-data.js?v=20261025inf1', function () { add('js/edu-admin.js?v=20261228qt9', function () { if (window.WPCEduAdmin) go(); }); });
     }
     // 교회 PC 워커(AI 답변 · 주일 자료 · 카카오톡) 마지막 확인이 40분 넘게 지났으면 「해야 할 일」에 올린다(2026-11-25)
     //   supabase/20261125_1400_worker_health.sql — 실행 전이거나 기록이 없으면 조용히 넘어간다
@@ -12993,7 +12993,7 @@ console.log('[affairs.js] v20261228qt6');
           notReady: function (e) { return /42P01|42883|PGRST20[0-9]|does not exist|schema cache|Could not find/i.test((e && e.message) || ''); } });
       };
       if (window.WPCQtSchool) return open();
-      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261228qt13'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'js/qt-school.js?v=20261228qt15'; sc.onload = open; sc.onerror = open; document.body.appendChild(sc);
     }
     function eduPeople(txt) { try { var a = JSON.parse(txt || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && p.name; }) : []; } catch (e) { return []; } }
     function withDisciple(cb) {

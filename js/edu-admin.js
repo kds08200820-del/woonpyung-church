@@ -112,7 +112,7 @@ console.log('[edu-admin.js] v20261228qt6');
       window.WPCQtSchool.people(id, { root: root, api: X.api, esc: X.esc, sess: X.sess, notReady: notReady, rpc: function (n, a) { return X.api('POST', 'rpc/' + n, a || {}); } });
     }
     if (window.WPCQtSchool) return open();
-    var s = document.createElement('script'); s.src = 'js/qt-school.js?v=20261228qt13'; s.onload = open; s.onerror = open; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = 'js/qt-school.js?v=20261228qt15'; s.onload = open; s.onerror = open; document.body.appendChild(s);
   }
   // 이수자 표(대시보드·창 공용)
   function drawList(box, rows, redraw) {

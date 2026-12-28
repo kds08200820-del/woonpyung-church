@@ -36,13 +36,17 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
     }
     render();
   }
+  function goTab(t) {      // 뒤로 가면 직전 탭으로(js/back-guard.js)
+    var prev = tab; tab = t; render();
+    if (t !== prev && window.WPCBack) WPCBack.step(function () { tab = prev; render(); });
+  }
   function render() {
     var X = window.GJX && GJX.ext;   // js/gyojeok-ohjic.js (오직 교적처럼) 가 있으면 홈·출석·심방 탭을 더한다
     if (!X && (tab === 'home' || tab === 'attend' || tab === 'visit' || tab === 'zone')) tab = 'members';
     root.innerHTML = '<div class="fin-tabs">' + (X ? '<button data-t="home">홈</button>' : '') + '<button data-t="members">성도관리</button>' + (X ? '<button data-t="zone">구역</button><button data-t="attend">출석</button><button data-t="visit">심방</button>' : '') + '<button data-t="family">가족관계</button><button data-t="kin">가계도</button><button data-t="access">권한 관리</button></div><div id="gjPanel"></div>';
     Array.prototype.forEach.call(root.querySelectorAll('.fin-tabs button'), function (b) {
       if (b.dataset.t === tab) b.classList.add('active');
-      b.onclick = function () { tab = b.dataset.t; render(); };
+      b.onclick = function () { goTab(b.dataset.t); };
     });
     var p = document.getElementById('gjPanel');
     if (tab === 'access') renderAccess(p); else if (tab === 'family') renderFamily(p);
@@ -1051,7 +1055,7 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
   GJX.tagRids = tagRids; GJX.byRid = byRid; GJX.groupsOf = groupsOf; GJX.avatar = avatar; GJX.token = sbToken;
   GJX.setAll = function (list) { ALL = list; }; GJX.getAll = function () { return ALL; };
   GJX.showDetail = showDetail; GJX.showAdd = showAddMember; GJX.showTrash = showTrash; GJX.linkCheck = linkCheckBox;
-  GJX.go = function (t) { tab = t; render(); };
+  GJX.go = goTab;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

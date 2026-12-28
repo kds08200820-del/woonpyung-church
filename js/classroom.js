@@ -10,7 +10,7 @@
  *  · 재시험(2026-10-26 담임목사): 70점에 못 미치면 새 문제로 다시 본다. 앞선 응시 기록은 지우지 않고(서버 edu_exam_results 에 한 줄씩)
  *    '응시 기록'으로 보여 주며 회차마다 시험지를 다시 볼 수 있다. 통과한 과정은 다시 보지 않는다(하루 10번까지 — 서버가 센다)
  */
-console.log('[classroom.js] v20261227qt2');
+console.log('[classroom.js] v20261228back1');
 
 (function () {
   var C = window.WPC_CATECHISM;
@@ -194,7 +194,7 @@ console.log('[classroom.js] v20261227qt2');
     return { cid: cid, step: cid ? (p[1] || '') : '' };
   }
   function go(hash, replace) {
-    if (replace) { history.replaceState(null, '', hash); render(); }
+    if (replace) { history.replaceState(history.state, '', hash); HERE = location.hash; render(); }
     else if (location.hash === hash) render();
     else location.hash = hash;
   }
@@ -205,10 +205,34 @@ console.log('[classroom.js] v20261227qt2');
     if (rt.cid || rt.qt || (rt.disc && rt.disc.length)) y = Math.max(0, root.getBoundingClientRect().top + window.pageYOffset - (h ? h.offsetHeight : 0) - 12);
     try { window.scrollTo({ top: y, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y); }
   }
-  window.addEventListener('hashchange', function () { render(); toTop(); });
+  /* 뒤로 가기(2026-12-28 담임목사 "뒤로 가기 하면 바로 뒤로 가게") — 칸마다 지나온 화면(path)을 적어 두고,
+     「‹ 강의실」·「‹ QT 학교」처럼 위로 가는 링크는 새 칸을 쌓지 않고 그 화면으로 돌아간다. QT 강의에서 다른 편으로 옮기면 칸을 바꿔 쓴다
+     → 몇 편을 이어 보아도 뒤로 가기 한 번이면 강의 차례다 */
+  var HERE = location.hash, PATH = (history.state && history.state.path) || [], UP = null;
+  if (!history.state) history.replaceState({ path: PATH }, '');
+  function swap(hash) { history.replaceState(history.state, '', hash || location.pathname + location.search); HERE = location.hash; render(); toTop(); }
+  function up(hash) {
+    var h = hash === '#' ? '' : hash, i = PATH.lastIndexOf(h);
+    if (i < 0) return swap(h);
+    UP = h; history.go(i - PATH.length);
+  }
+  root.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || a.target) return;
+    var h = a.getAttribute('href'), now = location.hash, QT = /^#qt\/\d+$/;
+    if (h === now) return;
+    if (QT.test(h) && QT.test(now)) { e.preventDefault(); swap(h); }
+    else if (now && (h === '#' || now.indexOf(h + '/') === 0)) { e.preventDefault(); up(h); }
+  });
+  window.addEventListener('hashchange', function () {
+    if (!history.state) history.replaceState({ path: PATH.concat(HERE) }, '');      // 새로 들어온 화면
+    HERE = location.hash; PATH = (history.state && history.state.path) || PATH;
+    if (UP !== null) { var h = UP; UP = null; if (location.hash !== h) return swap(h); }
+    render(); toTop();
+  });
 
   // 양육반(js/disciple.js)에 넘기는 도구
-  var DCTX = { root: root, api: api, rpc: rpc, esc: esc, sess: S, openLogin: openLogin, notReady: notReady, rerender: function () { render(); } };
+  var DCTX = { root: root, api: api, rpc: rpc, esc: esc, sess: S, openLogin: openLogin, notReady: notReady, rerender: function () { render(); }, swap: swap, up: up };
   function render() {
     var r = route();
     if (r.disc) { if (window.WPCDisciple) return window.WPCDisciple.render(r.disc, DCTX); return go('#', true); }

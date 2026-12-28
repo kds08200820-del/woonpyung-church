@@ -156,6 +156,7 @@ if ('serviceWorker' in navigator) window.addEventListener('load', function () {
   setTimeout(function () { navigator.serviceWorker.ready.then(function (r) { if (r.active) r.active.postMessage({ type: 'wpc-warm', pages: ['/', 'home.html', 'garden.html'] }); }).catch(function () {}); }, 2000);
 });
 </script>
+<script src="js/back-guard.js?v=20261228bg1" defer></script>
 <script src="js/promo-video.js?v=20261227pv7" defer></script>
 </body>
 </html>

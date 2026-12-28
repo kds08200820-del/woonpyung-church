@@ -559,7 +559,7 @@
     const addr = b.dataset.msmap;
     $("mapTitle").textContent = b.dataset.name || "지도";
     $("mapAddr").textContent = addr;
-    $("mapFrame").src = "https://www.google.com/maps?q=" + encodeURIComponent(addr) + "&hl=ko&z=15&output=embed";
+    $("mapFrame").contentWindow.location.replace("https://www.google.com/maps?q=" + encodeURIComponent(addr) + "&hl=ko&z=15&output=embed");   // src 로 바꾸면 방문 기록이 쌓여 뒤로 가기가 헛돈다
     $("mapKakao").href = "https://map.kakao.com/?q=" + encodeURIComponent(addr);
     modal.hidden = false; document.body.style.overflow = "hidden";
   });

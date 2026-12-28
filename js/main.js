@@ -1621,12 +1621,12 @@ window.addEventListener("bulletins:live", () => {
   function openMap(name, addr) {
     titleEl.textContent = name || "지도";
     addrEl.textContent = addr;
-    frame.src = "https://www.google.com/maps?q=" + encodeURIComponent(addr) + "&hl=ko&z=15&output=embed";
+    frame.contentWindow.location.replace("https://www.google.com/maps?q=" + encodeURIComponent(addr) + "&hl=ko&z=15&output=embed");   // src 로 바꾸면 방문 기록이 쌓여 뒤로 가기가 헛돈다
     kakao.href = "https://map.kakao.com/?q=" + encodeURIComponent(addr);
     modal.hidden = false;
     document.body.style.overflow = "hidden";
   }
-  function closeMap() { modal.hidden = true; document.body.style.overflow = ""; frame.src = "about:blank"; }
+  function closeMap() { modal.hidden = true; document.body.style.overflow = ""; frame.contentWindow.location.replace("about:blank"); }
   document.querySelectorAll("[data-map]").forEach((el) => {
     el.addEventListener("click", () => openMap(el.dataset.name, el.dataset.map));
   });

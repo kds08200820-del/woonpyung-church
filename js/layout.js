@@ -681,6 +681,17 @@
   }
 })();
 
+/* 뒤로 가기: ModalNav 를 쓰지 않는 창(영상 · 글 · 메뉴 등)도 뒤로 가면 창만 닫힌다 — js/back-guard.js */
+(function () {
+  if (window.WPCBack) return;
+  // popstate 는 듣겠다고 적은 차례대로 온다 — 아래 ModalNav 나 다른 파일보다 먼저 받아야 해서 자리만 먼저 잡아 둔다
+  window.addEventListener("popstate", function (e) { if (window.__wpcBackPop) window.__wpcBackPop(e); });
+  window.__wpcBackPop = null;
+  var s = document.createElement("script");
+  s.src = "js/back-guard.js?v=20261228bg1";
+  document.head.appendChild(s);
+})();
+
 /* ============================================================
    ModalNav — 모달 뒤로가기 처리(전 페이지 공통)
    모달을 열면 history 항목을 하나 쌓고, 브라우저 '뒤로 가기'가
@@ -720,6 +731,7 @@ window.ModalNav = (function () {
   document.addEventListener("click", function (e) {
     var t = e.target, d = downEl;
     downEl = null;
+    if (!e.isTrusted) return;   // 뒤로 가기가 바탕을 대신 누른 것(js/back-guard.js)
     if (!d || d === t || !(t instanceof Element) || !t.contains(d)) return;
     var cs = getComputedStyle(t);
     if (cs.position !== "fixed") return;

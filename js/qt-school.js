@@ -18,7 +18,7 @@
  *  · 영상 · 자료는 지키는 폴더(resources)에 두고, 수강을 허락받은 사람만 6시간짜리 서명 주소로 연다(js/upload.js signUrls)
  *  · 과제 파일은 Supabase 비공개 버킷 qts_tasks — 본인과 관리자만
  */
-console.log('[qt-school.js] v20261228qt11');
+console.log('[qt-school.js] v20261228qt15');
 
 (function () {
   var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, BOOK_PAGES = 12, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
@@ -478,7 +478,7 @@ console.log('[qt-school.js] v20261228qt11');
     var box = $('.qts-next');
     if (box) { box.hidden = true; box.innerHTML = ''; }
   }
-  function goNext(no) { stopNext(); AUTO = no; location.hash = '#qt/' + no; }
+  function goNext(no) { stopNext(); AUTO = no; X.swap('#qt/' + no); }      // 칸을 쌓지 않는다 — 뒤로 가면 바로 강의 차례
   function countNext(l) {
     var box = $('.qts-next'), seq = SEQ, no = l.no + 1, pv = previewing(l);
     if (!box || (VID && !VID.paused && !VID.ended)) return;      // 기다리는 사이 다시 보기 시작함
@@ -589,7 +589,7 @@ console.log('[qt-school.js] v20261228qt11');
         return files.reduce(function (p, f) { return p.then(function () { return f.path ? null : putTask(w, f); }); }, Promise.resolve());
       }).then(function () {
         return call('qts_task_save', { p_edu: ST.run.id, p_week: w, p_note: note, p_files: files.map(function (f) { return { path: f.path, name: f.name }; }) });
-      }).then(function () { location.hash = '#qt'; }, function (e) { send.disabled = false; msg.textContent = why(e); draw(); });
+      }).then(function () { X.up('#qt'); }, function (e) { send.disabled = false; msg.textContent = why(e); draw(); });
     };
   }
   function putTask(w, f) {

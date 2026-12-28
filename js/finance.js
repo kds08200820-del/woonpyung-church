@@ -612,6 +612,11 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   function openTab(k) {
     k = OLD_TABS[k] || k;
     if (/^go:/.test(k)) { location.href = k.slice(3); return; }
+    var prev = tab;
+    showTab(k);
+    if (k !== prev && window.WPCBack) WPCBack.step(function () { showTab(prev); });      // 뒤로 가면 직전 탭으로(js/back-guard.js)
+  }
+  function showTab(k) {
     tab = k;
     if (openTabs.indexOf(k) < 0) { openTabs.push(k); if (openTabs.length > 9) openTabs.splice(1, 1); }
     render();

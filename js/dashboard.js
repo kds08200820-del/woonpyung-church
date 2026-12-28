@@ -347,7 +347,10 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
           (many ? 'flex:1;text-align:center;font-size:clamp(.86rem,3.7vw,1.05rem);' : 'font-size:1.05rem;') +
           'font-family:var(--font, sans-serif);font-weight:700;color:' + (on ? 'var(--accent,#111111)' : '#8A8A86') + ';border-bottom:3px solid ' + (on && many ? 'var(--accent,#111111)' : 'transparent') + ';">' + t.label + '</button>';
       }).join('') + '</div>';
-    Array.prototype.forEach.call(bar.querySelectorAll('.dash-tab'), function (b) { b.onclick = function () { dashShow(b.dataset.tab, true); }; });
+    Array.prototype.forEach.call(bar.querySelectorAll('.dash-tab'), function (b) { b.onclick = function () {
+      var prev = DASH_CUR; dashShow(b.dataset.tab, true);
+      if (DASH_CUR !== prev && window.WPCBack) WPCBack.step(function () { dashShow(prev, true); });      // 뒤로 가면 직전 탭으로(js/back-guard.js)
+    }; });
   }
   function dashShow(id, remember) {
     if (!DASH_TABS.some(function (t) { return t.id === id; })) id = 'me';
