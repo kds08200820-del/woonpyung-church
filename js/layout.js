@@ -372,8 +372,38 @@
     });
   }
 
+  // 미리 그려 두는 동안(아래)에는 하지 않고, 사람이 실제로 연 때 하는 일
+  const whenShown = (fn) => { if (document.prerendering) document.addEventListener("prerenderingchange", fn, { once: true }); else fn(); };
+
+  // ===== 누르기 직전에 미리 그려 두기 — 메뉴에 마우스를 올리거나 손가락을 대는 순간 그 화면을 뒤에서 열어, 떼면 바로 바뀐다 =====
+  //  크롬·엣지·안드로이드만 한다(아이폰은 모르는 글이라 지나친다). 데이터 절약 모드면 브라우저가 스스로 하지 않는다.
+  //  로그인 열쇠가 곧 끝나면 거둔다: 두 화면이 한꺼번에 열쇠를 새로 받다가 로그인이 풀리지 않게.
+  whenShown(function () {
+    if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules"))) return;
+    let left = 3600e3;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!/^sb-.*-auth-token$/.test(k)) continue;
+        const v = JSON.parse(localStorage.getItem(k)) || {}, ses = v.currentSession || v;
+        if (ses.expires_at) left = ses.expires_at * 1000 - Date.now() - 180e3;
+      }
+    } catch (e) { return; }
+    if (left <= 0) return;
+    const s = document.createElement("script");
+    s.type = "speculationrules";
+    s.textContent = JSON.stringify({ prerender: [{ eagerness: "moderate", where: { and: [
+      { href_matches: { pathname: "/*.html" } },
+      { not: { href_matches: ["/modu/*", "/reset.html", "/withdraw.html", "/share.html", "/cert.html", "/*print*.html"].map((p) => ({ pathname: p })) } },
+      { not: { href_matches: { pathname: location.pathname } } },
+      { not: { selector_matches: "[target], [download]" } },
+    ] } }] });
+    document.head.appendChild(s);
+    setTimeout(() => s.remove(), Math.min(left, 2e9));
+  });
+
   // ===== 푸시 알림(OneSignal) — App ID 설정 시에만 =====
-  if (window.ONESIGNAL_APP_ID) {
+  if (window.ONESIGNAL_APP_ID) whenShown(function () {
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     const s = document.createElement("script");
     s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
@@ -439,7 +469,7 @@
         }
       } catch (e) { /* 알림 태그는 없어도 사이트는 정상 */ }
     });
-  }
+  });
 
   // ===== 회원/로그인(Supabase) — 키 설정 시에만 로드 =====
   if (window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {

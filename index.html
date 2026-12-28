@@ -142,6 +142,17 @@ if ('serviceWorker' in navigator) window.addEventListener('load', function () {
     if (!w || !/OneSignalSDKWorker/.test(w.scriptURL)) return navigator.serviceWorker.register('sw.js');
   }).catch(function () {});
   if ((navigator.connection || {}).saveData) return;
+  // 단추에 마우스를 올리거나 손을 대는 순간 다음 화면을 뒤에서 그려 둔다 — js/layout.js 와 같은 규칙(로그인 열쇠가 곧 끝나면 하지 않는다)
+  try {
+    var left = 1;
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k)) { var v = JSON.parse(localStorage.getItem(k)) || {}; v = v.currentSession || v; if (v.expires_at) left = v.expires_at * 1000 - Date.now() - 180e3; } }
+    if (left > 0 && window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+      var sr = document.createElement('script'); sr.type = 'speculationrules';
+      sr.textContent = JSON.stringify({ prerender: [{ eagerness: 'moderate', where: { and: [{ href_matches: { pathname: '/(home|garden).html' } }, { not: { selector_matches: '[target], [download]' } }] } }] });
+      document.head.appendChild(sr);
+      if (left > 1) setTimeout(function () { sr.remove(); }, Math.min(left, 2e9));
+    }
+  } catch (e) {}
   setTimeout(function () { navigator.serviceWorker.ready.then(function (r) { if (r.active) r.active.postMessage({ type: 'wpc-warm', pages: ['/', 'home.html', 'garden.html'] }); }).catch(function () {}); }, 2000);
 });
 </script>
