@@ -3,6 +3,7 @@
  *  · 휴대폰 브라우저는 PDF 를 쪽 안에 보여 주지 못하는 일이 많아, pdf.js 로 한 쪽씩 그려 보인다(이미 쓰는 것과 같은 판).
  *  · 넓은 화면은 두 쪽씩(표지는 한 쪽), 좁은 화면은 한 쪽씩. 옆으로 밀기 · 화살표 키 · 단추 · 막대로 넘기고, 크게 · 전체 화면으로 본다.
  *  · 파일은 비공개 보관함에서 로그인한 사람의 권한으로 읽는다. 권한이 없으면 서버가 막는다.
+ *  · 강의실 QT 학교 교재도 이것으로 본다(js/qt-school.js): 이름 what(기본 '요람을'), 펼 쪽 at, 넘길 때 부르는 onPage, guard 는 길게 누르기·오른쪽 단추 메뉴와 인쇄를 막는다.
  */
 window.WPCYoram = (function () {
   'use strict';
@@ -18,13 +19,14 @@ window.WPCYoram = (function () {
     return libP;
   }
   function mount(el, o) {
-    var doc = null, task = null, dead = false, at = 1, zoom = 0, full = false, turn = 0, jobs = [], cache = {}, wide = 0, texts = {};
-    el.innerHTML = '<div class="yv" role="group" tabindex="0"><p class="yv-wait" role="status">요람을 펴는 중입니다…</p>' +
+    var doc = null, task = null, dead = false, at = 1, zoom = 0, full = false, turn = 0, jobs = [], cache = {}, wide = 0, texts = {}, what = o.what || '요람을';
+    el.innerHTML = '<div class="yv" role="group" tabindex="0"><p class="yv-wait" role="status">' + what + ' 펴는 중입니다…</p>' +
       '<div class="yv-stage" hidden><div class="yv-pages"></div></div>' +
       '<div class="yv-bar" hidden><button type="button" class="yv-b" data-a="prev" aria-label="앞 쪽">‹ 앞</button><span class="yv-no" aria-live="polite"></span><button type="button" class="yv-b" data-a="next" aria-label="다음 쪽">다음 ›</button>' +
       '<input type="range" class="yv-range" min="1" step="1" aria-label="쪽 고르기"><span class="yv-tools"><button type="button" class="yv-b" data-a="out" aria-label="작게 보기">작게</button><button type="button" class="yv-b" data-a="in" aria-label="크게 보기">크게</button><button type="button" class="yv-b" data-a="full">전체 화면</button></span></div></div>';
     var box = el.firstChild, wait = box.querySelector('.yv-wait'), stage = box.querySelector('.yv-stage'), pages = box.querySelector('.yv-pages'), bar = box.querySelector('.yv-bar'), no = box.querySelector('.yv-no'), range = box.querySelector('.yv-range');
     box.setAttribute('aria-label', o.title || '요람');
+    if (o.guard) { box.classList.add('yv-guard'); box.addEventListener('contextmenu', function (e) { e.preventDefault(); }); }
     function btn(a) { return box.querySelector('[data-a=' + a + ']'); }
     function two() { return stage.clientWidth >= 820; }
     /* 지금 펼친 쪽: 표지는 혼자, 그 뒤로는 책처럼 짝수 쪽이 왼쪽 */
@@ -62,6 +64,7 @@ window.WPCYoram = (function () {
       at = Math.max(1, Math.min(doc.numPages, n));
       var ns = spread(at), me = ++turn; at = ns[0]; clean();
       no.textContent = (ns.length > 1 ? ns[0] + '–' + ns[1] : ns[0]) + ' / ' + doc.numPages; range.value = at; range.setAttribute('aria-valuetext', no.textContent);
+      if (o.onPage) o.onPage(at);
       btn('prev').disabled = at === 1; btn('next').disabled = ns[ns.length - 1] === doc.numPages;
       btn('out').disabled = zoom === 0; btn('in').disabled = zoom === ZOOM.length - 1;
       wide = stage.clientWidth;
@@ -110,17 +113,17 @@ window.WPCYoram = (function () {
     }, { passive: true });
     window.addEventListener('resize', resize); window.addEventListener('popstate', pop);
     function open() {
-      wait.hidden = false; wait.textContent = '요람을 펴는 중입니다…';
+      wait.hidden = false; wait.textContent = what + ' 펴는 중입니다…';
       lib().then(function (L) {
         if (dead) return;
         L.GlobalWorkerOptions.workerSrc = CDN + 'pdf.worker.min.js';
         task = L.getDocument({ url: o.url, httpHeaders: o.headers || {}, disableRange: true, isEvalSupported: false, cMapUrl: CDN + 'cmaps/', cMapPacked: true });
-        task.onProgress = function (p) { var all = p.total || o.size; if (all && !doc) wait.textContent = '요람을 펴는 중입니다… ' + Math.min(99, Math.round(p.loaded / all * 100)) + '%'; };
+        task.onProgress = function (p) { var all = p.total || o.size; if (all && !doc) wait.textContent = what + ' 펴는 중입니다… ' + Math.min(99, Math.round(p.loaded / all * 100)) + '%'; };
         return task.promise.then(function (d) {
-          if (dead) return; doc = d; range.max = d.numPages; wait.hidden = true; stage.hidden = false; bar.hidden = false; show(1);
+          if (dead) return; doc = d; range.max = d.numPages; wait.hidden = true; stage.hidden = false; bar.hidden = false; show(o.at || 1);
         });
       }).catch(function () {
-        if (dead) return; wait.innerHTML = '요람을 펴지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오. <button type="button" class="yv-b">다시 펴기</button>';
+        if (dead) return; wait.innerHTML = what + ' 펴지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오. <button type="button" class="yv-b">다시 펴기</button>';
         wait.querySelector('button').onclick = open;
       });
     }

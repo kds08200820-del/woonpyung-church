@@ -44,6 +44,8 @@
 .yv.full .yv-stage { flex: 1 1 auto; min-height: 0; display: flex; }
 .yv.full .yv-pages { margin: auto; }
 .yv-lock, .yv-lock body { overflow: hidden; }
+.yv-guard { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media print { .yv-guard { display: none !important; } }
 .yv-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .yv-tabs [aria-pressed=true] { background: #111; color: #fff; border-color: #111; }
 @media (prefers-reduced-motion: no-preference) {
