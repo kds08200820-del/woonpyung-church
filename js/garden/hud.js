@@ -330,7 +330,7 @@ window.GardenHud = (function () {
       if (ms) {
         var dd = ms.daily_days | 0, n = k.mission_n | 0;
         var need = dd > 0 ? (n < dd && !k.mission_today) : n === 0;
-        if (need) add('ss_mission', t('todo.ss.mission'), ms.talent, ms.title + (dd > 0 ? ' · ' + t('todo.ss.daily', { n: n, d: dd }) : ''));
+        if (need) add('ss_mission', t('todo.ss.mission'), ms.talent, ms.title + (dd > 0 ? ' · ' + (ms.by_pilsa && !ms.consecutive ? n + '/' + dd : t('todo.ss.daily', { n: n, d: dd })) : ''));
       }
     });
     return out;

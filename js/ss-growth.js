@@ -12,9 +12,9 @@
  *     게시 직전에도 서버에서 게시 여부를 다시 확인하고, 확인 자체가 실패하면 게시하지 않는다(안전 우선).
  * 지난 기록: '성장 기록 더 보기'를 누르면 rpc/ss_growth_feed(p_limit,p_offset)로 60건씩 이어 받아온다
  *   (예전에는 최신 60건만 받아 와서, 그보다 오래된 인증 사진은 눌러도 볼 수 없었다 — 2026-09-04)
- * 콘솔: [ss-growth.js] v20261226members
+ * 콘솔: [ss-growth.js] v20261228ms1
  */
-console.log('[ss-growth.js] v20261226members');
+console.log('[ss-growth.js] v20261228ms1');
 
 (function () {
   var body = document.getElementById('ssGrowthBody');
@@ -53,16 +53,19 @@ console.log('[ss-growth.js] v20261226members');
   // 이번주 미션 배너 — 기록이 없어도, 미션만 정해져 있으면 보여 준다
   function missionBanner() {
     if (!mission) return '';
-    var daily = Math.max(0, Number(mission.daily_days) || 0);   // 0=일반, n=연속미션 n일(하루 1장씩)
+    var daily = Math.max(0, Number(mission.daily_days) || 0);   // 0=한 번에, n=여러 번(n회 · n일)
+    var pil = !!mission.by_pilsa, seq = !!mission.consecutive;   // 필사 인증으로 셈 · 연속(SQL 20261228_1800)
     var cnt = daily > 0 ? 1 : Math.max(1, Number(mission.photo_count) || 1);
     return '<div style="max-width:620px;margin:0 auto 16px;text-align:center;border:1px solid #D1D0CD;background:#fffbe8;border-radius:2px;padding:11px 16px;">' +
       '<b style="color:#555451;font-size:.9rem;">🎯 이번주 미션</b> · <span style="font-size:.9rem;color:#4F4E4B;">' + esc(mission.title) + '</span> ' +
       '<span style="color:#6C6B68;font-weight:700;font-size:.86rem;">(달란트 ' + (Number(mission.amount) || 1) + '개' +
-      (daily > 0 ? ' · 🔁 하루 1장 × ' + daily + '일' : (cnt > 1 ? ' · 사진 ' + cnt + '장' : '')) + ')</span>' +
+      (daily > 0 ? ' · ' + (pil ? '필사 ' : '') + (seq ? '연속 ' + daily + '일' : pil ? daily + '회' : '하루 1장 × ' + daily + '일') : (cnt > 1 ? ' · 사진 ' + cnt + '장' : '')) + ')</span>' +
       (mission.description ? '<div style="font-size:.8rem;color:#2C2B28;margin-top:4px;line-height:1.6;">' + esc(mission.description).replace(/\n/g, '<br>') + '</div>' : '') +
       '<div style="font-size:.74rem;color:#A7A6A3;margin-top:4px;">' +
       (daily > 0
-        ? '대시보드에서 하루 1장씩 인증샷을 올려 ' + daily + '일을 채우면 달란트를 한 번에 받아요'
+        ? (pil ? '대시보드에서 필사 인증을 ' : '대시보드에서 하루 1장씩 인증샷을 ') +
+          (seq ? daily + '일 동안 하루도 거르지 않고 올리면' : pil ? '토요일까지 ' + daily + '회 올리면(이어서 하지 않아도 돼요)' : daily + '일 올리면(이어서 하지 않아도 돼요)') +
+          (pil ? ' 달란트를 더 받아요' : ' 달란트를 한 번에 받아요')
         : '주중 언제든 한 번, 대시보드에서 인증샷' + (cnt > 1 ? ' ' + cnt + '장' : '') + '을 올리면 달란트가 지급돼요') + '</div></div>';
   }
   // 연속 QT 미션 안내 — 기간 동안 매일 QT 인증을 올리면 추가 달란트(SQL 20261115_1800)

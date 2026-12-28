@@ -2,7 +2,7 @@
  * 오늘의 큐티(아멘 체크)·이번주 설교·주보·진행중인 교육·헌금·가계도·QT 진행표
  * 콘솔: [dashboard.js] v20260701da
  */
-console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
+console.log('[dashboard.js] v20261228ms1 (나의 봉사 · 재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
 
 (function () {
   var root = document.getElementById('dashRoot');
@@ -1915,6 +1915,26 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     d.setDate(d.getDate() - d.getDay());          // 이번 주 일요일
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
+  /* 여러 번 하는 미션을 부르는 말 — 필사로 세는지(by_pilsa) · 연속인지(consecutive). SQL 20261228_1800 */
+  function ssMsHow(n, pilsa, seq) {
+    return (pilsa ? '필사 ' : '') + (seq ? '연속 ' + n + '일' : pilsa ? n + '회' : '하루 1장 × ' + n + '일');
+  }
+  /* 지금까지 몇 번(연속이면 며칠째)인지 — 서버 ss_mission_progress 와 같은 셈. list: 그 주 필사 인증 또는 그 미션 인증 */
+  function ssMsProgress(list, n, seq, today) {
+    if (!seq) {
+      var seen = {}; list.forEach(function (r) { seen[r.sub_date + '|' + (r.lesson || '')] = 1; });
+      return Math.min(n, Object.keys(seen).length);
+    }
+    var has = {}; list.forEach(function (r) { has[r.sub_date] = 1; });
+    var prev = null, run = 0, best = 0, last = null;
+    Object.keys(has).sort().forEach(function (d) {
+      var t = Date.parse(d + 'T00:00:00Z');
+      run = prev !== null && t - prev === 86400000 ? run + 1 : 1;
+      prev = t; last = t; if (run > best) best = run;
+    });
+    if (best >= n) return n;
+    return last !== null && Date.parse(today + 'T00:00:00Z') - last <= 86400000 ? run : 0;
+  }
   function loadSsMission(el, ctx, me) {
     var box = el.querySelector('#ssMissionBox'); if (!box) return;
     var ws = ssWeekStartStr();
@@ -1928,7 +1948,8 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
       }
       function draw() {
         var mCnt = m ? Math.max(1, Number(m.photo_count) || 1) : 1;
-        var mDaily = m ? Math.max(0, Number(m.daily_days) || 0) : 0;   // 0=일반, n=연속미션 n일
+        var mDaily = m ? Math.max(0, Number(m.daily_days) || 0) : 0;   // 0=한 번에, n=여러 번(n회 · n일)
+        var mPil = !!(m && m.by_pilsa && mDaily > 0), mSeq = !!(m && m.consecutive);   // 필사 인증으로 셈 · 연속(SQL 20261228_1800)
         var mQt = !!(m && m.by_qt);                                    // QT 인증으로 세는 7일 연속(SQL 20261226_2230)
         if (m && !editing) {
           box.innerHTML = head('<button type="button" class="btn btn-line" id="ssMsEdit" style="padding:3px 12px;font-size:.78rem;">수정</button>') +
@@ -1936,12 +1957,12 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
             '<b style="font-size:.88rem;color:#61605D;">' + esc(m.title) + '</b>' +
             '<span style="display:flex;gap:5px;">' +
-            (mDaily > 0 ? '<span style="font-size:.76rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#61605D;font-weight:700;">' + (mQt ? 'QT 7일 연속' : '하루 1장 × ' + mDaily + '일') + '</span>' : '') +
+            (mDaily > 0 ? '<span style="font-size:.76rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#61605D;font-weight:700;">' + (mQt ? 'QT 7일 연속' : ssMsHow(mDaily, mPil, mSeq)) + '</span>' + (mQt ? '' : '<span style="font-size:.76rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#61605D;font-weight:700;">' + (mSeq ? '연속' : '비연속') + '</span>') : '') +
             (mDaily <= 0 && mCnt > 1 ? '<span style="font-size:.76rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#61605D;font-weight:700;">사진 ' + mCnt + '장</span>' : '') +
-            '<span style="font-size:.76rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#777673;font-weight:700;">' + (mQt ? '추가 ' : '') + '달란트 ' + (Number(m.amount) || 1) + '개</span></span></div>' +
+            '<span style="font-size:.76rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#777673;font-weight:700;">' + (mQt || mPil ? '추가 ' : '') + '달란트 ' + (Number(m.amount) || 1) + '개</span></span></div>' +
             (m.description ? '<div style="font-size:.82rem;color:#2C2B28;margin-top:5px;line-height:1.6;">' + esc(m.description).replace(/\n/g, '<br>') + '</div>' : '') +
             '<div style="font-size:.72rem;color:#A7A6A3;margin-top:5px;">' + esc(ws) + ' 주간 · ' + esc(m.created_by || '') + ' · ' +
-            (mQt ? '주일~토요일 매일 QT 인증을 올리면 추가 달란트 자동 지급' : mDaily > 0 ? '하루 1장씩 ' + mDaily + '일을 채우면 달란트 자동 지급' : '어린이가 주중 언제든 한 번 인증하면 자동 지급') + '</div></div>';
+            (mQt ? '주일~토요일 매일 QT 인증을 올리면 추가 달란트 자동 지급' : mPil ? (mSeq ? '필사 인증을 ' + mDaily + '일 이어서 올리면' : '토요일까지 필사 인증을 ' + mDaily + '회 올리면(날을 걸러도 됨)') + ' 추가 달란트 자동 지급' : mDaily > 0 ? '하루 1장씩 ' + (mSeq ? mDaily + '일을 이어서 채우면' : mDaily + '일을 채우면(날을 걸러도 됨)') + ' 달란트 자동 지급' : '어린이가 주중 언제든 한 번 인증하면 자동 지급') + '</div></div>';
           box.querySelector('#ssMsEdit').onclick = function () { editing = true; draw(); };
           return;
         }
@@ -1963,35 +1984,43 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
           '<select id="ssMsMode" style="width:100%;max-width:280px;padding:8px 10px;border:1px solid #D9D8D5;border-radius:2px;font:inherit;background:#fff;">' +
           '<option value="once"' + (mDaily > 0 ? '' : ' selected') + '>한 번에 인증 (주 1회)</option>' +
           '<option value="qt"' + (mQt ? ' selected' : '') + '>QT 7일 연속 — QT 인증으로 셈</option>' +
-          '<option value="daily"' + (mDaily > 0 && !mQt ? ' selected' : '') + '>연속미션 — 미션 사진을 하루 1장씩</option></select></div>' +
+          '<option value="pilsa"' + (mPil && !mQt ? ' selected' : '') + '>필사 여러 번 — 필사 인증으로 셈</option>' +
+          '<option value="daily"' + (mDaily > 0 && !mQt && !mPil ? ' selected' : '') + '>미션 사진 여러 번 — 하루 1장씩</option></select></div>' +
+          '<div class="af-field" id="ssMsSeqWrap" style="margin-bottom:8px;' + (mDaily > 0 && !mQt ? '' : 'display:none;') + '"><label style="font-size:.78rem;color:#898885;">연속 · 비연속</label>' +
+          '<select id="ssMsSeq" style="width:100%;max-width:280px;padding:8px 10px;border:1px solid #D9D8D5;border-radius:2px;font:inherit;background:#fff;">' +
+          '<option value="0"' + (mSeq ? '' : ' selected') + '>비연속 — 이번 주 아무 날이나</option>' +
+          '<option value="1"' + (mSeq ? ' selected' : '') + '>연속 — 하루도 거르지 않고 이어서</option></select></div>' +
           '<div class="af-field" id="ssMsCntWrap" style="margin-bottom:10px;' + (mDaily > 0 ? 'display:none;' : '') + '"><label style="font-size:.78rem;color:#898885;">인증 사진 개수(장)</label><div style="display:flex;align-items:center;gap:8px;">' +
           '<input type="number" id="ssMsCnt" min="1" max="5" value="' + mCnt + '" style="width:110px;padding:8px 10px;border:1px solid #D9D8D5;border-radius:2px;font:inherit;">' +
           '<span style="font-size:.74rem;color:#A7A6A3;">예: 치우기 전·후 사진이면 2장</span></div></div>' +
-          '<div class="af-field" id="ssMsDayWrap" style="margin-bottom:10px;' + (mDaily > 0 && !mQt ? '' : 'display:none;') + '"><label style="font-size:.78rem;color:#898885;">연속미션 날수(일)</label><div style="display:flex;align-items:center;gap:8px;">' +
+          '<div class="af-field" id="ssMsDayWrap" style="margin-bottom:10px;' + (mDaily > 0 && !mQt ? '' : 'display:none;') + '"><label style="font-size:.78rem;color:#898885;">횟수</label><div style="display:flex;align-items:center;gap:8px;">' +
           '<input type="number" id="ssMsDays" min="2" max="7" value="' + (mDaily > 0 ? mDaily : 3) + '" style="width:110px;padding:8px 10px;border:1px solid #D9D8D5;border-radius:2px;font:inherit;">' +
-          '<span style="font-size:.74rem;color:#A7A6A3;">하루 1장씩, 이 날수를 채우면 성공 · 달란트는 마지막 날 한 번에 지급</span></div></div>' +
+          '<span style="font-size:.74rem;color:#A7A6A3;">주일~토요일 안에 이만큼 채우면 성공 · 달란트는 채운 순간 한 번 지급</span></div></div>' +
           '<div style="display:flex;gap:8px;">' +
           '<button type="button" class="btn btn-solid" id="ssMsSave" style="padding:6px 16px;">저장</button>' +
           '<button type="button" class="btn btn-line" id="ssMsCancel" style="padding:6px 16px;">취소</button></div></div>';
         box.querySelector('#ssMsCancel').onclick = function () { editing = !!m ? false : true; opened = !!m; draw(); };
-        // 방식에 따라 '사진 개수'(한 번에) ↔ '연속 날수'(연속미션) 입력을 번갈아 보여준다
+        // 방식에 따라 '사진 개수'(한 번에) ↔ '연속 · 비연속'과 '횟수'(여러 번) 입력을 번갈아 보여준다
         var modeSel = box.querySelector('#ssMsMode');
         modeSel.onchange = function () {
           box.querySelector('#ssMsCntWrap').style.display = modeSel.value === 'once' ? '' : 'none';
-          box.querySelector('#ssMsDayWrap').style.display = modeSel.value === 'daily' ? '' : 'none';
+          var many = modeSel.value === 'daily' || modeSel.value === 'pilsa';
+          box.querySelector('#ssMsDayWrap').style.display = many ? '' : 'none';
+          box.querySelector('#ssMsSeqWrap').style.display = many ? '' : 'none';
         };
         box.querySelector('#ssMsSave').onclick = function () {
           var title = box.querySelector('#ssMsTitle').value.trim();
           var desc = box.querySelector('#ssMsDesc').value.trim();
           var amt = Math.max(1, Number(box.querySelector('#ssMsAmt').value) || 1);
-          var byQt = modeSel.value === 'qt', daily = byQt || modeSel.value === 'daily';
+          var byQt = modeSel.value === 'qt', byPil = modeSel.value === 'pilsa', daily = byQt || byPil || modeSel.value === 'daily';
+          var seq = byQt || (daily && box.querySelector('#ssMsSeq').value === '1');
           var cnt = daily ? 1 : Math.min(5, Math.max(1, Number(box.querySelector('#ssMsCnt').value) || 1));
           var days = byQt ? 7 : daily ? Math.min(7, Math.max(2, Number(box.querySelector('#ssMsDays').value) || 3)) : 0;
           if (!title) { ssFlash(el, false, '미션 이름을 입력해 주세요.'); return; }
           function save(withCnt, withDays) {
             var body = { title: title, description: desc, amount: amt };
             if (withCnt) body.photo_count = cnt;
-            if (withDays) { body.daily_days = days; body.by_qt = byQt; }   // 0 = 일반 미션(연속 아님)
+            if (withDays) { body.daily_days = days; body.by_qt = byQt; body.by_pilsa = byPil; body.consecutive = seq; }   // 0 = 한 번에 하는 미션
             if (!m) { body.week_start = ws; body.created_by = me.memberName || '관리자'; }
             return m
               ? brFetch('ss_missions?id=eq.' + m.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) })
@@ -2595,6 +2624,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
     if (!container || !subjKey) return;
     opts = opts || {};   // bare: 카드 틀 없이 · listEl: 인증 목록을 이 요소에(상세 보기 안)
     var fMonth = monthKey(todayStr());   // 인증 달력에 표시할 달 — 기본은 이번 달
+    var note = null;                     // 다시 그린 뒤에도 보일 안내 [성공 여부, 글]
     var fDay = '';                       // 달력에서 고른 날짜('' = 그 달 전체)
     function draw() {
       // 다시 그리는 동안 카드 높이를 유지 — '불러오는 중…' 한 줄로 줄어들면 휴대폰 화면이 위로 튄다(2026-09-18)
@@ -2626,12 +2656,14 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
           var weekStart = wsD.getFullYear() + '-' + pad2(wsD.getMonth() + 1) + '-' + pad2(wsD.getDate());
           function doneThisWeek(t) { return rows.filter(function (r) { return r.stype === t && r.sub_date >= weekStart; }).length > 0; }
           var doneQt = doneToday('QT');
-          // 이번 주 미션으로 올린 내 인증들
-          var msMine = mission ? rows.filter(function (r) { return r.stype === '미션' && String(r.mission_id) === String(mission.id); }) : [];
-          // 연속미션(daily_days>0): 하루 1장씩 n일 채우면 성공 / 일반(0): 주 1회 한 번에
+          // 필사로 세는 미션(by_pilsa)은 이번 주 필사 인증을, 그 밖은 이번 주 미션으로 올린 인증을 센다
+          var msPil = !!(mission && mission.by_pilsa), msSeq = !!(mission && mission.consecutive);
+          var msMine = mission ? rows.filter(function (r) { return msPil ? r.stype === '필사' && r.sub_date >= weekStart : r.stype === '미션' && String(r.mission_id) === String(mission.id); }) : [];
+          // 여러 번 하는 미션(daily_days>0): n번(연속이면 이어서 n일) 채우면 성공 / 0: 주 1회 한 번에
           var msDaily = mission ? Math.max(0, Number(mission.daily_days) || 0) : 0;
           var msDoneToday = msMine.filter(function (r) { return r.sub_date === td; }).length > 0;
-          var doneMission = !!(mission && (msDaily > 0 ? msMine.length >= msDaily : msMine.length > 0));
+          var msGot = msDaily > 0 ? ssMsProgress(msMine, msDaily, msSeq, td) : msMine.length;
+          var doneMission = !!(mission && (msDaily > 0 ? msGot >= msDaily : msGot > 0));
           // 미션 인증에 필요한 사진 장수(연속미션은 항상 하루 1장)
           var msCnt = msDaily > 0 ? 1 : (mission ? Math.min(5, Math.max(1, Number(mission.photo_count) || 1)) : 1);
           // 연속 QT 미션 — 기간의 날짜마다 QT 인증이 있는지(●), 지난 날인데 없으면 빠진 날
@@ -2651,35 +2683,38 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
           container.innerHTML =
             (opts.bare ? '<div>' : '<div class="form-card" style="padding:16px 18px;">') +
             '<h3 style="margin:0 0 4px;font-size:1rem;color:var(--accent,#111111);">QT·필사·미션 인증</h3>' +
-            '<p style="color:var(--ink-soft);font-size:.82rem;margin:0 0 12px;">QT는 <b>하루에 한 번</b>, 미션은 <b>한 주에 한 번</b>, 필사는 <b>몇 번이든</b> 올릴 수 있어요(필사 달란트는 새 과를 올릴 때마다). 올리면 <b style="color:#777673;">달란트가 자동 지급</b>되고, 홈 화면 <b>‘주일학교 성장기’</b> 섹션에 게시됩니다. 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b></p>' +
+            '<p style="color:var(--ink-soft);font-size:.82rem;margin:0 0 12px;">QT는 <b>하루에 한 번</b>, 필사는 <b>몇 번이든</b> 올릴 수 있어요(필사 달란트는 새 과를 올릴 때마다). 올리면 <b style="color:#777673;">달란트가 자동 지급</b>되고, 홈 화면 <b>‘주일학교 성장기’</b> 섹션에 게시됩니다. 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b></p>' +
             calParts.cal +   // 달력을 맨 위로(2026-08-25 요청) — 미션·버튼은 그 아래
             (mission ?
               '<div style="border:1px solid #D6D5D2;background:#FBFAF7;border-radius:2px;padding:12px 14px;margin-bottom:12px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
               '<b style="font-size:.92rem;color:#61605D;">이번주 미션 · ' + esc(mission.title) + '</b>' +
               '<span style="display:flex;gap:5px;">' +
-              (msDaily > 0 ? '<span style="font-size:.78rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#61605D;font-weight:700;">하루 1장 × ' + msDaily + '일</span>' : '') +
+              (msDaily > 0 ? '<span style="font-size:.78rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#61605D;font-weight:700;">' + ssMsHow(msDaily, msPil, msSeq) + '</span>' : '') +
               (msDaily <= 0 && msCnt > 1 ? '<span style="font-size:.78rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#61605D;font-weight:700;">사진 ' + msCnt + '장</span>' : '') +
-              '<span style="font-size:.78rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#777673;font-weight:700;">달란트 ' + (Number(mission.amount) || 1) + '개</span></span></div>' +
+              '<span style="font-size:.78rem;background:#fff;border:1px solid #D6D5D2;border-radius:999px;padding:2px 10px;color:#777673;font-weight:700;">' + (msPil ? '추가 ' : '') + '달란트 ' + (Number(mission.amount) || 1) + '개</span></span></div>' +
               (mission.description ? '<div style="font-size:.82rem;color:#2D2C29;margin-top:5px;line-height:1.6;">' + esc(mission.description).replace(/\n/g, '<br>') + '</div>' : '') +
-              // 연속미션 진행 — 날짜별 도장(●=인증한 날)으로 며칠 채웠는지 보여준다
+              // 여러 번 하는 미션 진행 — 도장(●=인증한 날)으로 며칠 채웠는지 보여준다
               (msDaily > 0 ?
                 '<div style="display:flex;align-items:center;gap:6px;margin-top:9px;">' +
                 Array.apply(null, Array(msDaily)).map(function (_, i) {
-                  var done = i < msMine.length;
+                  var done = i < msGot;
                   return '<span style="width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;' +
                     (done ? 'background:#777673;color:#fff;border:1px solid #777673;' : 'background:#fff;color:#9C9B98;border:1px dashed #D6D5D2;') + '">' +
                     (done ? '✓' : (i + 1)) + '</span>';
                 }).join('') +
-                '<span style="font-size:.8rem;color:#61605D;font-weight:700;margin-left:2px;">' + msMine.length + '/' + msDaily + '일</span></div>' : '') +
+                '<span style="font-size:.8rem;color:#61605D;font-weight:700;margin-left:2px;">' + msGot + '/' + msDaily + (msSeq || !msPil ? '일' : '회') + '</span></div>' : '') +
               '<div style="margin-top:10px;">' +
               (doneMission ?
-                '<button type="button" class="btn btn-line" disabled style="padding:7px 15px;color:#555555;border-color:#E1E0DD;background:#FCFBF8;">' + (msDaily > 0 ? '연속미션 ' + msDaily + '일 완료' : '✓ 이번 주 미션 완료!') + '</button>' :
-                (msDaily > 0 && msDoneToday ?
+                '<button type="button" class="btn btn-line" disabled style="padding:7px 15px;color:#555555;border-color:#E1E0DD;background:#FCFBF8;">' + '✓ 이번 주 미션 완료!' + '</button>' :
+                (msDaily > 0 && msDoneToday && (msSeq || !msPil) ?
                   '<button type="button" class="btn btn-line" disabled style="padding:7px 15px;color:#555555;border-color:#E1E0DD;background:#FCFBF8;">✓ 오늘 인증 완료 — 내일 또 올려요!</button>' :
-                  '<button type="button" class="btn btn-solid" id="sscUpMs" style="padding:7px 15px;background:#777673;border-color:#777673;">' + (msDaily > 0 ? '오늘의 미션 인증 올리기' : '미션 인증 올리기' + (msCnt > 1 ? ' (사진 ' + msCnt + '장)' : '')) + '</button>')) +
+                  '<button type="button" class="btn btn-solid" id="sscUpMs" style="padding:7px 15px;background:#777673;border-color:#777673;">' + (msPil ? '필사 인증 올리기' : msDaily > 0 ? '오늘의 미션 인증 올리기' : '미션 인증 올리기' + (msCnt > 1 ? ' (사진 ' + msCnt + '장)' : '')) + '</button>')) +
               (doneMission || msDaily > 0 || msCnt <= 1 ? '' : '<div style="font-size:.76rem;color:#61605D;margin-top:5px;">사진을 고르는 창에서 <b>' + msCnt + '장을 한 번에</b> 선택해 주세요.</div>') +
-              (msDaily > 0 && !doneMission ? '<div style="font-size:.76rem;color:#61605D;margin-top:5px;">하루에 <b>1장만</b> 올릴 수 있어요. ' + msDaily + '일을 다 채우면 달란트 ' + (Number(mission.amount) || 1) + '개를 한 번에 받아요!</div>' : '') +
+              (msDaily > 0 && !doneMission ? '<div style="font-size:.76rem;color:#61605D;margin-top:5px;">' +
+                (msPil ? '아래에서 <b>필사한 과</b>를 고르고 올려 주세요. ' : '하루에 <b>1장만</b> 올릴 수 있어요. ') +
+                (msSeq ? '<b>하루도 거르지 않고</b> ' + msDaily + '일을 채우면 ' : '이어서 하지 않아도 돼요. 토요일까지 ' + msDaily + (msPil ? '회를' : '일을') + ' 채우면 ') +
+                '달란트 ' + (Number(mission.amount) || 1) + '개를 ' + (msPil ? '더' : '한 번에') + ' 받아요!</div>' : '') +
               '</div></div>' : '') +
             (streak ?
               '<div id="sscStreak" style="border:1px solid #D6D5D2;background:#FBFAF7;border-radius:2px;padding:12px 14px;margin-bottom:12px;">' +
@@ -2794,6 +2829,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
           });
           var msg = container.querySelector('#sscMsg');
           function flash(ok, t) { msg.style.color = ok ? 'green' : '#A33A2A'; msg.textContent = t; }
+          if (note) { flash(note[0], note[1]); note = null; }
           var fileInp = container.querySelector('#sscFile'), curType = 'QT';
           // QT 하루 1회 / 미션 주 1회(필사는 제한 없음) — 이미 올렸으면 사진 고르는 창을 열지 않는다(서버도 트리거로 한 번 더 막는다)
           function pick(t) {
@@ -2802,8 +2838,8 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
               flash(false, t === '미션'
                 ? (msDaily > 0
                   ? (doneMission
-                    ? '연속미션 ' + msDaily + '일을 모두 인증했어요. 이번 주 미션 성공!'
-                    : '오늘 미션 인증은 이미 올렸어요. 연속미션은 하루에 1장만 올릴 수 있어요. 내일 또 올려 주세요!')
+                    ? '이번 주 미션을 모두 인증했어요. 미션 성공!'
+                    : '오늘 미션 인증은 이미 올렸어요. 이 미션은 하루에 1장만 올릴 수 있어요. 내일 또 올려 주세요!')
                   : '이번 주 미션 인증은 이미 올렸어요. 미션은 한 주에 한 번만 올릴 수 있어요.')
                 : '오늘 ' + t + ' 인증은 이미 올렸어요. 하루에 한 번만 올릴 수 있어요. 바꾸시려면 아래 목록에서 오늘 것을 삭제한 뒤 다시 올려 주세요.');
               return;
@@ -2815,7 +2851,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
           container.querySelector('#sscUpQt').onclick = function () { pick('QT'); };
           container.querySelector('#sscUpPil').onclick = function () { pick('필사'); };
           var msBtn = container.querySelector('#sscUpMs');
-          if (msBtn) msBtn.onclick = function () { pick('미션'); };
+          if (msBtn) msBtn.onclick = function () { pick(msPil ? '필사' : '미션'); };
           fileInp.onchange = function () {
             var files = Array.prototype.slice.call(fileInp.files || []); fileInp.value = '';
             if (!files.length) return;
@@ -2850,9 +2886,9 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
               return brFetch('ss_submissions', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) });
             }).then(function () {
               if (curType === '미션' && msDaily > 0) {
-                var got = msMine.length + 1;   // 이번 것 포함 며칠째인지
+                var got = ssMsProgress(msMine.concat([{ sub_date: td }]), msDaily, msSeq, td);   // 이번 것 포함
                 flash(true, got >= msDaily
-                  ? '연속미션 ' + msDaily + '일 완료. 달란트 ' + (Number(mission.amount) || 1) + '개 지급 + 성장기 게시 완료'
+                  ? '✓ 이번 주 미션 완료! 달란트 ' + (Number(mission.amount) || 1) + '개 지급 + 성장기 게시 완료'
                   : '✓ 오늘 미션 인증 완료! (' + got + '/' + msDaily + '일) ' + msDaily + '일을 다 채우면 달란트를 한 번에 받아요.');
               } else if (curType === 'QT' && streak && stMissed === 0 && !doneQt) {
                 // 연속 QT 미션 진행 중 — 이번 것으로 며칠째인지, 다 채웠으면 추가 달란트 안내
@@ -2862,9 +2898,12 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
                   : '✓ QT 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료 · 연속 QT 미션 ' + sGot + '/' + stDays.length + '일');
               } else {
                 var lessonNow = container.querySelector('#sscLesson');
-                flash(true, curType === '필사' && lessonNow && pilDone[lessonNow.value] ? '✓ 필사 인증이 올라갔어요! 성장기 게시 완료 (이 과 달란트는 이미 받았어요)' : '✓ ' + curType + ' 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료');
+                // 필사로 세는 미션이면 이번 것까지 몇 번째인지 함께 알린다
+                var pGot = curType === '필사' && msPil && !doneMission ? ssMsProgress(msMine.concat([{ sub_date: td, lesson: lessonNow && Number(lessonNow.value) }]), msDaily, msSeq, td) : 0;
+                var pTxt = !pGot ? '' : pGot >= msDaily ? ' · 이번 주 미션 완료 — 추가 달란트 ' + (Number(mission.amount) || 1) + '개 지급' : ' · 이번 주 미션 ' + pGot + '/' + msDaily + (msSeq ? '일' : '회');
+                flash(true, (curType === '필사' && lessonNow && pilDone[lessonNow.value] ? '✓ 필사 인증이 올라갔어요! 성장기 게시 완료 (이 과 달란트는 이미 받았어요)' : '✓ ' + curType + ' 인증이 올라갔어요! 달란트 지급 + 성장기 게시 완료') + pTxt);
               }
-              draw(); if (onChange) onChange();
+              note = [true, msg.textContent]; draw(); if (onChange) onChange();
             })
               .catch(function (e) {
                 // 기록 저장에 실패하면 이미 올라간 사진 파일은 지워 둔다
@@ -2872,7 +2911,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
                 var m = (e && e.message) || '';
                 try { var j = JSON.parse(m); if (j && j.message) m = j.message; } catch (x) { }
                 flash(false, /이미 올렸/.test(m) ? m : ('올리기 실패: ' + m));
-                draw();
+                note = [false, msg.textContent]; draw();
               });
           };
           Array.prototype.forEach.call((opts.listEl || container).querySelectorAll('.ssc-del'), function (b) {
