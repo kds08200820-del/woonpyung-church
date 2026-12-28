@@ -148,8 +148,14 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
   }
 
   function boot(_retried) {
-    root.innerHTML = '<p class="qt-loading">확인 중입니다…</p>';
+    // 앱을 켜 둔 동안 다시 열면 방금 확인한 내 정보로 먼저 그리고, 확인은 뒤에서 한다(2026-12-28 속도). 창을 닫으면 지워진다(sessionStorage)
+    var MEKEY = 'wpc_dash_me', uid = (sbUser() || {}).id, shown = '';
+    try { var c = JSON.parse(sessionStorage.getItem(MEKEY) || 'null'); if (c && uid && c.uid === uid && c.me.status === '정회원') shown = JSON.stringify(c.me); } catch (e) { /* noop */ }
+    if (shown) renderDashboard(JSON.parse(shown));
+    else root.innerHTML = '<p class="qt-loading">확인 중입니다…</p>';
     WPF.call('me').then(function (me) {
+      try { sessionStorage.setItem(MEKEY, JSON.stringify({ uid: uid, me: me })); } catch (e) { /* noop */ }
+      if (shown && shown === JSON.stringify(me)) return;
       if (me.status !== '정회원' && location.hash === '#tax') { location.replace('admin.html#tax'); return; }   // 교적 인증 전인 분의 신청서는 내 정보에 있다
       if (me.status !== '정회원') { showLocked('정회원 전용 페이지입니다', '교적 인증 후 정회원이 되면 대시보드를 이용할 수 있습니다.'); return; }
       renderDashboard(me);
@@ -159,6 +165,7 @@ console.log('[dashboard.js] v20261224sv1 (나의 봉사 · 재정부장 송금 �
         freshToken(true).then(function () { boot(true); });
         return;
       }
+      if (shown) return;   // 잠깐 끊긴 것이면 먼저 그린 화면을 둔다
       showLocked('오류가 발생했습니다', e.message);
     });
   }

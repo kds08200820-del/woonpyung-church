@@ -232,10 +232,12 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       root.innerHTML = msgCard('로그인이 필요합니다', '상단에서 로그인 후 이용해 주세요.'); return;
     }
     root.innerHTML = '<p class="qt-loading">권한 확인 중입니다…</p>';
+    var mastersP = WPF.call('masters'); mastersP.catch(function () { });   // 확인과 함께 받는다(2026-12-28 속도) — 권한이 없으면 서버가 자료를 주지 않는다
+    ensureSettings();
     WPF.call('me').then(function (me) {
       M.me = me;
       if (!me.canFinance) { root.innerHTML = msgCard('접근 권한이 없습니다', '재정관리는 관리자 승인을 받은 회원만 이용할 수 있습니다.'); return; }
-      WPF.call('masters').then(function (m) {
+      mastersP.then(function (m) {
         M.members = m.members || []; M.accounts = m.accounts || []; M.services = m.services || [];
         // 설정(시작 월·이월금·로고)을 먼저 읽은 뒤 회계연도를 정한다
         ensureSettings().then(function () {
@@ -466,7 +468,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
   function ensureSettings() {
     if (M._s) return Promise.resolve();
-    return WPF.call('getSettings').then(function (r) { M.settings = r.settings || {}; M.settingsAt = r.at || {}; M._s = true; }).catch(function () { M.settings = {}; M.settingsAt = {}; M._s = true; });
+    if (M._sP) return M._sP;
+    return M._sP = WPF.call('getSettings').then(function (r) { M.settings = r.settings || {}; M.settingsAt = r.at || {}; M._s = true; }).catch(function () { M.settings = {}; M.settingsAt = {}; M._s = true; }).then(function () { M._sP = null; });
   }
   // ── 전기 이월금 (오직 방식) ──
   // 1) 저장된 이월금(결산 후 이월한 값 또는 직접 넣은 값)이 있으면 그 값.

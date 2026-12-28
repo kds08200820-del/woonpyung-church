@@ -326,6 +326,34 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js").catch(() => {});
+      // 메뉴에 보이는 화면을 한가할 때 미리 받아 둔다 → 누르면 바로 열린다(sw.js warm). 데이터 절약 모드에서는 하지 않는다
+      const conn = navigator.connection || {};
+      if (conn.saveData || /2g/.test(conn.effectiveType || "")) return;
+      const warm = () => {
+        navigator.serviceWorker.ready.then((reg) => {
+          const pages = ["/"];
+          document.querySelectorAll("#header a[href], .auth-slot a[href]").forEach((a) => {
+            const own = a.closest(".nav-item");
+            if ((own && own.style.display === "none") || a.style.display === "none") return;   // 볼 수 없는 화면은 받지 않는다
+            const u = new URL(a.getAttribute("href"), location.href);
+            if (u.origin === location.origin && /\.html$/.test(u.pathname) && pages.indexOf(u.pathname) < 0) pages.push(u.pathname);
+          });
+          if (reg.active) reg.active.postMessage({ type: "wpc-warm", pages });
+        }).catch(() => {});
+      };
+      setTimeout(warm, 1500);
+      navigator.serviceWorker.addEventListener("controllerchange", () => setTimeout(warm, 500));   // 처음 깔리거나 새 판으로 바뀐 때
+    });
+    // 저장본을 보여 준 뒤 새 판이 있음을 알았을 때 — 쓰던 글이 날아가지 않게 저절로 새로고침하지 않고 알려만 준다
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (!e.data || e.data.type !== "wpc-new" || document.getElementById("wpcNew")) return;
+      const b = document.createElement("button");
+      b.id = "wpcNew"; b.type = "button";
+      b.textContent = "이 화면이 새로워졌습니다 · 새로 보기";
+      b.setAttribute("style", "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9000;background:#111;color:#fff;border:0;border-radius:3px;padding:12px 18px;font:inherit;font-size:.92rem;font-weight:700;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer");
+      b.onclick = () => location.reload();
+      document.body.appendChild(b);
+      setTimeout(() => b.remove(), 15000);
     });
   }
 

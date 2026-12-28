@@ -133,6 +133,14 @@ a.svc:hover { border-color: #D7C3AB; box-shadow: 0 6px 18px rgba(58, 40, 28, .08
   } catch (e) { /* 저장소 없음 */ }
 })();
 </script>
+<script>
+/* 첫 화면에서 들어갈 곳을 미리 받아 둔다 — sw.js */
+if ('serviceWorker' in navigator) window.addEventListener('load', function () {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ((navigator.connection || {}).saveData) return;
+  setTimeout(function () { navigator.serviceWorker.ready.then(function (r) { if (r.active) r.active.postMessage({ type: 'wpc-warm', pages: ['/', 'home.html', 'garden.html'] }); }).catch(function () {}); }, 2000);
+});
+</script>
 <script src="js/promo-video.js?v=20261227pv7" defer></script>
 </body>
 </html>
