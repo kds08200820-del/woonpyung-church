@@ -12,6 +12,7 @@
  *    #qt/task/<주> 과제 내기 — 인쇄한 교재의 QR(k-logos.com/qt/1~4 → qt/<주>/index.html)이 여기로 온다. 기수는 그 사람의 지금 기수
  *    k-logos.com/qt/apply/ 는 2027년 요람에 인쇄한 수강신청 QR 주소 — #qt 로 온다. 신청을 받지 않는 때에도 안내가 나와야 한다
  *    #qt/book     교재 보기 — 수령하기를 누른 수강생과 관리자. 내려받기는 없다(과제지만 내려받는다)
+ *    #qt/sample   1강 미리 보기 — 신청하지 않아도, 로그인하지 않아도 누구나(2026-12-28 담임목사 요청). 진도와 퀴즈는 없다. 영상은 공개 파일 video/qt-lesson-01.mp4 이고 서버의 1편(비공개)과 따로다: 1편을 다시 만들면 이 파일도 바꾼다
  *    #qt/preview  교재 미리보기(로그인 없이) — images/qt/book-01~12.webp. 교재 전체 PDF 는 공개 저장소에 두지 않는다
  *    #qt/manage   관리자 — 영상 · 퀴즈 · 자료 올리기와 공개(기수가 달라도 같이 쓴다)
  *  · 올리는 파일 이름: qt-01.mp4 · qt-01.json(제목 · 소개 · 퀴즈) · PDF 자료. 여러 개를 한꺼번에 고를 수 있다
@@ -25,6 +26,7 @@ console.log('[qt-school.js] v20261228qt11');
   var PROMOS = [      // 홍보 영상. end: 이날부터 보이지 않는다(영상에 신청 마감일이 나온다)
     { title: 'QT 학교 홍보 영상', video: 'video/qt-school-promo.mp4?v=20261227b', poster: 'images/promo/qt-school.jpg?v=20261227a', end: '2027-01-10' }
   ];
+  var SAMPLE = { title: '귀납적이란 무슨 뜻인가', text: '비가 왔다는 것을 어떻게 알았을까요? 귀납적이라는 말의 뜻과 관찰, 해석, 적용 세 걸음을 배웁니다.', video: 'video/qt-lesson-01.mp4?v=20261228a', poster: 'images/qt/lesson-01.webp?v=20261228a' };
   var X = null;      // classroom.js 가 넘기는 것: { root, api, rpc, esc, sess, openLogin, notReady, rerender }
   var ST = null;     // rpc qts_state 결과
   var SEQ = 0;       // 화면이 바뀐 뒤 늦게 온 응답을 버린다
@@ -132,7 +134,7 @@ console.log('[qt-school.js] v20261228qt11');
       slot.innerHTML = '<article class="cr-course qts-home"><p class="cr-c-part">4주 과정 · 28편</p><h2>' + esc(ST.run ? runName(ST.run) : 'QT 학교') + '</h2>' +
         '<p class="cr-c-sub">' + (!ST.run ? '신청 받는 기수가 없어 관리자에게만 보입니다' : ST.run.applying ? '수강신청 받는 중' + (ST.run.apply_to ? ' · ' + kd(ST.run.apply_to) + '까지' : '') + (ST.run.fee ? ' · ' + won(ST.run.fee) + '(교재 포함)' : '') : '') + (before() && !waitGot() && openDay() ? (ST.run.applying ? ' · ' : '') + openDay() + (ST.mine && ST.mine.need ? '에 강의가 열립니다' : ' 개강') : '') + '</p>' +
         '<div class="cr-c-prog">' + (ST.status === 'active' ? '<div class="cr-c-stat"><span>마친 강의</span><b>' + n + '/' + TOTAL + '</b></div>' + bar(n) : '') +
-        '<a class="cr-btn" href="#qt">' + label + '</a></div></article>';
+        '<a class="cr-btn" href="#qt">' + label + '</a>' + (openFirst() ? '' : '<a class="cr-line qts-try" href="#qt/sample">1강 미리 보기</a>') + '</div></article>';
       slot.hidden = false;
       return ST.cert ? '수료' : ST.status === 'active' ? '수강 중 ' + n + '/' + TOTAL : ST.status ? '신청했습니다' : ST.run && ST.run.applying ? '수강신청 받는 중' : '';      // 강의 목록 줄에 적을 글
     }).catch(function () { return ''; });
@@ -144,6 +146,7 @@ console.log('[qt-school.js] v20261228qt11');
     if (VIEW) { VIEW.destroy(); VIEW = null; }
     var seq = ++SEQ, p = (rest && rest[0]) || '';
     if (p === 'preview') return renderPreview();
+    if (p === 'sample') return renderSample();
     var tw = p === 'task' && +rest[1] >= 1 && +rest[1] <= WEEKS ? +rest[1] : 0;
     if (!X.sess && tw) {
       card('<h2>QT 학교 ' + tw + '주 과제</h2><p>로그인하면 과제를 올릴 수 있습니다.</p><div class="cr-acts"><button type="button" class="cr-btn" data-login>로그인</button><a class="cr-line" href="#">강의실 첫 화면</a></div>');
@@ -155,7 +158,7 @@ console.log('[qt-school.js] v20261228qt11');
       if (seq !== SEQ) return;
       if (tw) return ST.status === 'active' && (weekOn(tw) || taskOf(tw)) ? renderTask(tw) : noTask(tw);
       if (!ST.run && !ST.admin) {
-        card('<h2>QT 학교</h2><p>지금은 수강신청을 받지 않습니다. 신청이 열리면 이 화면에서 바로 신청할 수 있습니다.' + (X.sess ? '' : ' 수강 중이면 로그인해 주십시오.') + '</p><div class="cr-acts">' + (X.sess ? '' : '<button type="button" class="cr-btn" data-login>로그인</button>') + '<a class="cr-line" href="#">강의실 첫 화면</a></div>');
+        card('<h2>QT 학교</h2><p>지금은 수강신청을 받지 않습니다. 신청이 열리면 이 화면에서 바로 신청할 수 있습니다.' + (X.sess ? '' : ' 수강 중이면 로그인해 주십시오.') + '</p><div class="cr-acts">' + (X.sess ? '' : '<button type="button" class="cr-btn" data-login>로그인</button>') + '<a class="cr-line" href="#qt/sample">1강 미리 보기</a><a class="cr-line" href="#">강의실 첫 화면</a></div>');
         if (!X.sess) $('[data-login]').onclick = X.openLogin;
         return;
       }
@@ -315,6 +318,17 @@ console.log('[qt-school.js] v20261228qt11');
       };
     });
   }
+  /* 1강 미리 보기 — 누구나. 1편이 정식으로 열린 수강생에게는 칸을 보이지 않는다 */
+  function openFirst() { return ST.status === 'active' && ST.can && weekOn(1) && open_().some(function (l) { return l.no === 1; }); }
+  function sampleHTML() {
+    return openFirst() ? '' : '<div class="cr-card qts-apply"><h2>1강 미리 보기</h2><a class="qts-sample" href="#qt/sample"><img src="' + SAMPLE.poster + '" width="960" height="540" alt="1강 ' + esc(SAMPLE.title) + '"><span class="cr-btn">영상 보기</span></a></div>';
+  }
+  function renderSample() {
+    setHTML('<div class="qts-top"><a class="cr-nav-back" href="#qt">‹ QT 학교</a></div><article class="cr-lesson"><header class="cr-l-head"><p class="cr-l-eye">1강 미리 보기</p><h2>' + esc(SAMPLE.title) + '</h2><p class="cr-l-meta">' + esc(SAMPLE.text) + '</p></header>' +
+      '<video class="qts-video" controls playsinline controlslist="nodownload" preload="metadata" poster="' + SAMPLE.poster + '" src="' + SAMPLE.video + '" aria-label="1강 ' + esc(SAMPLE.title) + '"></video><p class="qts-msg" role="status"></p>' +
+      '<div class="cr-l-foot"><a class="cr-btn" href="#qt">QT 학교로 가기</a></div></article>');
+    $('.qts-video').onerror = function () { $('.qts-msg').textContent = '영상을 불러오지 못했습니다. 화면을 새로 고쳐 주십시오.'; };
+  }
   function renderPreview() {
     var h = '';
     for (var i = 1; i <= BOOK_PAGES; i++) h += '<img src="images/qt/book-' + (i < 10 ? '0' : '') + i + '.webp?v=20261227c" width="827" height="1174" alt="교재 미리보기 ' + i + '쪽"' + (i > 2 ? ' loading="lazy"' : '') + '>';
@@ -359,7 +373,7 @@ console.log('[qt-school.js] v20261228qt11');
     var files = ST.files.filter(function (f) { return f.published && (f.week || ST.status !== 'active'); });      // 수강생의 교재는 위 교재 칸에서
     setHTML('<div class="qts-top"><a class="cr-nav-back" href="#">‹ 강의실</a>' + (ST.admin ? '<a class="cr-line cr-sm" href="#qt/manage">관리</a>' : '') + '</div>' +
       '<header class="cr-l-head"><p class="cr-l-eye">4주 과정 · 28편</p><h2>' + esc(ST.run ? runName(ST.run) : 'QT 학교') + '</h2>' +
-      (ST.run && (period() || ST.run.teacher) ? '<p class="cr-l-meta">' + esc([period(), ST.run.teacher].filter(Boolean).join(' · ')) + '</p>' : '') + '</header>' + applyHTML() + promoHTML() + bookHTML() + pledgeHTML() +
+      (ST.run && (period() || ST.run.teacher) ? '<p class="cr-l-meta">' + esc([period(), ST.run.teacher].filter(Boolean).join(' · ')) + '</p>' : '') + '</header>' + applyHTML() + bookHTML() + sampleHTML() + promoHTML() + pledgeHTML() +
       (ST.status === 'active' ? progHTML(n, nx) : '') + html +
       (files.length ? '<section class="qts-week"><h3>자료</h3><ol>' + files.map(function (f) {
         return '<li><div><span class="t"><b>' + esc(f.title) + '</b></span>' + (!f.week ? (books().length ? '<a class="cr-line cr-sm" href="#qt/book">보기</a>' : '') : f.key ? '<button type="button" class="cr-line cr-sm" data-file="' + f.id + '">내려받기</button>' : '') + '</div></li>';

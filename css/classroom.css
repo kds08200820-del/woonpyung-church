@@ -639,3 +639,8 @@ button.qts-photo { cursor: pointer; }
 .cr-list b { flex: 1; font-size: 1.05rem; font-weight: 700; word-break: keep-all; }
 .cr-list small { font-size: .88rem; color: var(--ink-soft); }
 .cr-list a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+
+/* QT 학교 1강 미리 보기(2026-12-28 담임목사 요청) */
+.qts-sample { display: block; max-width: 640px; margin: 12px auto 0; text-decoration: none; }
+.qts-sample img { display: block; width: 100%; height: auto; margin-bottom: 14px; border-radius: 2px; }
+.cr-c-prog .qts-try { width: 100%; margin-top: 10px; }
