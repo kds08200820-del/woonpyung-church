@@ -12983,7 +12983,7 @@ console.log('[affairs.js] v20261228qt6');
       box.innerHTML = '<button type="button" class="btn btn-line" id="edu_back" style="padding:6px 14px;font-size:.84rem;margin-bottom:12px">‹ 교육 목록</button><div class="fin-card" id="edu_run"><p class="qt-loading">불러오는 중…</p></div>';
       box.querySelector('#edu_back').onclick = loadList;
       if (!document.getElementById('crCss')) {
-        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261228qt9'; document.head.appendChild(l);
+        var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261228qt10'; document.head.appendChild(l);
       }
       var s = sess(), open = function () {
         var root = box.querySelector('#edu_run'); if (!root) return;

@@ -105,7 +105,7 @@ console.log('[edu-admin.js] v20261228qt6');
     var m = overlay(860);
     m.box.innerHTML = '<div style="text-align:right"><button class="btn btn-line" data-x="close" style="padding:3px 11px">닫기</button></div><div data-qt><p class="qt-loading">불러오는 중…</p></div>';
     m.box.querySelector('[data-x="close"]').onclick = m.close;
-    if (!document.getElementById('crCss')) { var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261228qt9'; document.head.appendChild(l); }
+    if (!document.getElementById('crCss')) { var l = document.createElement('link'); l.id = 'crCss'; l.rel = 'stylesheet'; l.href = 'css/classroom.css?v=20261228qt10'; document.head.appendChild(l); }
     var root = m.box.querySelector('[data-qt]');
     function open() {
       if (!window.WPCQtSchool) { root.textContent = '화면을 불러오지 못했습니다. 새로 고쳐 주십시오.'; return; }
