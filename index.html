@@ -136,7 +136,11 @@ a.svc:hover { border-color: #D7C3AB; box-shadow: 0 6px 18px rgba(58, 40, 28, .08
 <script>
 /* 첫 화면에서 들어갈 곳을 미리 받아 둔다 — sw.js */
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
-  navigator.serviceWorker.register('sw.js').catch(function () {});
+  // 알림 워커가 이미 있으면 덮어쓰지 않는다(그 안에 sw.js 가 들어 있다) — js/layout.js 와 같은 규칙
+  navigator.serviceWorker.getRegistration('/').then(function (r) {
+    var w = r && (r.installing || r.waiting || r.active);
+    if (!w || !/OneSignalSDKWorker/.test(w.scriptURL)) return navigator.serviceWorker.register('sw.js');
+  }).catch(function () {});
   if ((navigator.connection || {}).saveData) return;
   setTimeout(function () { navigator.serviceWorker.ready.then(function (r) { if (r.active) r.active.postMessage({ type: 'wpc-warm', pages: ['/', 'home.html', 'garden.html'] }); }).catch(function () {}); }, 2000);
 });

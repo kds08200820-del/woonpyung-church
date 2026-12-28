@@ -336,7 +336,11 @@
   // ===== 서비스 워커(PWA) — 등록만(자동 새로고침 없음: 새로고침 루프 방지) =====
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+      // 알림 워커(OneSignalSDKWorker.js)가 이미 있으면 그대로 둔다 — 그 안에 sw.js 가 들어 있고, 덮어쓰면 알림이 오지 않는다
+      navigator.serviceWorker.getRegistration("/").then((r) => {
+        const w = r && (r.installing || r.waiting || r.active);
+        if (!w || !/OneSignalSDKWorker/.test(w.scriptURL)) return navigator.serviceWorker.register("sw.js");
+      }).catch(() => {});
       // 메뉴에 보이는 화면을 한가할 때 미리 받아 둔다 → 누르면 바로 열린다(sw.js warm). 데이터 절약 모드에서는 하지 않는다
       const conn = navigator.connection || {};
       if (conn.saveData || /2g/.test(conn.effectiveType || "")) return;

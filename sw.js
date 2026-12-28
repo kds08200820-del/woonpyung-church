@@ -6,7 +6,10 @@
                          깜빡 잊어도 여섯 시간마다(?v= 없는 것은 10분마다) 뒤에서 다시 확인한다.
      · 새로고침        : 저장본을 쓰지 않고 화면과 js·css 를 모두 서버에서 확인한다.
      · 교인 자료(Supabase·재정 API)·영상·파일은 건드리지 않는다 — 저장하지 않는다.
+   이 파일은 두 곳에서 쓴다: 그대로 등록되거나, 알림 워커(OneSignalSDKWorker.js)가 불러 쓴다. 한 사이트(/)에는 워커가 하나만
+   살 수 있어 알림 워커가 자리를 차지하면 저장본이 꺼지기 때문이다. 이름이 겹치지 않게 전체를 함수로 감싼다.
    SW_VERSION: 이 값을 바꾸면 저장해 둔 것을 모두 버리고 처음부터 다시 받는다. */
+(() => {
 const SW_VERSION = "20261228-fast1";
 const CACHE = "wpc-" + SW_VERSION;
 const MIN = 60e3, DAY = 86400e3;
@@ -221,3 +224,4 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(asset(e, url.href, { recheck: 3 * DAY, cors: true }).catch(() => fetch(e.request)));
   }
 });
+})();
