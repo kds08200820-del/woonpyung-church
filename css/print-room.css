@@ -1,0 +1,31 @@
+/* 자료실 > 인쇄실 (js/print-room.js, 2027-01-01) — 흰 바탕 · 먹색 · 가는 선 · 각진 모양 */
+#print[hidden] { display: none !important; }
+.pr-up { border: 1px solid var(--line); background: var(--paper-alt); padding: 14px 16px; margin-bottom: 22px; }
+.pr-up.drag { border-color: var(--ink); background: #fff; }
+.pr-up-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.pr-up label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--ink-soft); flex: 1 1 170px; }
+.pr-up input[type=date], .pr-up select { font: inherit; font-size: .95rem; height: 42px; padding: 0 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 0; }
+.pr-up .btn { height: 42px; padding: 0 18px; font-size: .9rem; }
+.pr-hint, .pr-msg { margin: 10px 0 0; font-size: .82rem; color: var(--ink-soft); }
+.pr-msg:empty { display: none; }
+.pr-msg.err { color: #A33A2A; }
+.pr-day { border: 1px solid var(--line); background: #fff; margin-bottom: 12px; }
+.pr-day > summary { display: flex; justify-content: space-between; gap: 12px; padding: 14px 18px; cursor: pointer; font-weight: 500; list-style: none; }
+.pr-day > summary::-webkit-details-marker { display: none; }
+.pr-day > summary small { font-weight: 400; color: var(--ink-soft); }
+.pr-in { padding: 0 18px 12px; border-top: 1px solid var(--line); }
+.pr-sec { margin: 16px 0 2px; font-size: .84rem; font-weight: 500; color: var(--ink-soft); }
+.pr-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pr-row:last-child { border-bottom: 0; }
+.pr-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.pr-name small { margin-left: 6px; color: var(--ink-soft); font-size: .78rem; }
+.pr-btns { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-b { min-height: 38px; padding: 6px 14px; font: inherit; font-size: .86rem; border: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.pr-b:hover { border-color: var(--ink); }
+.pr-b:disabled { opacity: .5; cursor: default; }
+.pr-b.main { background: var(--ink); border-color: var(--ink); color: #fff; }
+.pr-b.del { color: #A33A2A; }
+@media (max-width: 640px) {
+  .pr-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .pr-day > summary, .pr-in { padding-left: 14px; padding-right: 14px; }
+}

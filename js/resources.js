@@ -18,6 +18,7 @@
         { id: "discipleship", label: "제자훈련" },
         { id: "sunday-school", label: "주일학교" },
         { id: "middle", label: "중등부" },
+        { id: "high", label: "고등부" },   // 2027-01-01 담임목사: 중등부 · 고등부 학생용 교재(Word)
         { id: "youth", label: "청년부" },
         { id: "faith-edu", label: "신앙교육" },
       ],
