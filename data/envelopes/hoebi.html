@@ -135,14 +135,18 @@
   .dw { margin-left: 10mm; }
   td.won::after { font-size: 4mm; }
   tr.sum td { font-size: 5.4mm; }
-  </style>
+    /* 회비 봉투의 이름은 네모칸 없이 밑줄에 적는다(2027-01-01 담임목사: "회비 봉투에는 그 이름에 네모칸 들어가면 안 돼") */
+  .hb-name { flex: 1; height: 11mm; border-bottom: .35mm solid #111; text-align: center; font-size: 7mm; font-weight: 700; letter-spacing: 1.5mm; line-height: 10.6mm; white-space: nowrap; }
+  /* 연도도 네모칸 없이. 화면에서 「연도 넣기」를 골랐을 때만 글자로 찍힌다 */
+  .hb-yr { font-size: 6mm; font-weight: 700; white-space: nowrap; margin-left: 4mm; align-self: flex-end; }
+  .hb-yr:empty { display: none; }
+</style>
 </head>
 <body>
 <div class="sheet">
   <span class="mk tl"></span><span class="mk tr"></span><span class="mk bl"></span><span class="mk br"></span>
   <div class="band"><span class="hb-org">&nbsp; &nbsp; &nbsp; &nbsp;</span> 회비</div>
-  <div class="row"><span class="lab" style="width:13mm">이름</span><span class="nb"><i></i><i></i><i></i></span><span style="margin-left:auto" class="boxes yr"><i></i><i></i></span><span class="lab">년</span></div>
-  <div class="hint2">· 이름은 정자로 한 칸에 한 글자씩 적어 주세요.</div>
+  <div class="row"><span class="lab" style="width:13mm">이름</span><span class="hb-name"></span><span class="hb-yr"></span></div>
   <table class="hb">
     <colgroup><col style="width:14mm"><col style="width:34mm"><col><col style="width:11mm"></colgroup>
     <thead><tr><th>달</th><th>드린 날</th><th>금액</th><th>확인</th></tr></thead>

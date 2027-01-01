@@ -14,7 +14,7 @@ await db.exec(`create table gyojeok(id bigint primary key, name text);
 const get = async k => { const r = await db.query('select value from app_settings where key=$1', [k]); return r.rows[0] && JSON.parse(r.rows[0].value); };
 let err = ''; try { await db.exec(sql); } catch (e) { err = e.message; await db.exec('rollback'); }
 ok(/저장된 봉투 명단이 없습니다/.test(err), '저장된 명단이 없으면 고치지 않는다');
-const old = { '2027|tithe': [{ id: '1', n1: '옛줄', n2: '', q: 1 }], '2027|h1': [{ id: '9', n1: '회비', n2: '', q: 1 }] };
+const old = { '2027|tithe': [{ id: '1', n1: '옛줄', n2: '', q: 1 }], '2027|h2': [{ id: '9', n1: '회비', n2: '', q: 1 }] };
 await db.query('insert into app_settings(key,value) values ($1,$2)', ['fin_env_bulk', JSON.stringify(old)]);
 await db.exec('update gyojeok set id=1000 where id=1'); err = '';
 try { await db.exec(sql); } catch (e) { err = e.message; await db.exec('rollback'); }
@@ -26,7 +26,7 @@ ok(t.length === 39 && t.filter(x => x.n2).length === 15, '부부 명단 39줄 ·
 ok(m.length === 54 && m.every(x => !x.n2) && new Set(m.map(x => x.n1)).size === 54, '개인 명단 54줄, 겹침 없음');
 ok(t[0].n1 === '가짜1' && t[0].n2 === '가짜84' && m[1].n1 === '가짜84' && m[1].id === '84', '순서 · 번호');
 ok(t.filter(x => !x.id).length === 1 && m.filter(x => !x.id).length === 1, '확인 안 된 한 분은 번호 없음');
-ok(v['2027|h1'][0].n1 === '회비' && JSON.stringify(await get('fin_env_bulk_before_20270101')) === JSON.stringify(old), '다른 명단 그대로 · 이전 값 보관');
+ok(v['2027|h2'][0].n1 === '회비' && JSON.stringify(await get('fin_env_bulk_before_20270101')) === JSON.stringify(old), '다른 명단 그대로 · 이전 값 보관');
 // 이름이 같은 분 확인(20270101_1640): 번호가 빈 한 줄에만 46
 const sql2 = fs.readFileSync(ROOT + '/supabase/20270101_1640_env_bulk_qr.sql', 'utf8');
 await db.exec(sql2); const v2 = await get('fin_env_bulk');
@@ -35,6 +35,13 @@ const flat = o => Object.keys(o).sort().map(k => k + o[k].map(x => [x.id, x.n1, 
 ok(flat(v2) === flat(want) && v2['2027|tithe'].find(x => x.id === '46').n1 === '가짜46', '번호 46 을 두 명단에 넣고 나머지는 그대로');
 err = ''; try { await db.exec(sql2); } catch (e) { err = e.message; await db.exec('rollback'); }
 ok(/하나가 아닙니다/.test(err) && flat(await get('fin_env_bulk')) === flat(want), '다시 실행하면 멈추고 그대로');
+// 권사회 회비 명단(20270101_1720)
+const sql3 = fs.readFileSync(ROOT + '/supabase/20270101_1720_env_bulk_gwonsa.sql', 'utf8');
+await db.exec(sql3); const v3 = await get('fin_env_bulk');
+ok(v3['2027|h1'].length === 21 && v3['2027|h1'].every(x => x.n1 === '가짜' + x.id && !x.n2) && new Set(v3['2027|h1'].map(x => x.id)).size === 21, '권사회 21줄');
+ok(flat(Object.assign({}, v3, { '2027|h1': [] })) === flat(Object.assign({}, want, { '2027|h1': [] })), '다른 명단은 그대로');
+err = ''; try { await db.exec(sql3); } catch (e) { err = e.message; await db.exec('rollback'); }
+ok(/이미 있습니다/.test(err), '이미 있으면 멈춘다');
 await db.exec("update app_settings set value='{}' where key='fin_env_bulk'"); await db.exec(sql);
 ok(JSON.stringify(await get('fin_env_bulk')) === '{}', '두 번째 실행은 건너뛴다');
 // ── 2) 화면
@@ -83,8 +90,12 @@ const blank = async (k, env, n) => {
   return [...new w.DOMParser().parseFromString(w.document.getElementById('er_printframe').srcdoc, 'text/html').querySelectorAll('.sheet')];
 };
 let b4 = await blank('h4', 'hoebi', 3);
-ok(names('n1').length === 0 && b4.length === 3 && b4.every(x => x.querySelector('.hb-org').textContent === '구제선교위원회' && [...x.querySelectorAll('.nb i')].every(c => !c.textContent)), '구제선교위원회 회비: 명단 없이 이름 빈칸 3장');
-ok([...b4[0].querySelectorAll('.boxes.yr i')].map(c => c.textContent).join('') === String(y).slice(2), '빈 봉투에도 연도');
+ok(names('n1').length === 0 && b4.length === 3 && b4.every(x => x.querySelector('.hb-org').textContent === '구제선교위원회' && !x.querySelector('.nb') && x.querySelector('.hb-name').textContent === ''), '구제선교위원회 회비: 명단 없이 이름 빈칸 3장');
+ok(!b4[0].querySelector('.boxes') && b4[0].querySelector('.hb-yr').textContent === '', '회비 봉투: 네모칸도 연도도 없다');
+const hy = P.querySelector('#eb_hy'); hy.checked = true; hy.onchange(); b4 = await blank('h4', 'hoebi', 1);
+ok(b4[0].querySelector('.hb-yr').textContent === y + '년' && !b4[0].querySelector('.boxes'), '「연도 넣기」를 고르면 글자로만');
+P.querySelector('#eb_hy').checked = false; P.querySelector('#eb_hy').onchange();
+pick('common'); ok(!P.querySelector('#eb_hy'), '다른 봉투에는 연도 선택이 없다');
 let asked = 0; w.confirm = () => { asked++; return true; };
 b4 = await blank('h1', 'hoebi', 30);
 ok(b4.length === 30 && asked === 0 && b4[0].querySelector('.band').textContent.trim() === '권사회 회비', '권사회 회비 30장, 묻지 않고 바로');
@@ -96,4 +107,14 @@ for (const [k, env, title] of [['bap', 'baptism', '세례교인 의무금'], ['c
 }
 ok(asked === 0, '수량만 정하면 묻지 않고 나온다');
 for (const k of ['tithe', 'build', 'mission', 'car']) { pick(k); ok(!P.querySelector('#eb_blank') && P.querySelector('#eb_list') && P.querySelector('#eb_flip'), k + ': 이름 명단으로 인쇄'); }
+// ── 5) 권사회 회비: 명단이 펼쳐져 보이고, 빈 봉투도 뽑는다
+saved[y + '|h1'] = [{ id: '2', n1: '가짜녀', n2: '', q: 1 }, { id: '3', n1: '가짜홀', n2: '', q: 1 }];
+w.eval(fs.readFileSync(ROOT + '/js/finance-reports.js', 'utf8'));
+w.FinReports.render('envbulk', P, Object.assign({}, ctx, { M: Object.assign({}, ctx.M, { settings: { fin_env_bulk: JSON.stringify(saved) } }) }));
+pick('h1');
+ok(names('n1').length === 2 && !P.querySelector('#eb_det') && !P.querySelector('#eb_make') && P.querySelector('#eb_blank') && P.querySelectorAll('#eb_flip').length === 1, '권사회: 명단 + 빈 봉투 단추');
+await blank('h1', 'hoebi', 1);
+w.document.getElementById('er_printframe')?.remove(); P.querySelector('#eb_print').onclick(); await tick(200);
+b4 = [...new w.DOMParser().parseFromString(w.document.getElementById('er_printframe').srcdoc, 'text/html').querySelectorAll('.sheet')];
+ok(b4.map(x => x.querySelector('.band').textContent.trim() + x.querySelector('.hb-name').textContent).join() === '권사회 회비가짜녀,권사회 회비가짜홀', '권사회: 이름 넣어 한 분에 한 장');
 console.log(fail ? 'FAIL ' + fail : '모두 통과'); process.exit(fail ? 1 : 0);
