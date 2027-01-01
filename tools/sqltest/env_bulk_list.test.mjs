@@ -75,4 +75,21 @@ pick('car');
 ok((await print(tpl)).join() === '차량헌금:가짜남,차량헌금:가짜녀,차량헌금:가짜홀', '차량 봉투 석 장, 봉투마다 한 분');
 pick('tithe');
 ok((await print(tpl)).join() === '십일조:가짜남+가짜녀,십일조:가짜홀', '십일조는 그대로 부부 한 장');
+// ── 4) 이름 없는 빈 봉투(2027-01-01): 명단이 없어도 장수만큼
+const blank = async (k, env, n) => {
+  pick(k); w.document.getElementById('er_printframe')?.remove();
+  w.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve(fs.readFileSync(ROOT + '/data/envelopes/' + env + '.html', 'utf8')) });
+  const i = P.querySelector('#eb_bn'); i.value = n; i.oninput({ target: i }); P.querySelector('#eb_blank').onclick(); await tick(200);
+  return [...new w.DOMParser().parseFromString(w.document.getElementById('er_printframe').srcdoc, 'text/html').querySelectorAll('.sheet')];
+};
+let b4 = await blank('h4', 'hoebi', 3);
+ok(names('n1').length === 0 && b4.length === 3 && b4.every(x => x.querySelector('.hb-org').textContent === '구제선교위원회' && [...x.querySelectorAll('.nb i')].every(c => !c.textContent)), '구제선교위원회 회비: 명단 없이 이름 빈칸 3장');
+ok([...b4[0].querySelectorAll('.boxes.yr i')].map(c => c.textContent).join('') === String(y).slice(2), '빈 봉투에도 연도');
+let asked = 0; w.confirm = () => { asked++; return true; };
+b4 = await blank('h1', 'hoebi', 30);
+ok(b4.length === 30 && asked === 0 && b4[0].querySelector('.band').textContent.trim() === '권사회 회비', '권사회 회비 30장, 묻지 않고 바로');
+b4 = await blank('h0', 'hoebi', 2);
+ok(b4.length === 2 && b4[0].querySelector('.band').textContent.trim() === '회비', '모임 이름 없는 회비');
+b4 = await blank('car', 'monthly', 2);
+ok(b4.length === 2 && b4[0].querySelector('.title .it').textContent === '차량헌금' && !b4[0].querySelector('.stk-nm') && !/배우자/.test(b4[0].textContent), '차량헌금 빈 봉투 2장, 배우자 말 없음');
 console.log(fail ? 'FAIL ' + fail : '모두 통과'); process.exit(fail ? 1 : 0);

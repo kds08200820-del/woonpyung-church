@@ -750,7 +750,7 @@
         function put(sel, v) { sheets.forEach(function (s) { var x = s.querySelector(sel); if (x && v) x.textContent = v; }); }
         if (e.se) sheets.forEach(function (s) { seasonOnly(s, st.season); });
         if (e.fee) put('.fee .v', won(eo.fee));
-        if (e.hb) put('.hb-org', eo.org);
+        if (e.hb) { put('.hb-org', eo.org); sheets.forEach(function (s) { hbFit(s, eo.org); }); }
         if (e.ic) { put('.ic-t', eo.ic.t); put('.ic-per', eo.ic.per); put('.ic-v', eo.ic.v); sheets.forEach(icFit); }
         if (e.sp) {
           put('.sp-t', eo.sp.t); put('.sp-goal', won(eo.sp.goal)); put('.sp-per', eo.sp.per);
@@ -917,6 +917,7 @@
       }
     }
   }
+  function hbFit(s, org) { var b = (org || '').length > 4 && s.querySelector('.band'); if (b) b.style.cssText += ';font-size:7mm;letter-spacing:1mm'; }   // 긴 기관 이름(구제선교위원회)도 한 줄에
   // 신청 한 건 → 채운 봉투 한 장(DOM)
   function erSheet(doc, sheets, r, env, qr, code) {
     var o = r.opts || {}, eo = envOpts(), base = sheets[0];
@@ -929,8 +930,8 @@
     if (env === 'season') {
       seasonOnly(s, o.item);
     } else if (env === 'hoebi') {
-      erText(s, '.hb-org', r.org);
-      if ((r.org || '').length > 4) { var b = s.querySelector('.band'); if (b) b.style.cssText += ';font-size:7mm;letter-spacing:1mm'; }
+      if (r.org === '') { var ho = s.querySelector('.hb-org'); if (ho) ho.parentNode.removeChild(ho); } else erText(s, '.hb-org', r.org);
+      hbFit(s, r.org);
       erYear(s, r.batch);
     } else if (env === 'monthly') {
       erYear(s, r.batch);
@@ -948,7 +949,7 @@
   }
   // 같은 봉투 신청들 → 인쇄할 한 문서(html). 봉투마다 글꼴 · 칸 모양이 달라 종류별로 따로 인쇄한다.
   function erBuild(reqs, env) {
-    return Promise.all([erTemplate(env), qrLib()]).then(function (a) {
+    return Promise.all([erTemplate(env), reqs.some(function (r) { return r.name1 && erQrEnv(r); }) ? qrLib() : null]).then(function (a) {
       var qr = a[1], doc = new DOMParser().parseFromString(a[0], 'text/html');
       var sheets = Array.prototype.slice.call(doc.querySelectorAll('.sheet'));
       sheets.forEach(function (x) { x.parentNode.removeChild(x); });
@@ -1056,6 +1057,7 @@
     { k: 'build', t: '건축헌금 (월정)', env: 'monthly', item: '건축헌금', pair: true },
     { k: 'mission', t: '선교헌금 (월정)', env: 'monthly', item: '선교헌금', each: true },
     { k: 'car', t: '차량헌금 (월정)', env: 'monthly', item: '차량헌금', each: true },
+    { k: 'h0', t: '회비 (모임 이름 없음)', env: 'hoebi', org: '', pick: function () { return false; } },   // 제목이 「회비」만(2027-01-01 담임목사)
     { k: 'h1', t: '권사회 회비', env: 'hoebi', org: '권사회', pick: function (m) { return /권사/.test(m.role || '') && !/남/.test(m.sex || ''); } },
     { k: 'h2', t: '남전도회 회비', env: 'hoebi', org: '남전도회', pick: function (m) { return /남전도/.test((m.belong || '') + ' ' + (m.group || '')); } },
     { k: 'h3', t: '여전도회 회비', env: 'hoebi', org: '여전도회', pick: function (m) { return /여전도/.test((m.belong || '') + ' ' + (m.group || '')); } },
@@ -1100,12 +1102,12 @@
     a = a || byName(row.n1);
     var b = null;
     if (kind.pair && row.n2) { var sp = a && window.FinSticker && window.FinSticker._t.spouseOf(all, a); b = sp && sp.key && ebName(sp.name) === row.n2 ? sp : byName(row.n2); }
-    return { env: kind.env, org: kind.org || null, opts: kind.item ? { item: kind.item } : {}, kind: kind.pair && row.n2 ? 'couple' : 'single',
+    return { env: kind.env, org: kind.org == null ? null : kind.org, opts: kind.item ? { item: kind.item } : {}, kind: kind.pair && row.n2 ? 'couple' : 'single',
       name1: row.n1, name2: row.n2 || null, qty: row.q || 1, batch: year + '-01', _people: { a: a, b: b } };
   }
   function envbulk(panel) {
     var now = new Date(), all = (C.M.members || []);
-    var st = { k: 'tithe', year: now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear(), sel: {}, find: '', dirty: false, season: '' };
+    var st = { k: 'tithe', year: now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear(), sel: {}, find: '', dirty: false, season: '', blank: 10 };
     var store = json('fin_env_bulk', {});
     function K() { return EB_KINDS.filter(function (x) { return x.k === st.k; })[0]; }
     function grp(k) { return k === 'build' ? 'tithe' : k === 'car' ? 'mission' : k; }   // 십일조 · 건축헌금은 부부 명단 하나, 선교 · 차량헌금은 개인 명단 하나(2027-01-01 담임목사)
@@ -1128,6 +1130,11 @@
         (kind.env === 'season' ? '<label><b>절기</b> <select id="eb_se" style="padding:4px 6px"><option value="">빈칸(절기명 손으로 적기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>' : '') +
         '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button></div>' +
         (kind.env === 'monthly' ? help(kind.each ? '<b>선교헌금 · 차량헌금은 같은 개인 명단</b>을 씁니다. 부부도 한 분씩 한 줄이고, 한 곳에서 고치면 둘 다에 적용됩니다.' : '<b>십일조 · 건축헌금은 같은 부부 명단</b>을 씁니다. 한 곳에서 고치면 둘 다에 적용됩니다. 선교헌금 · 차량헌금은 개인 명단이 따로 있습니다.') : '')) +
+        // 이름을 모르는 봉투는 빈칸으로 뽑아 각자 적는다(2027-01-01 담임목사: "빈 봉투 인쇄할 수 있게 해봐")
+        card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>이름 없는 빈 봉투</b> <span>' + C.esc(kind.t) + '</span>' +
+          '<label><input id="eb_bn" type="number" min="1" max="300" value="' + st.blank + '" style="width:70px;padding:4px 6px"> 장</label>' +
+          '<button class="btn btn-solid" id="eb_blank">🖨 빈 봉투 인쇄</button><span class="fin-msg" id="eb_bmsg"></span></div>' +
+          help('명단이 없어도 됩니다. 이름 칸을 비워 인쇄하니 받은 분이 직접 적습니다. 글씨 색 · 거꾸로 · 위로 올리기는 아래에서 정한 대로 나옵니다.')) +
         card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
           '<input id="eb_find" list="eb_names" placeholder="교적에서 이름 찾아 추가" value="' + C.esc(st.find) + '" style="width:190px;padding:5px 8px"><datalist id="eb_names">' +
           all.map(function (m) { return '<option value="' + C.esc(m.name) + '">' + C.esc((m.role || '') + (m.head ? ' · ' + m.head + ' 가정' : '')) + '</option>'; }).join('') + '</datalist>' +
@@ -1189,6 +1196,16 @@
           st.dirty = true; draw();
         };
       });
+      $(panel, '#eb_bn').oninput = function (e) { st.blank = Math.max(1, Math.min(300, Math.floor(Number(e.target.value)) || 1)); };
+      $(panel, '#eb_blank').onclick = function () {
+        var n = st.blank, m = $(panel, '#eb_bmsg');
+        function say(t, bad) { m.textContent = t; m.style.color = bad ? '#C62828' : ''; }
+        say('빈 봉투 ' + n + '장 만드는 중…');
+        erBuild([{ env: kind.env, org: kind.org == null ? null : kind.org, opts: kind.item ? { item: kind.item } : kind.env === 'season' ? { item: st.season } : {}, kind: 'single', name1: '', name2: null, qty: n, batch: st.year + '-01', _people: { a: null, b: null } }], kind.env).then(function (r) {
+          say('빈 봉투 ' + r.count + '장 — 인쇄 창이 열렸습니다.');
+          erPrint(kind.each ? r.html.replace(/이름\(배우자\)/g, '이름') : r.html);
+        }).catch(function (e) { say(e.message, true); });
+      };
       $(panel, '#eb_print').onclick = function () {
         var rows = list(), picked = rows.filter(function (r, i) { return st.sel[i]; });
         var go = (picked.length ? picked : rows).filter(function (r) { return r.n1; });
