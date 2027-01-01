@@ -87,9 +87,10 @@ L = await logs(`where tbl='offerings' and row_id=${oid} and action='update'`);
 ok(L.length === 1 && L[0].actor_name === '최재정', 'update 기록 한 줄(최재정)');
 ok(JSON.stringify(L[0].changes.amount) === '[10000,20000]' && JSON.stringify(L[0].changes.method) === '["현금","통장"]' && !('giver' in L[0].changes), '바뀐 칸만 [예전, 새것]: ' + JSON.stringify(L[0].changes));
 // 바뀐 것 없이 저장 → 기록 없음 · 고친 분 그대로(보낸 이름으로 덮지 못함)
+const stamped = +new Date(row.updated_at);
 await as(FIN, `update public.offerings set amount = 20000, updated_by = '남의이름', updated_at = '2020-01-01' where id = $1`, [oid]);
 row = (await q('select updated_by, updated_at from public.offerings where id = $1', [oid])).rows[0];
-ok(row.updated_by === '최재정' && new Date(row.updated_at).getFullYear() === 2026, '같은 값 저장: 기록 없음 · 고친 분 · 시각 그대로');
+ok(row.updated_by === '최재정' && +new Date(row.updated_at) === stamped, '같은 값 저장: 기록 없음 · 고친 분 · 시각 그대로');
 ok((await logs(`where tbl='offerings' and row_id=${oid} and action='update'`)).length === 1, '같은 값 저장은 기록하지 않음');
 // 날짜를 옮기면 날짜도 기록
 await as(FIN, `update public.offerings set offer_date = '2026-12-20' where id = $1`, [oid]);
