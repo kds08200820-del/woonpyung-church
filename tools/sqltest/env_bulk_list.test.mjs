@@ -27,6 +27,14 @@ ok(m.length === 54 && m.every(x => !x.n2) && new Set(m.map(x => x.n1)).size === 
 ok(t[0].n1 === '가짜1' && t[0].n2 === '가짜84' && m[1].n1 === '가짜84' && m[1].id === '84', '순서 · 번호');
 ok(t.filter(x => !x.id).length === 1 && m.filter(x => !x.id).length === 1, '확인 안 된 한 분은 번호 없음');
 ok(v['2027|h1'][0].n1 === '회비' && JSON.stringify(await get('fin_env_bulk_before_20270101')) === JSON.stringify(old), '다른 명단 그대로 · 이전 값 보관');
+// 이름이 같은 분 확인(20270101_1640): 번호가 빈 한 줄에만 46
+const sql2 = fs.readFileSync(ROOT + '/supabase/20270101_1640_env_bulk_qr.sql', 'utf8');
+await db.exec(sql2); const v2 = await get('fin_env_bulk');
+const want = JSON.parse(JSON.stringify(v)); for (const k of ['2027|tithe', '2027|mission']) want[k].find(x => !x.id).id = '46';
+const flat = o => Object.keys(o).sort().map(k => k + o[k].map(x => [x.id, x.n1, x.n2, x.q].join()).join('/')).join();
+ok(flat(v2) === flat(want) && v2['2027|tithe'].find(x => x.id === '46').n1 === '가짜46', '번호 46 을 두 명단에 넣고 나머지는 그대로');
+err = ''; try { await db.exec(sql2); } catch (e) { err = e.message; await db.exec('rollback'); }
+ok(/하나가 아닙니다/.test(err) && flat(await get('fin_env_bulk')) === flat(want), '다시 실행하면 멈추고 그대로');
 await db.exec("update app_settings set value='{}' where key='fin_env_bulk'"); await db.exec(sql);
 ok(JSON.stringify(await get('fin_env_bulk')) === '{}', '두 번째 실행은 건너뛴다');
 // ── 2) 화면
