@@ -870,7 +870,7 @@
   }
   var erTpl = {};
   function erTemplate(env) {
-    var f = ER_ENVS.some(function (x) { return x[0] === env; }) ? env : 'common';
+    var f = env === 'sschool' || ER_ENVS.some(function (x) { return x[0] === env; }) ? env : 'common';
     if (erTpl[f]) return Promise.resolve(erTpl[f]);
     return fetch('data/envelopes/' + f + '.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('봉투 시안을 불러오지 못했습니다(' + r.status + ')'); return r.text(); }).then(function (t) { erTpl[f] = t; return t; });
   }
@@ -1066,7 +1066,8 @@
     { k: 'bap', t: '세례교인 의무금', env: 'baptism', pick: function (m) { return /세례|입교/.test(m.grade || '') && !/유아/.test(m.grade || ''); } },
     { k: 'common', t: '감사헌금 봉투', env: 'common', pair: true, qty: 30 },
     { k: 'special', t: '특별헌금', env: 'special', pair: true },
-    { k: 'ilcheon', t: '일천번기도', env: 'ilcheon', pick: function () { return false; } }
+    { k: 'ilcheon', t: '일천번기도', env: 'ilcheon', pick: function () { return false; } },
+    { k: 'ss', t: '주일학교 헌금봉투', env: 'sschool', blank: true }   // 이름 없는 것만(학생 이름은 「헌금봉투 인쇄」)
   ];
   function ebGone(m) { return /이명|별세|소천|사망|제적|타교/.test(m.status || ''); }
   function ebName(x) { return String(x || '').replace(/\s/g, ''); }
@@ -1122,19 +1123,23 @@
       var kind = K(), rows = list(), has = !!store[key()];
       var sheets = rows.reduce(function (s, r) { return s + (r.q || 1); }, 0);
       var selN = rows.filter(function (r, i) { return st.sel[i]; }).length;
+      var named = kind.env === 'monthly';   // 이름이 들어가는 봉투는 월정 넷뿐
+      var makeBtn = '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button>';
       panel.innerHTML = card('<h3 style="margin:0 0 6px">연말 봉투 일괄 제작</h3>' +
-        help('봉투와 연도를 고르고 「교적에서 명단 만들기」를 누른 뒤, 이름 · 장수를 고치고 필요 없는 줄은 체크해서 빼십시오. 「명단 저장」을 하면 다음에 그대로 불러옵니다. 인쇄하면 줄마다 이름(월정 · 감사헌금은 QR 도)이 들어간 봉투가 나옵니다.') +
+        help(!named ? '봉투를 고르고 수량을 적은 뒤 「바로 인쇄」를 누르십시오. 이름이 들어가는 봉투는 십일조 · 건축헌금 · 선교헌금 · 차량헌금 네 가지입니다.' : '명단대로 이름과 QR 을 넣어 인쇄합니다. 이름 · 장수를 고치고 필요 없는 줄은 체크해서 빼십시오. 「명단 저장」을 하면 다음에 그대로 불러옵니다.') +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
         '<label><b>연도</b> <input id="eb_y" type="number" min="2026" max="2099" value="' + st.year + '" style="width:80px;padding:4px 6px"></label>' +
         '<label><b>봉투</b> <select id="eb_k" style="padding:4px 6px">' + EB_KINDS.map(function (x) { var n = (store[st.year + '|' + grp(x.k)] || []).length; return '<option value="' + x.k + '"' + (x.k === st.k ? ' selected' : '') + '>' + x.t + (n ? ' (' + n + ')' : '') + '</option>'; }).join('') + '</select></label>' +
         (kind.env === 'season' ? '<label><b>절기</b> <select id="eb_se" style="padding:4px 6px"><option value="">빈칸(절기명 손으로 적기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>' : '') +
-        '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button></div>' +
+        (named ? makeBtn : '') + '</div>' +
         (kind.env === 'monthly' ? help(kind.each ? '<b>선교헌금 · 차량헌금은 같은 개인 명단</b>을 씁니다. 부부도 한 분씩 한 줄이고, 한 곳에서 고치면 둘 다에 적용됩니다.' : '<b>십일조 · 건축헌금은 같은 부부 명단</b>을 씁니다. 한 곳에서 고치면 둘 다에 적용됩니다. 선교헌금 · 차량헌금은 개인 명단이 따로 있습니다.') : '')) +
-        // 이름을 모르는 봉투는 빈칸으로 뽑아 각자 적는다(2027-01-01 담임목사: "빈 봉투 인쇄할 수 있게 해봐")
-        card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>이름 없는 빈 봉투</b> <span>' + C.esc(kind.t) + '</span>' +
-          '<label><input id="eb_bn" type="number" min="1" max="300" value="' + st.blank + '" style="width:70px;padding:4px 6px"> 장</label>' +
-          '<button class="btn btn-solid" id="eb_blank">🖨 빈 봉투 인쇄</button><span class="fin-msg" id="eb_bmsg"></span></div>' +
-          help('명단이 없어도 됩니다. 이름 칸을 비워 인쇄하니 받은 분이 직접 적습니다. 글씨 색 · 거꾸로 · 위로 올리기는 아래에서 정한 대로 나옵니다.')) +
+        // 「십일조 · 건축 · 선교 · 차량 이것만 이름 들어가는 거고 나머지는 이름이 없어도 쭉 뽑을 수 있게」(2027-01-01 담임목사)
+        (named ? '' : card('<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>' + C.esc(kind.t) + '</b>' +
+          '<label>수량 <input id="eb_bn" type="number" min="1" max="300" value="' + st.blank + '" style="width:80px;padding:6px 8px;font-size:1.05rem"> 장</label>' +
+          '<button class="btn btn-solid" id="eb_blank">🖨 바로 인쇄</button><span class="fin-msg" id="eb_bmsg"></span></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">' + flipBox('eb_flip') + '</div>' +
+          help('이름 칸을 비운 봉투가 수량만큼 나옵니다. 받은 분이 직접 적습니다.' + (kind.env === 'baptism' || kind.env === 'special' || kind.env === 'ilcheon' ? ' 미리 인쇄할 ' + (kind.env === 'baptism' ? '헌금액' : kind.env === 'special' ? '목적 · 목표 금액 · 기간' : '기도제목 · 말씀') + '은 「헌금봉투 인쇄」에서 저장한 값을 씁니다(' + (kind.env === 'baptism' ? '저장한 것이 없으면 10,000원' : '저장한 것이 없으면 빈칸') + ').' : '')))) +
+        (kind.blank ? '' : (named ? '' : '<details id="eb_det"' + (st.open ? ' open' : '') + ' style="margin:10px 0"><summary style="cursor:pointer;padding:6px 2px;color:#565552">이름을 넣어 뽑아야 할 때만 여기를 여십시오' + (rows.length ? ' (저장된 명단 ' + rows.length + '줄)' : '') + '</summary><div style="margin:8px 0">' + makeBtn + '</div>') +
         card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
           '<input id="eb_find" list="eb_names" placeholder="교적에서 이름 찾아 추가" value="' + C.esc(st.find) + '" style="width:190px;padding:5px 8px"><datalist id="eb_names">' +
           all.map(function (m) { return '<option value="' + C.esc(m.name) + '">' + C.esc((m.role || '') + (m.head ? ' · ' + m.head + ' 가정' : '')) + '</option>'; }).join('') + '</datalist>' +
@@ -1142,7 +1147,7 @@
           '<button class="btn btn-line" id="eb_del" style="padding:5px 12px;color:#A33A2A">고른 줄 빼기' + (selN ? ' (' + selN + ')' : '') + '</button>' +
           '<button class="btn btn-line" id="eb_save" style="padding:5px 12px">💾 명단 저장' + (st.dirty ? ' *' : '') + '</button>' +
           '<span style="margin-left:auto;color:#898885;font-size:.88rem">' + rows.length + '줄 · 봉투 <b style="color:#111">' + sheets + '</b>장</span></div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px"><button class="btn btn-solid" id="eb_print">🖨 ' + (selN ? '고른 ' + selN + '줄 인쇄' : '전체 인쇄') + '</button>' + flipBox('eb_flip') + '<span class="fin-msg" id="eb_msg">' + C.esc(note || '') + '</span></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px"><button class="btn btn-solid" id="eb_print">🖨 ' + (selN ? '고른 ' + selN + '줄 인쇄' : '전체 인쇄') + '</button>' + (named ? flipBox('eb_flip') : '') + '<span class="fin-msg" id="eb_msg">' + C.esc(note || '') + '</span></div>' +
           (rows.length ? '<div id="eb_list" data-key="' + key() + '" style="overflow:auto;max-height:560px"><table class="fin-table"><thead><tr><th><input type="checkbox" id="eb_ck" style="width:auto"' + (selN === rows.length ? ' checked' : '') + '></th><th>번호</th><th>이름</th>' + (kind.pair ? '<th>배우자</th>' : '') + '<th>장수</th><th>교적 · QR</th></tr></thead><tbody>' +
             rows.map(function (r, i) {
               var p = ebReq(kind, r, st.year)._people;
@@ -1152,7 +1157,7 @@
                 (kind.pair ? '<td><input data-f="n2" data-i="' + i + '" value="' + C.esc(r.n2 || '') + '" maxlength="8" style="width:100px;padding:3px 6px"></td>' : '') +
                 '<td><input data-f="q" data-i="' + i + '" type="number" min="1" max="200" value="' + (r.q || 1) + '" style="width:66px;padding:3px 6px"></td><td>' + mark + '</td></tr>';
             }).join('') + '</tbody></table></div>' :
-            '<p style="margin:10px 0 0;color:#898885">' + (has ? '교적에서 맞는 분을 찾지 못했습니다. 위에서 이름을 찾아 추가하십시오(회비 명단은 교적의 직책 · 소속그룹을 보고 만듭니다).' : '아직 명단이 없습니다. 「교적에서 명단 만들기」를 누르십시오.') + '</p>'));
+            '<p style="margin:10px 0 0;color:#898885">' + (has ? '교적에서 맞는 분을 찾지 못했습니다. 위에서 이름을 찾아 추가하십시오(회비 명단은 교적의 직책 · 소속그룹을 보고 만듭니다).' : '아직 명단이 없습니다. 「교적에서 명단 만들기」를 누르십시오.') + '</p>')) + (named ? '' : '</details>'));
       wire();
       var nb = $(panel, '#eb_list'); if (nb) nb.scrollTop = top;
       var f = sel && $(panel, sel); if (f) f.focus({ preventScroll: true });
@@ -1165,6 +1170,11 @@
       var se = $(panel, '#eb_se'); if (se) se.onchange = function () { st.season = se.value; };
       $(panel, '#eb_y').onchange = function (e) { st.year = Number(e.target.value) || st.year; st.sel = {}; draw(); };
       $(panel, '#eb_k').onchange = function (e) { if (grp(e.target.value) !== grp(st.k)) st.sel = {}; st.k = e.target.value; draw(); };   // 같은 명단이면 체크도 그대로
+      var det = $(panel, '#eb_det'); if (det) det.ontoggle = function () { st.open = det.open; };
+      if (!kind.blank) wireList(kind);
+      if (kind.env !== 'monthly') wireBlank(kind);
+    }
+    function wireList(kind) {
       $(panel, '#eb_make').onclick = function () {
         if (list().length && !confirm('지금 명단' + (grp(st.k) === 'tithe' ? '(십일조 · 건축 공통)' : grp(st.k) === 'mission' ? '(선교 · 차량 공통)' : '') + '을 교적 내용으로 새로 바꿀까요? 고치거나 더한 줄은 없어집니다.')) return;
         set(ebFromRegistry(kind)); st.sel = {}; draw('교적에서 ' + list().length + '줄을 만들었습니다. 확인한 뒤 「명단 저장」을 누르십시오.');
@@ -1196,16 +1206,6 @@
           st.dirty = true; draw();
         };
       });
-      $(panel, '#eb_bn').oninput = function (e) { st.blank = Math.max(1, Math.min(300, Math.floor(Number(e.target.value)) || 1)); };
-      $(panel, '#eb_blank').onclick = function () {
-        var n = st.blank, m = $(panel, '#eb_bmsg');
-        function say(t, bad) { m.textContent = t; m.style.color = bad ? '#C62828' : ''; }
-        say('빈 봉투 ' + n + '장 만드는 중…');
-        erBuild([{ env: kind.env, org: kind.org == null ? null : kind.org, opts: kind.item ? { item: kind.item } : kind.env === 'season' ? { item: st.season } : {}, kind: 'single', name1: '', name2: null, qty: n, batch: st.year + '-01', _people: { a: null, b: null } }], kind.env).then(function (r) {
-          say('빈 봉투 ' + r.count + '장 — 인쇄 창이 열렸습니다.');
-          erPrint(kind.each ? r.html.replace(/이름\(배우자\)/g, '이름') : r.html);
-        }).catch(function (e) { say(e.message, true); });
-      };
       $(panel, '#eb_print').onclick = function () {
         var rows = list(), picked = rows.filter(function (r, i) { return st.sel[i]; });
         var go = (picked.length ? picked : rows).filter(function (r) { return r.n1; });
@@ -1216,6 +1216,18 @@
         erBuild(go.map(function (r) { var q = ebReq(kind, r, st.year); if (kind.env === 'season') q.opts = { item: st.season }; return q; }), kind.env).then(function (r) {
           msg('봉투 ' + r.count + '장 — 인쇄 창이 열렸습니다.'); erPrint(r.html);
         }).catch(function (e) { msg(e.message, true); });
+      };
+    }
+    function wireBlank(kind) {
+      $(panel, '#eb_bn').oninput = function (e) { st.blank = Math.max(1, Math.min(300, Math.floor(Number(e.target.value)) || 1)); };
+      $(panel, '#eb_blank').onclick = function () {
+        var n = st.blank, m = $(panel, '#eb_bmsg');
+        function say(t, bad) { m.textContent = t; m.style.color = bad ? '#C62828' : ''; }
+        say('봉투 ' + n + '장 만드는 중…');
+        erBuild([{ env: kind.env, org: kind.org == null ? null : kind.org, opts: kind.env === 'season' ? { item: st.season } : kind.env === 'ilcheon' ? envOpts().ic : {}, kind: 'single', name1: '', name2: null, qty: n, batch: st.year + '-01', _people: { a: null, b: null } }], kind.env).then(function (r) {
+          say('봉투 ' + r.count + '장 — 인쇄 창이 열렸습니다.');
+          erPrint(r.html);
+        }).catch(function (e) { say(e.message, true); });
       };
     }
     draw();

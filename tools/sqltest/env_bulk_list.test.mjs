@@ -90,6 +90,10 @@ b4 = await blank('h1', 'hoebi', 30);
 ok(b4.length === 30 && asked === 0 && b4[0].querySelector('.band').textContent.trim() === '권사회 회비', '권사회 회비 30장, 묻지 않고 바로');
 b4 = await blank('h0', 'hoebi', 2);
 ok(b4.length === 2 && b4[0].querySelector('.band').textContent.trim() === '회비', '모임 이름 없는 회비');
-b4 = await blank('car', 'monthly', 2);
-ok(b4.length === 2 && b4[0].querySelector('.title .it').textContent === '차량헌금' && !b4[0].querySelector('.stk-nm') && !/배우자/.test(b4[0].textContent), '차량헌금 빈 봉투 2장, 배우자 말 없음');
+for (const [k, env, title] of [['bap', 'baptism', '세례교인 의무금'], ['common', 'common', '감사헌금'], ['special', 'special', '특별헌금'], ['season', 'season', '절기헌금'], ['ilcheon', 'ilcheon', '일천번기도 봉헌'], ['h2', 'hoebi', '남전도회 회비'], ['h3', 'hoebi', '여전도회 회비'], ['ss', 'sschool', '주일학교 헌금']]) {
+  b4 = await blank(k, env, 4);
+  ok(b4.length === 4 && b4.every(x => x.querySelector('.band').textContent.trim() === title && [...x.querySelectorAll('.nb i, .who .boxes i')].every(c => !c.textContent)), title + ': 이름 없이 4장');
+}
+ok(asked === 0, '수량만 정하면 묻지 않고 나온다');
+for (const k of ['tithe', 'build', 'mission', 'car']) { pick(k); ok(!P.querySelector('#eb_blank') && P.querySelector('#eb_list') && P.querySelector('#eb_flip'), k + ': 이름 명단으로 인쇄'); }
 console.log(fail ? 'FAIL ' + fail : '모두 통과'); process.exit(fail ? 1 : 0);
