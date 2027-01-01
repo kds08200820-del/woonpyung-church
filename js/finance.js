@@ -1,7 +1,7 @@
 /* finance.js — 재정관리(오직 스타일): 전표입력·장부관리·결산보고서·예산
  * 콘솔: [finance.js] v20260701di
  */
-console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마감·주간 재정보고)');
+console.log('[finance.js] v20270101rcp1 (회계 기수 공유·자동 이월·마감·주간 재정보고)');
 
 (function () {
   var root = document.getElementById('finRoot');
@@ -2154,7 +2154,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   function taxReqHTML(reqs) {
     if (!reqs.length) return '';
     var rows = reqs.map(function (q) {
-      return { q: q, t: taxReqSum(q), rc: (M.receipts || []).filter(function (r) { return r.status === 'issued' && r.fy === q.fy && q.key && ((r.includedKeys && r.includedKeys.length) ? r.includedKeys : [r.key]).indexOf(q.key) >= 0; })[0] };
+      // 신청한 뒤에 발급한 것만 그 신청의 발급으로 본다. 신청 전에 발급한 것(old)은 알려만 주고 단추는 그대로 둔다(2027-01-01 담임목사) — 서버의 request_alerts() 와 같은 기준
+      var all = (M.receipts || []).filter(function (r) { return r.status === 'issued' && r.fy === q.fy && q.key && ((r.includedKeys && r.includedKeys.length) ? r.includedKeys : [r.key]).indexOf(q.key) >= 0; });
+      var rc = all.filter(function (r) { return new Date(r.issuedAt) >= new Date(q.at); })[0];
+      return { q: q, t: taxReqSum(q), rc: rc, old: rc ? null : all[all.length - 1] };
     }).sort(function (a, b) { return (a.rc ? 1 : 0) - (b.rc ? 1 : 0); });
     var wait = rows.filter(function (x) { return !x.rc; }).length;
     return '<div class="fin-card" id="rcp_reqs" style="margin-bottom:14px"><b>기부금영수증 신청 (' + reqs.length + '건 · 발급할 신청 ' + wait + '건)</b>' +
@@ -2164,7 +2167,7 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
           : q.scope === 'family' && !x.t.family ? '고른 가족을 교적의 같은 세대에서 찾지 못해 합산할 수 없습니다' : '';
         return '<tr><td>' + esc(fmtD(q.at)) + '</td><td><b>' + esc(q.name) + '</b>' + (warn ? '<div style="font-size:.78rem;color:#A33A2A;white-space:normal;max-width:260px">' + warn + '</div>' : '') + '</td><td>' + esc(q.birth) + '</td><td>' + q.fy + '년</td>' +
           '<td>' + (q.scope === 'family' ? '가족 합산' + ((q.family || []).length ? ' (' + esc(q.family.map(function (m) { return m.name; }).join(' · ')) + ')' : '') : q.scope === 'self' ? '나' : '고르지 않음') + '</td><td class="num"><b>' + won(x.t.total) + '</b> <span style="color:#898885">' + x.t.count + '건</span></td>' +
-          '<td style="white-space:nowrap">' + (x.rc ? '<span class="rcp-badge ok">✓ 발급완료 · ' + esc(x.rc.no) + '</span>' + (x.rc.key === q.key ? mailBtn(x.rc, q.email) : '') : x.t.total ? '<button class="btn btn-solid" data-req="' + q.id + '" style="padding:4px 12px;font-size:.8rem">출력 · 메일</button>' : '<span style="color:#898885;font-size:.84rem">' + (q.key ? q.fy + '년 헌금 내역 없음' : '-') + '</span>') + '</td></tr>';
+          '<td style="white-space:nowrap">' + (x.rc ? '<span class="rcp-badge ok">✓ 발급완료 · ' + esc(x.rc.no) + '</span>' + (x.rc.key === q.key ? mailBtn(x.rc, q.email) : '') : x.t.total ? '<button class="btn btn-solid" data-req="' + q.id + '" style="padding:4px 12px;font-size:.8rem">출력 · 메일</button>' + (x.old ? '<div style="font-size:.76rem;color:#898885">신청 전 발급 ' + esc(x.old.no) + ' (' + esc(ymdOf(new Date(x.old.issuedAt))) + ')</div>' : '') : '<span style="color:#898885;font-size:.84rem">' + (q.key ? q.fy + '년 헌금 내역 없음' : '-') + '</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
 
@@ -2227,7 +2230,8 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       var cov = coveredMap();
       var msg = ov.querySelector('#rc_msg');
       var dup = g.family.filter(function (m) { return cov[m.key]; }).map(function (m) { return m.name; });
-      if (dup.length) msg.textContent = '⚠ ' + dup.join(' · ') + ' 님에게 이미 발급된 영수증이 있습니다. 합산 발급 시 중복될 수 있습니다.';
+      if (cov[member.key]) msg.textContent = '⚠ ' + member.name + ' 님에게 ' + M.ry + '년 영수증(' + cov[member.key].no + ')이 이미 발급되어 있습니다. 새로 발급하면 두 장이 모두 유효하니, 앞의 것은 발급대장에서 취소해 주세요.';
+      else if (dup.length) msg.textContent = '⚠ ' + dup.join(' · ') + ' 님에게 이미 발급된 영수증이 있습니다. 합산 발급 시 중복될 수 있습니다.';
       else if (!orgInfo().bizno) msg.textContent = '⚠ 설정에서 발급기관 고유번호를 먼저 입력하세요.';
       else msg.textContent = '';
     }
@@ -2250,13 +2254,16 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
       var btnP = ov.querySelector('#rc_print'), btnD = ov.querySelector('#rc_pdf'), btnM = ov.querySelector('#rc_mail');
       function lock(on) { btnP.disabled = btnD.disabled = btnM.disabled = on; }
       if (method === 'mail') { issueMail(rec, g, lock); return; }
+      // 인쇄 창을 먼저 연다 — 창이 막혔는데 발급완료로만 남는 일이 없게(2027-01-01)
+      var w = openPrintWin();
+      if (!w) { ov.querySelector('#rc_msg').style.color = '#A33A2A'; ov.querySelector('#rc_msg').textContent = '인쇄 창이 막혀 발급하지 않았습니다. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.'; return; }
       lock(true); ov.querySelector('#rc_msg').style.color = '#898885'; ov.querySelector('#rc_msg').textContent = '발급 기록 중…';
       WPF.call('addReceipt', { receipt: rec }).then(function (res) {
         if (res && res.receipt && res.receipt.no) rec.no = res.receipt.no;   // 번호는 DB 가 매긴 것으로(2026-11-25 — 동시에 발급해도 겹치지 않게)
-        printReceipt(rec, orgInfo(), g.rows);
+        writePrintWin(w, receiptHTML(rec, orgInfo(), g.rows));
         M._rc = false;
         ensureReceipts().then(function () { close(); if (after) after(); });
-      }).catch(function (e) { lock(false); ov.querySelector('#rc_msg').style.color = '#A33A2A'; ov.querySelector('#rc_msg').textContent = '발급 실패: ' + e.message; });
+      }).catch(function (e) { w.close(); lock(false); ov.querySelector('#rc_msg').style.color = '#A33A2A'; ov.querySelector('#rc_msg').textContent = '발급 실패: ' + e.message; });
     }
     ov.querySelector('#rc_print').onclick = function () { issue('print'); };
     ov.querySelector('#rc_pdf').onclick = function () { issue('pdf'); };
@@ -2287,10 +2294,10 @@ console.log('[finance.js] v20261124wk1 (회계 기수 공유·자동 이월·마
   }
 
   // 공식 기부금영수증 인쇄 (별지 제45호의2서식)
-  function printReceipt(rec, org, rows) {
+  function openPrintWin() {
     var w = window.open('', '_blank', 'width=900,height=940');
-    if (!w) { alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.'); return; }
-    writePrintWin(w, receiptHTML(rec, org, rows));
+    if (w) try { w.document.write('<p style="font-family:sans-serif;padding:24px">영수증을 만드는 중입니다…</p>'); w.document.close(); } catch (e) { }
+    return w;
   }
   // 뒷장 붙임: 올려 둔 것만 정해진 차례로 번호를 매긴다.
   //  양면 인쇄(2026-12-24 담임목사): 법인설립허가서(총회 표지)는 낱장 — 새 종이 앞면에서 시작하고 뒷면은 비운다.
