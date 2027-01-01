@@ -1,4 +1,4 @@
-// 연말 봉투 일괄 제작(2027-01-01): 십일조 · 건축 = 부부 명단, 선교 = 개인 명단 — 가짜 자료만(PGlite · jsdom)
+// 연말 봉투 일괄 제작(2027-01-01): 십일조 · 건축 = 부부 명단, 선교 · 차량 = 개인 명단 — 가짜 자료만(PGlite · jsdom)
 //   node tools/sqltest/env_bulk_list.test.mjs <저장소 경로>
 import { PGlite } from '@electric-sql/pglite'; import { JSDOM } from 'jsdom'; import fs from 'fs';
 const ROOT = process.argv[2];
@@ -49,4 +49,22 @@ ok(names('n1').join() === '가짜남,가짜녀,가짜홀' && names('n2').length 
 P.querySelector('#eb_save').onclick(); await tick();
 const ks = Object.keys(saved), y = ks[0].split('|')[0];
 ok(ks.sort().join() === [y + '|mission', y + '|tithe'].join() && String(saved[y + '|mission'][1].id) === '2', '저장: 두 명단 · 배우자 번호');
+// ── 3) 차량헌금(2027-01-01): 선교헌금과 같은 명단 · 차량헌금 봉투로 한 분씩 인쇄
+pick('car'); ok(names('n1').join() === '가짜남,가짜녀,가짜홀' && names('n2').length === 0, '차량: 선교헌금과 같은 명단');
+const tpl = fs.readFileSync(ROOT + '/data/envelopes/monthly.html', 'utf8');
+w.FinSticker._t.payload = () => Promise.resolve('X');
+w.qrcode = () => ({ addData() { }, make() { }, createSvgTag: () => '<svg></svg>' });
+const print = async html => {
+  w.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve(html) });
+  P.querySelector('#eb_print').onclick(); await tick(200);
+  const f = w.document.getElementById('er_printframe');
+  return f ? [...new w.DOMParser().parseFromString(f.srcdoc, 'text/html').querySelectorAll('.sheet')].map(x => x.querySelector('.title .it').textContent + ':' + [...x.querySelectorAll('.stk-nm div')].map(y => y.textContent).join('+')) : [];
+};
+ok((await print(tpl.split('차량헌금</span>').join('없는항목</span>'))).length === 0 && /새로고침/.test(P.querySelector('#eb_msg').textContent), '차량 시안이 없으면 다른 봉투로 찍지 않는다');
+w.eval(fs.readFileSync(ROOT + '/js/finance-reports.js', 'utf8'));   // 화면을 새로 연 것처럼
+w.FinReports.render('envbulk', P, Object.assign({}, ctx, { M: Object.assign({}, ctx.M, { settings: { fin_env_bulk: JSON.stringify(saved) } }) }));
+pick('car');
+ok((await print(tpl)).join() === '차량헌금:가짜남,차량헌금:가짜녀,차량헌금:가짜홀', '차량 봉투 석 장, 봉투마다 한 분');
+pick('tithe');
+ok((await print(tpl)).join() === '십일조:가짜남+가짜녀,십일조:가짜홀', '십일조는 그대로 부부 한 장');
 console.log(fail ? 'FAIL ' + fail : '모두 통과'); process.exit(fail ? 1 : 0);

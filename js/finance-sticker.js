@@ -1,7 +1,7 @@
 /* finance-sticker.js — 재정관리 ▸ 인쇄 ▸ 성도 QR 라벨인쇄(봉투 스티커) (2026-12-06)
    담임목사: "qr 과 이름을 한 장의 스티커에서 발급을 하려 합니다. 스티커는 a4 용지에 24장 있고, 개별 사이즈는 65*34 입니다.
              이름(배우자) / qr 코드가 이 스티커 한 장에 들어가는 것입니다."
-   · 월정 헌금봉투(십일조 · 건축헌금 · 선교헌금 — 1년용)의 「이름 · QR 스티커 붙이는 곳」(67×36mm)에 붙인다.
+   · 월정 헌금봉투(십일조 · 건축헌금 · 선교헌금 · 차량헌금 — 1년용)의 「이름 · QR 스티커 붙이는 곳」(67×36mm)에 붙인다.
    · 스티커 한 장: 왼쪽 「이름 (배우자)」, 오른쪽 QR. A4 라벨지 3줄 × 8칸 = 24장, 한 장 65×34mm.
    · QR 안에는 교적 열쇠(이름|생년월일)를 그대로 넣지 않는다 — 생년월일이 봉투에 드러나지 않도록
      SHA-256('wpc|' + 열쇠) 앞 12자리만 넣는다(「WPC1:본인.배우자」). 스캔할 때 교적 전체를 같은 방법으로 바꿔 맞춘다.
@@ -120,7 +120,7 @@ window.FinSticker = (function () {
     var accs = (C.M.accounts || []).filter(function (a) { return String(a['구분']) === '수입'; }).map(function (a) { return a['계정명']; });
     panel.innerHTML =
       '<div class="fin-card"><h3 style="margin:0 0 6px">성도 QR 라벨인쇄 — 봉투 스티커 이름(배우자) · QR</h3>' +
-      '<p style="margin:0 0 10px;font-size:.88rem;color:#565552;line-height:1.7">월정 헌금봉투(십일조 · 건축헌금 · 선교헌금)의 「이름 · QR 스티커 붙이는 곳」에 붙일 스티커를 뽑습니다. ' +
+      '<p style="margin:0 0 10px;font-size:.88rem;color:#565552;line-height:1.7">월정 헌금봉투(십일조 · 건축헌금 · 선교헌금 · 차량헌금)의 「이름 · QR 스티커 붙이는 곳」에 붙일 스티커를 뽑습니다. ' +
       'A4 라벨지 24칸(한 칸 65×34mm)에 맞춰 인쇄합니다. 봉투 스캔 입력에서 이 QR 로 이름 · 배우자를 정확히 맞춥니다.<br>' +
       '<span style="color:#898885">QR 에는 생년월일 같은 교적 내용이 들어가지 않습니다(알아볼 수 없는 번호만).</span></p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:.88rem">' +
