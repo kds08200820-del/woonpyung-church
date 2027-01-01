@@ -298,6 +298,10 @@ window.WPF = (function () {
         return rpc('set_broadcast', { p_uid: params.targetUid, p_on: !!params.on });
       case 'setWorshipRole':   // 반주자(accompany)·목회자(pastor) — 20261009_1900_worship_roles.sql
         return rpc('set_worship_role', { p_uid: params.targetUid, p_role: params.role, p_on: !!params.on });
+      case 'printRoomAccess':   // 인쇄실 권한(담임목사만 줌) — 20270101_2100_print_room_members.sql
+        return rpc('print_room_access');
+      case 'setPrintRoom':
+        return rpc('set_print_room', { p_uid: params.targetUid, p_on: !!params.on });
       case 'getSettings':
         return rest('GET', 'app_settings?select=key,value,updated_at&limit=2000').then(function (rows) {
           var s = {}, at = {}; (rows || []).forEach(function (r) { s[r.key] = r.value; at[r.key] = r.updated_at || null; }); return { ok: true, settings: s, at: at };

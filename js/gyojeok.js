@@ -8,7 +8,7 @@
  *  비어 있어 아무것도 안 열린다). 그래서 화면 안에서는 항상 rid(=교적ID,
  *  없으면 불러온 순번)로 사람을 찾는다.
  */
-console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · 식탁교제 담당 · 재정부장 · 교사 · 오직 교적처럼: 홈 · 성도관리 · 출석 · 심방 · 가족관계 · 가계도 · 권한 관리)');
+console.log('[gyojeok.js] v20270101pr2 (권한 관리에 인쇄실 · 성가곡 선정 · 식탁교제 담당 · 재정부장 · 교사 · 오직 교적처럼: 홈 · 성도관리 · 출석 · 심방 · 가족관계 · 가계도 · 권한 관리)');
 
 (function () {
   var root = document.getElementById('gjRoot');
@@ -20,7 +20,7 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
   function fmtPhone(p) { p = String(p == null ? '' : p).replace(/[^0-9]/g, ''); if (!p) return ''; if (p.length === 10 && p.charAt(0) !== '0') p = '0' + p; if (p.length === 11) return p.slice(0, 3) + '-' + p.slice(3, 7) + '-' + p.slice(7); if (p.length === 10) return p.slice(0, 3) + '-' + p.slice(3, 6) + '-' + p.slice(6); return p; }
   function msgCard(t, x) { return '<div class="fin-card" style="text-align:center;padding:40px 18px;"><h3 style="margin:0 0 8px;color:var(--accent,#111111);">' + esc(t) + '</h3><p style="color:var(--ink-soft,#898885);">' + esc(x) + '</p></div>'; }
   function loading(el) { el.innerHTML = '<p class="qt-loading">불러오는 중…</p>'; }
-  var ROLES = [{ k: 'isAdmin', label: '관리자' }, { k: 'canFinance', label: '재정권한' }, { k: 'canBroadcast', label: '방송실 관리자' }, { k: 'canPastor', label: '목회자', role: 'pastor' }, { k: 'canAccompany', label: '반주자', role: 'accompany' }, { k: 'canTeach', label: '교사', role: 'teacher' }, { k: 'canSession', label: '당회원', role: 'session' }, { k: 'canPetition', label: '재정 청원', role: 'petition' }, { k: 'canTreasurer', label: '재정부장', role: 'treasurer' }, { k: 'canFellowship', label: '식탁교제 담당', role: 'fellowship' }, { k: 'canAnthem', label: '성가곡 선정', role: 'anthem' }, { k: 'canChoir', label: '성가대원', role: 'choir' }];   /* 성가대원(2026-12-24): 나의 봉사에서 그 주 성가곡 악보 · 듣기 · 이전 곡을 봄 — 20261224_1200 */   /* 성가곡 선정(2026-12-24): 나의 봉사에서 주일 성가곡을 정함 — 20261224_1100. 반주곡 변경은 「반주자」 */   /* 식탁교제 담당(2026-12-24): 식탁교제 날짜 · 신청서 · 종이 신청 — 20261224_1000 */   /* 재정부장(2026-12-13): 지급 완료 뒤 송금 안내를 대시보드에서 받음 — 20261213_1300 */   /* 교사(2026-12-12): 교사자료실 · 주일학교 관리 — 20261212_2125 */
+  var ROLES = [{ k: 'isAdmin', label: '관리자' }, { k: 'canFinance', label: '재정권한' }, { k: 'canBroadcast', label: '방송실 관리자' }, { k: 'canPastor', label: '목회자', role: 'pastor' }, { k: 'canAccompany', label: '반주자', role: 'accompany' }, { k: 'canTeach', label: '교사', role: 'teacher' }, { k: 'canSession', label: '당회원', role: 'session' }, { k: 'canPetition', label: '재정 청원', role: 'petition' }, { k: 'canTreasurer', label: '재정부장', role: 'treasurer' }, { k: 'canFellowship', label: '식탁교제 담당', role: 'fellowship' }, { k: 'canAnthem', label: '성가곡 선정', role: 'anthem' }, { k: 'canChoir', label: '성가대원', role: 'choir' }, { k: 'canPrint', label: '인쇄실', call: 'setPrintRoom' }];   /* 인쇄실(2027-01-01): 자료실 인쇄실 보기 · 인쇄. 담임목사에게만 이 권한이 보인다 — 20270101_2100 */   /* 성가대원(2026-12-24): 나의 봉사에서 그 주 성가곡 악보 · 듣기 · 이전 곡을 봄 — 20261224_1200 */   /* 성가곡 선정(2026-12-24): 나의 봉사에서 주일 성가곡을 정함 — 20261224_1100. 반주곡 변경은 「반주자」 */   /* 식탁교제 담당(2026-12-24): 식탁교제 날짜 · 신청서 · 종이 신청 — 20261224_1000 */   /* 재정부장(2026-12-13): 지급 완료 뒤 송금 안내를 대시보드에서 받음 — 20261213_1300 */   /* 교사(2026-12-12): 교사자료실 · 주일학교 관리 — 20261212_2125 */
   var SS_TEACHER = ['교사', '부장', '서기'];   /* 교적의 주일학교 직분이 이것이면 권한 없이도 교사(is_ss_teacher) */   /* 재정 청원(2026-11-24): 예산 계정으로 온라인 청원 — 20261124_0800 */   /* 당회원(2026-11-21): 회의자료실 당회록 열람 — 20261121_1500 */
   function stPill(st) { return '<span class="fin-pill ' + (st === '정회원' ? 'in' : 'out') + '">' + (st === '정회원' ? '정회원' : '준회원') + '</span>'; }
   // 화면 안에서 사람을 가리키는 열쇠(파일 머리말 참고). 교적ID가 있으면 그것, 없으면 순번.
@@ -58,10 +58,12 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
   /* ── 권한 관리: 정/준회원·교적연결 + 관리자/재정권한 ── */
   function renderAccess(panel) {
     loading(panel);
-    Promise.all([WPF.call('listAccess'), WPF.call('listGyojeok')]).then(function (res) {
+    Promise.all([WPF.call('listAccess'), WPF.call('listGyojeok'), WPF.call('printRoomAccess').catch(function () { return null; })]).then(function (res) {
+      var pr = res[2] && res[2].owner ? res[2] : null;   // 인쇄실 주인일 때만 「인쇄실」 권한을 보인다(주인 자신은 늘 들어가므로 뺀다)
+      if (pr) (res[0].users || []).forEach(function (u) { if (u.uid !== pr.me) u.canPrint = pr.uids.indexOf(u.uid) >= 0; });
       var users = (res[0].users || []).sort(function (a, b) { return (b.isAdmin - a.isAdmin) || (b.canFinance - a.canFinance) || String(a.name).localeCompare(String(b.name), 'ko'); });
       var gj = tagRids((res[1].members || []).filter(function (m) { return m['이름']; }));
-      panel.innerHTML = '<div id="gjNew"></div><div id="gjReq"></div><div id="gjBulk"></div><div class="fin-card"><p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">홈페이지에 가입한 회원입니다. <b>회원</b> 칸에서 정/준회원을 바꿀 수 있고, <b>정회원</b>으로 바꾸면 교적과 연결됩니다(헌금조회·가정합산 연동). <b>권한</b> 칸에서 ‘+ 권한 추가’로 하나씩 줄 수 있고 여러 개를 함께 가질 수 있습니다(뺄 때는 ×). <b>관리자</b>는 교적관리·전체 기능, <b>재정권한</b>은 재정관리, <b>방송실 관리자</b>는 첫 화면의 예배 전 카운트를 전체 화면으로 띄웁니다. <b>목회자</b>는 오늘의 예배에서 설교 매니저에 적은 기도문(목회 기도·설교 전 기도·헌금 기도·축도)을, <b>반주자</b>는 반주용 악보(기도송·헌금송·폐회송)를 함께 봅니다. 다른 성도에게는 보이지 않습니다. <b>교사</b>는 자료실의 교사자료실(주일학교 · 중고등부)과 주일학교 현황 · 달란트를 봅니다. 교적의 주일학교 직분이 교사 · 부장 · 서기인 분은 따로 주지 않아도 교사이며 <b>교사(교적)</b>으로 보입니다. <b>재정부장</b>은 재정관리에서 「지급 완료로 적기」를 누른 결의서 줄의 받는 사람 · 금액 · 계좌를 대시보드에서 받아 토스로 보내고 「송금 완료」로 적습니다.</p>' +
+      panel.innerHTML = '<div id="gjNew"></div><div id="gjReq"></div><div id="gjBulk"></div><div class="fin-card"><p style="color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">홈페이지에 가입한 회원입니다. <b>회원</b> 칸에서 정/준회원을 바꿀 수 있고, <b>정회원</b>으로 바꾸면 교적과 연결됩니다(헌금조회·가정합산 연동). <b>권한</b> 칸에서 ‘+ 권한 추가’로 하나씩 줄 수 있고 여러 개를 함께 가질 수 있습니다(뺄 때는 ×). <b>관리자</b>는 교적관리·전체 기능, <b>재정권한</b>은 재정관리, <b>방송실 관리자</b>는 첫 화면의 예배 전 카운트를 전체 화면으로 띄웁니다. <b>목회자</b>는 오늘의 예배에서 설교 매니저에 적은 기도문(목회 기도·설교 전 기도·헌금 기도·축도)을, <b>반주자</b>는 반주용 악보(기도송·헌금송·폐회송)를 함께 봅니다. 다른 성도에게는 보이지 않습니다. <b>교사</b>는 자료실의 교사자료실(주일학교 · 중고등부)과 주일학교 현황 · 달란트를 봅니다. 교적의 주일학교 직분이 교사 · 부장 · 서기인 분은 따로 주지 않아도 교사이며 <b>교사(교적)</b>으로 보입니다. <b>재정부장</b>은 재정관리에서 「지급 완료로 적기」를 누른 결의서 줄의 받는 사람 · 금액 · 계좌를 대시보드에서 받아 토스로 보내고 「송금 완료」로 적습니다.' + (pr ? ' <b>인쇄실</b>은 자료실 인쇄실의 교재 · 기도문을 보고 인쇄합니다(올리기 · 삭제는 안 됨).' : '') + '</p>' +
         '<div style="overflow:auto"><table class="fin-table"><thead><tr><th>이름</th><th>이메일</th><th>회원</th><th>권한</th></tr></thead><tbody>' +
         users.map(function (u) {
           return '<tr data-uid="' + esc(u.uid) + '"><td><b>' + esc(u.name || '(이름없음)') + '</b></td><td style="color:var(--ink-soft)">' + esc(u.email) + '</td>' +
@@ -83,7 +85,7 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
         var sel = tr.querySelector('.ck-status'), rc = tr.querySelector('.gj-roles');
         var prevStatus = u.status === '정회원' ? '정회원' : '준회원';
         /* 권한: 가진 것은 배지(× 로 빼기), 아직 없는 것은 '+ 권한 추가' 선택 상자 — 하나 주면 남은 것으로 다시 선택 상자가 나온다 */
-        function roles() { return ROLES.filter(function (r) { return !((r.k === 'canBroadcast' || r.role) && u[r.k] === undefined); }); }   /* 방송실·목회자·반주자: SQL 실행 전이면 목록에서 뺀다 */
+        function roles() { return ROLES.filter(function (r) { return !((r.k === 'canBroadcast' || r.role || r.call) && u[r.k] === undefined); }); }   /* 방송실·목회자·반주자: SQL 실행 전이면 목록에서 뺀다 */
         function drawRoles() {
           /* 교적 직분으로 이미 교사인 분: 뺄 수 없는 「교사(교적)」 표시를 앞에 두고, 「교사」는 따로 권하지 않는다 */
           var ssT = SS_TEACHER.indexOf(u.ssRole) >= 0;
@@ -96,7 +98,7 @@ console.log('[gyojeok.js] v20261226kin1 (권한 관리에 성가곡 선정 · �
           var r = ROLES.filter(function (x) { return x.k === k; })[0];
           msg.style.color = 'var(--ink-soft)'; msg.textContent = '저장 중…';
           var body = { targetUid: uid }, call;
-          if (k === 'canBroadcast') { body.on = val; call = 'setBroadcast'; } else if (r.role) { body.role = r.role; body.on = val; call = 'setWorshipRole'; } else { body[k] = val; call = 'setAccess'; }
+          if (k === 'canBroadcast') { body.on = val; call = 'setBroadcast'; } else if (r.call) { body.on = val; call = r.call; } else if (r.role) { body.role = r.role; body.on = val; call = 'setWorshipRole'; } else { body[k] = val; call = 'setAccess'; }
           WPF.call(call, body).then(assertOk).then(function () { u[k] = val; drawRoles(); flash(true, '✓ ' + (u.name || '') + ' · ' + r.label + ' ' + (val ? '부여' : '해제') + '됨'); })
             .catch(function (e) { drawRoles(); flash(false, '오류: ' + e.message); });
         }

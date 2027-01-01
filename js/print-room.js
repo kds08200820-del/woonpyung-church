@@ -1,7 +1,8 @@
 /* ============================================================
    운평장로교회 — 자료실 > 인쇄실 (2027-01-01 담임목사 지시)
-   - 담임목사 한 분만 본다. 다른 분께는 칸 자체가 보이지 않는다. 막는 것은 서버(RLS · 저장소 정책)가 한다
-     — supabase/20270101_1900_print_room.sql (rpc print_room_is_owner · 표 print_docs · 비공개 버킷 print-room)
+   - 담임목사(주인: 올리기 · 지우기까지)와 권한 관리에서 「인쇄실」을 받은 분(보기 · 인쇄 · 복사 · 내려받기)만 본다.
+     다른 분께는 칸 자체가 보이지 않는다. 막는 것은 서버(RLS · 저장소 정책)가 한다
+     — supabase/20270101_1900_print_room.sql · 20270101_2100_print_room_members.sql (rpc print_room_access · 표 print_docs · 비공개 버킷 print-room)
    - 날짜별로 중고등부 교재 · 기도문 · 찬송 · 기타.
    - 글(txt): 복사 · 인쇄 · 내려받기.  PDF: 바로 인쇄.
      Word 는 브라우저가 인쇄하지 못한다 → 이름이 같은 PDF 를 함께 올리면 한 줄로 묶어 [인쇄]는 PDF 로, [Word]는 내려받기로 한다.
@@ -116,7 +117,7 @@
   }
 
   // ── 그리기 ──
-  let rows = [], openDays = null;
+  let rows = [], openDays = null, owner = false;
   // 이름이 같은 Word · PDF 는 한 줄로 묶는다
   function pack(list) {
     const m = new Map();
@@ -132,7 +133,7 @@
       + (main ? b("print", main, "인쇄", "main") : "")
       + (text ? b("copy", text, "복사") : "")
       + files.map((r) => b("dl", r, { docx: "Word", doc: "Word", pdf: "PDF", txt: "txt", hwp: "한글", hwpx: "한글", pptx: "PPT" }[extOf(r.file_name)] || "내려받기")).join("")
-      + `<button type="button" class="pr-b del" data-act="del" data-ids="${files.map((r) => r.id).join(",")}">삭제</button></span></div>`;
+      + (owner ? `<button type="button" class="pr-b del" data-act="del" data-ids="${files.map((r) => r.id).join(",")}">삭제</button>` : "") + "</span></div>";
   }
   function renderList() {
     const days = [...new Set(rows.map((r) => r.service_date))].sort().reverse();
@@ -211,28 +212,37 @@
     renderList();
   }
   function frameHTML() {
+    const days = '<div class="pr-days"><p class="qt-loading">불러오는 중…</p></div>';
+    if (!owner) return days;
     return `<div class="pr-up"><div class="pr-up-row">
         <label>쓰는 날<input type="date" class="pr-date" value="${nextSunday()}" /></label>
         <label>종류<select class="pr-section"><option value="">파일 이름으로 자동</option>${SECTIONS.map(([id, l]) => `<option value="${id}">${l}</option>`).join("")}</select></label>
         <button type="button" class="btn btn-solid pr-pick">파일 올리기</button><input type="file" class="pr-files" multiple hidden />
       </div>
       <p class="pr-hint">파일을 이 칸에 끌어다 놓아도 됩니다. Word와 이름이 같은 PDF를 함께 올리면 바로 인쇄할 수 있습니다.</p>
-      <p class="pr-msg" aria-live="polite"></p></div><div class="pr-days"><p class="qt-loading">불러오는 중…</p></div>`;
+      <p class="pr-msg" aria-live="polite"></p></div>` + days;
   }
   async function start() {
     const s = session(); if (!s || !s.user) return;
-    try { if ((await api("/rest/v1/rpc/print_room_is_owner", { method: "POST", headers: JSONH, body: "{}" })) !== true) return; } catch (e) { return; }
+    try {
+      const a = await api("/rest/v1/rpc/print_room_access", { method: "POST", headers: JSONH, body: "{}" });
+      if (!a || a.read !== true) return;
+      owner = a.owner === true;
+    } catch (e) { return; }
     el.innerHTML = frameHTML(); sec.hidden = false;
     if (location.hash === "#print") sec.scrollIntoView();
+    el.querySelector(".pr-days").addEventListener("click", onAct);
+    if (owner) wireUpload();
+    try { await reload(); } catch (e) { el.querySelector(".pr-days").innerHTML = `<p class="qt-loading">불러오기 오류: ${esc(e.message)}</p>`; }
+  }
+  function wireUpload() {
     const up = el.querySelector(".pr-up"), inp = el.querySelector(".pr-files");
     el.querySelector(".pr-pick").addEventListener("click", () => inp.click());
     inp.addEventListener("change", async () => { const l = [...inp.files]; inp.value = ""; await upload(l); });
     ["dragenter", "dragover"].forEach((ev) => up.addEventListener(ev, (e) => { e.preventDefault(); up.classList.add("drag"); }));
     up.addEventListener("dragleave", (e) => { if (!up.contains(e.relatedTarget)) up.classList.remove("drag"); });
     up.addEventListener("drop", (e) => { e.preventDefault(); up.classList.remove("drag"); upload(e.dataTransfer.files); });
-    el.querySelector(".pr-days").addEventListener("click", onAct);
-    try { await reload(); } catch (e) { el.querySelector(".pr-days").innerHTML = `<p class="qt-loading">불러오기 오류: ${esc(e.message)}</p>`; }
   }
   start();
-  console.log("[print-room.js] v20270101pr1");
+  console.log("[print-room.js] v20270101pr2");
 })();

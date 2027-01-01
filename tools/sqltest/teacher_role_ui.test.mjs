@@ -62,6 +62,16 @@ const pills = (tr) => Array.from(tr.querySelectorAll('.fin-pill.role')).map(p =>
   ok(c && c[1].role === 'fellowship' && c[1].on === true && pills(r1).includes('식탁교제 담당'), '식탁교제 담당을 고르면 role fellowship · 배지가 생김');
   ok(!opts(row(await open(NEW_USERS), 'u1')).includes('식탁교제 담당'), 'SQL 실행 전에는 목록에 없음');
 }
+{ // (가-2-2) 인쇄실(2027-01-01): 주인에게만 보이고 setPrintRoom 으로 간다
+  const w = await open(NEW_USERS, { printRoomAccess: { owner: true, read: true, me: 'u5', uids: ['u2'] }, setPrintRoom: { ok: true } }); const r1 = row(w, 'u1'), r2 = row(w, 'u2');
+  ok(opts(r1).includes('인쇄실') && pills(r2).includes('인쇄실') && !opts(row(w, 'u5')).includes('인쇄실'), '주인: 인쇄실을 줄 수 있고, 받은 분은 배지, 주인 자신에게는 없음');
+  const sel = r1.querySelector('.role-add'); sel.value = 'canPrint'; sel.dispatchEvent(new w.Event('change', { bubbles: true })); await wait(4);
+  r2.querySelector('.fin-pill.role[data-k="canPrint"] .role-x').click(); await wait(4);
+  const c = w.__calls.filter(x => x[0] === 'setPrintRoom').map(x => x[1].targetUid + x[1].on).join();
+  ok(c === 'u1true,u2false' && pills(r1).includes('인쇄실') && !pills(r2).includes('인쇄실'), '주기 · 빼기: ' + c);
+  const w2 = await open(NEW_USERS, { printRoomAccess: { owner: false, read: false, me: 'u9', uids: [] } });
+  ok(!opts(row(w2, 'u1')).includes('인쇄실') && !opts(row(await open(NEW_USERS), 'u1')).includes('인쇄실'), '다른 관리자 · SQL 전: 인쇄실이 안 보임');
+}
 { // (가-3) 명단으로 권한 주기(2026-12-24, 성가대원)
   const U = NEW_USERS.map(u => ({ ...u, canChoir: u.uid === 'u2' })); U.push({ ...U[4], uid: 'u6' });
   const w = await open(U), $ = s => w.document.querySelector(s), names = $('#gbNames');
