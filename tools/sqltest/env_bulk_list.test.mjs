@@ -58,8 +58,12 @@ const members = [{ id: 1, name: '가짜남', key: 'a', rel: '신앙세대주', h
   { id: 3, name: '가짜홀', key: 'c', rel: '신앙세대주', head: '가짜홀' }, { id: 4, name: '가짜자', key: 'd', rel: '장남', head: '가짜남' }];
 let saved = null; const P = w.document.getElementById('p');
 const ctx = { M: { members, settings: {}, accounts: [] }, esc: s => String(s == null ? '' : s), msgCard: (a, b) => a + b, loading() { }, call: () => Promise.resolve({}), saveSetting: (k, x) => { saved = JSON.parse(x); return Promise.resolve(); } };
-w.FinReports.render('envbulk', P, ctx);
-const pick = k => { const s = P.querySelector('#eb_k'); s.value = k; s.onchange({ target: s }); };
+const open = settings => w.FinReports.render('envprint', P, Object.assign({}, ctx, { M: Object.assign({}, ctx.M, { fy: 2027, settings }) }));
+w.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve(fs.readFileSync(ROOT + '/data/envelopes/monthly.html', 'utf8')) });
+open({});
+const choose = v => { const r = P.querySelector('input[name=ep_k][value="' + v + '"]'); r.checked = true; r.onchange(); };
+const pick = k => { if (!/^h\d$/.test(k)) return choose('b:' + k); choose('b:hoebi'); P.querySelector('[data-org="' + k + '"]').onclick(); };
+pick('tithe');
 const names = f => [...P.querySelectorAll(`[data-f="${f}"]`)].map(x => x.value);
 P.querySelector('#eb_make').onclick();
 ok(names('n1').length === 2 && names('n2').includes('가짜녀'), '십일조: 부부 한 줄');
@@ -83,7 +87,7 @@ const print = async html => {
 };
 ok((await print(tpl.split('차량헌금</span>').join('없는항목</span>'))).length === 0 && /새로고침/.test(P.querySelector('#eb_msg').textContent), '차량 시안이 없으면 다른 봉투로 찍지 않는다');
 w.eval(fs.readFileSync(ROOT + '/js/finance-reports.js', 'utf8'));   // 화면을 새로 연 것처럼
-w.FinReports.render('envbulk', P, Object.assign({}, ctx, { M: Object.assign({}, ctx.M, { settings: { fin_env_bulk: JSON.stringify(saved) } }) }));
+open({ fin_env_bulk: JSON.stringify(saved) });
 pick('car');
 ok((await print(tpl)).join() === '차량헌금:가짜남,차량헌금:가짜녀,차량헌금:가짜홀', '차량 봉투 석 장, 봉투마다 한 분');
 pick('tithe');
@@ -101,14 +105,22 @@ ok(!b4[0].querySelector('.boxes') && b4[0].querySelector('.hb-yr').textContent =
 const hy = P.querySelector('#eb_hy'); hy.checked = true; hy.onchange(); b4 = await blank('h4', 'hoebi', 1);
 ok(b4[0].querySelector('.hb-yr').textContent === y + '년' && !b4[0].querySelector('.boxes'), '「연도 넣기」를 고르면 글자로만');
 P.querySelector('#eb_hy').checked = false; P.querySelector('#eb_hy').onchange();
-pick('common'); ok(!P.querySelector('#eb_hy'), '다른 봉투에는 연도 선택이 없다');
 let asked = 0; w.confirm = () => { asked++; return true; };
 b4 = await blank('h1', 'hoebi', 30);
 ok(b4.length === 30 && asked === 0 && b4[0].querySelector('.band').textContent.trim() === '권사회 회비', '권사회 회비 30장, 묻지 않고 바로');
 b4 = await blank('h0', 'hoebi', 2);
 ok(b4.length === 2 && b4[0].querySelector('.band').textContent.trim() === '회비', '모임 이름 없는 회비');
-for (const [k, env, title] of [['bap', 'baptism', '세례교인 의무금'], ['common', 'common', '감사헌금'], ['special', 'special', '특별헌금'], ['season', 'season', '절기헌금'], ['ilcheon', 'ilcheon', '일천번기도 봉헌'], ['h2', 'hoebi', '남전도회 회비'], ['h3', 'hoebi', '여전도회 회비'], ['ss', 'sschool', '주일학교 헌금']]) {
-  b4 = await blank(k, env, 4);
+const hx = P.querySelector('#eb_hx'); hx.value = '찬양팀'; hx.oninput(); b4 = await blank('h0', 'hoebi', 1);
+ok(b4[0].querySelector('.band').textContent.trim() === '찬양팀 회비', '다른 기관은 이름을 적어서');
+for (const [k, title] of [['h2', '남전도회 회비'], ['h3', '여전도회 회비'], ['h5', '안수집사회 회비'], ['h6', '청년회 회비'], ['h7', '성가대 회비']]) {
+  b4 = await blank(k, 'hoebi', 4); ok(b4.length === 4 && b4.every(x => x.querySelector('.band').textContent.trim() === title && !x.querySelector('.hb-name').textContent), title + ': 이름 없이 4장');
+}
+// 그 밖의 봉투는 흰 칸(개별)에서 이름을 비우고 장수만
+for (const [env, title] of [['baptism', '세례교인 의무금'], ['common', '감사헌금'], ['special', '특별헌금'], ['season', '절기헌금'], ['ilcheon', '일천번기도 봉헌']]) {
+  w.document.getElementById('ep_printframe')?.remove();
+  w.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve(fs.readFileSync(ROOT + '/data/envelopes/' + env + '.html', 'utf8')) });
+  choose(env); const i = P.querySelector('#ep_n'); i.value = 4; i.oninput(); P.querySelector('#ep_print').onclick(); await tick(200);
+  b4 = [...new w.DOMParser().parseFromString(w.document.getElementById('ep_printframe').srcdoc, 'text/html').querySelectorAll('.sheet')];
   ok(b4.length === 4 && b4.every(x => x.querySelector('.band').textContent.trim() === title && [...x.querySelectorAll('.nb i, .who .boxes i')].every(c => !c.textContent)), title + ': 이름 없이 4장');
 }
 ok(asked === 0, '수량만 정하면 묻지 않고 나온다');
@@ -116,11 +128,23 @@ for (const k of ['tithe', 'build', 'mission', 'car']) { pick(k); ok(!P.querySele
 // ── 5) 권사회 회비: 명단이 펼쳐져 보이고, 빈 봉투도 뽑는다
 saved[y + '|h1'] = [{ id: '2', n1: '가짜녀', n2: '', q: 1 }, { id: '3', n1: '가짜홀', n2: '', q: 1 }];
 w.eval(fs.readFileSync(ROOT + '/js/finance-reports.js', 'utf8'));
-w.FinReports.render('envbulk', P, Object.assign({}, ctx, { M: Object.assign({}, ctx.M, { settings: { fin_env_bulk: JSON.stringify(saved) } }) }));
+open({ fin_env_bulk: JSON.stringify(saved) });
 pick('h1');
-ok(names('n1').length === 2 && !P.querySelector('#eb_det') && !P.querySelector('#eb_make') && P.querySelector('#eb_blank') && P.querySelectorAll('#eb_flip').length === 1, '권사회: 명단 + 빈 봉투 단추');
+ok(names('n1').length === 2 && !P.querySelector('#eb_make') && P.querySelector('#eb_blank') && P.querySelectorAll('#eb_flip').length === 1, '권사회: 명단 + 빈 봉투 단추');
 await blank('h1', 'hoebi', 1);
 w.document.getElementById('er_printframe')?.remove(); P.querySelector('#eb_print').onclick(); await tick(200);
 b4 = [...new w.DOMParser().parseFromString(w.document.getElementById('er_printframe').srcdoc, 'text/html').querySelectorAll('.sheet')];
 ok(b4.map(x => x.querySelector('.band').textContent.trim() + x.querySelector('.hb-name').textContent).join() === '권사회 회비가짜녀,권사회 회비가짜홀', '권사회: 이름 넣어 한 분에 한 장');
+// ── 6) 「헌금봉투 인쇄」 한 화면: 흰 칸 개별 · 검은 칸 일괄(2027-01-01)
+open({ fin_env_bulk: JSON.stringify(saved) });
+const shown = id => P.querySelector(id).style.display !== 'none';
+ok(P.querySelectorAll('[data-bcell]').length === 5 && shown('#ep_one') && !shown('#ep_bulk') && !P.querySelector('input[name=ep_k][value=hoebi]'), '처음은 개별, 검은 칸 다섯(회비는 한 곳)');
+ok(/명단 2줄/.test(P.querySelector('[data-bn=tithe]').textContent), '검은 칸에 줄 수');
+choose('b:hoebi');
+ok(!shown('#ep_one') && shown('#ep_bulk') && !P.querySelector('#ep_bulk select[id=eb_k]') && P.querySelectorAll('[data-org]').length === 8 && P.querySelector('[data-org=h1]').getAttribute('aria-pressed') === 'true' && names('n1').length === 2, '회비: 기관 단추 여덟, 권사회 명단이 바로 보인다');
+const q0 = P.querySelector('[data-f="n1"][data-i="0"]'); q0.value = '고친분'; q0.onchange();
+pick('h3'); ok(names('n1').length === 0 && P.querySelector('#eb_make') && P.querySelector('#eb_blank'), '여전도회: 명단이 없으면 만들기 · 빈 봉투');
+choose('common'); ok(shown('#ep_one') && !shown('#ep_bulk'), '개별로 돌아온다');
+choose('b:hoebi'); ok(P.querySelector('[data-org=h3]').getAttribute('aria-pressed') === 'true', '보던 기관이 그대로');
+pick('h1'); ok(names('n1')[0] === '고친분', '저장 안 한 고침도 남아 있다');
 console.log(fail ? 'FAIL ' + fail : '모두 통과'); process.exit(fail ? 1 : 0);
