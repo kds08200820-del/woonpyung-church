@@ -42,6 +42,12 @@ ok(v3['2027|h1'].length === 21 && v3['2027|h1'].every(x => x.n1 === '가짜' + x
 ok(flat(Object.assign({}, v3, { '2027|h1': [] })) === flat(Object.assign({}, want, { '2027|h1': [] })), '다른 명단은 그대로');
 err = ''; try { await db.exec(sql3); } catch (e) { err = e.message; await db.exec('rollback'); }
 ok(/이미 있습니다/.test(err), '이미 있으면 멈춘다');
+// 권사회에서 네 줄 빼기(20270101_1815)
+const sql4 = fs.readFileSync(ROOT + '/supabase/20270101_1815_env_bulk_gwonsa_minus4.sql', 'utf8');
+await db.exec(sql4); const v4 = await get('fin_env_bulk');
+ok(flat(v4) === flat(Object.assign({}, v3, { '2027|h1': v3['2027|h1'].filter(x => !['41', '34', '44', '82'].includes(x.id)) })) && v4['2027|h1'].length === 17, '권사회 네 줄만 빠져 17줄, 나머지는 그대로');
+err = ''; try { await db.exec(sql4); } catch (e) { err = e.message; await db.exec('rollback'); }
+ok(/찾지 못했습니다/.test(err) && flat(await get('fin_env_bulk')) === flat(v4), '다시 실행하면 멈춘다');
 await db.exec("update app_settings set value='{}' where key='fin_env_bulk'"); await db.exec(sql);
 ok(JSON.stringify(await get('fin_env_bulk')) === '{}', '두 번째 실행은 건너뛴다');
 // ── 2) 화면
