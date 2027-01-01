@@ -47,4 +47,13 @@ x = await see(FIN); ok('재정 담당에게는 안 뜸', x === 'tax3 env2 petiti
 await as(ADM, `select public.newcomer_handle(${L[0].id}, true)`); x = await see(ADM); ok('연락함이면 1건', / newcomer1 /.test(x), x);
 await as(ADM, `select public.newcomer_handle(${L[0].id}, false)`); x = await see(ADM); ok('되돌리면 다시 2건', / newcomer2 /.test(x), x);
 await db.exec(`insert into public.newcomer_requests(name,phone) select '많','0100000'||g from generate_series(1000,1027) g`); ok('한 시간 30건까지', (await sub('', '새라', '010-5555-6666')).err);
+// 신청한 뒤에 발급한 영수증만 처리된 것으로(20270101_2200)
+const S4 = fs.readFileSync(process.argv[2] + '/supabase/20270101_2200_tax_alert_after_request.sql', 'utf8').replace(/\r\n/g, '\n');
+await db.exec(`alter table public.donation_receipts add column issued_at timestamptz; update public.donation_receipts set issued_at = '2026-07-01T03:30:00Z';
+  create or replace function public.finance_tax_requests() returns jsonb language sql stable security definer as $$ select '[{"key":"가","fy":2026,"at":"2026-06-01T00:00:00+00:00"},{"key":"나","fy":2026,"at":"2027-01-01T12:40:00+00:00"}]'::jsonb $$;`);
+x = await see(FIN); ok('고치기 전: 7월 발급이 1월 신청을 가림', !/tax/.test(x), x);
+await db.exec(S4); await db.exec(S4);
+x = await see(FIN); ok('신청 전에 발급한 것은 처리로 세지 않음 · 합산 발급은 그대로', x === 'tax1 env2 petition1 mission1', x);
+await db.exec(`insert into public.donation_receipts values (2026,'나','{나}','issued','2027-01-01T13:00:00Z')`); x = await see(FIN); ok('신청 뒤 발급하면 빠짐', x === 'env2 petition1 mission1', x);
+x = await see(ADM); ok('다른 종류는 그대로', /^env2 form1 newcomer\d+ match1 petition1 report1 mission1 meal1$/.test(x), x);
 console.log('통과 ' + pass + ' · 실패 ' + fail); await db.close(); process.exit(fail ? 1 : 0);
