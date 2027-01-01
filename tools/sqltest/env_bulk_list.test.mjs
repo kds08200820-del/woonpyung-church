@@ -1,0 +1,52 @@
+// 연말 봉투 일괄 제작(2027-01-01): 십일조 · 건축 = 부부 명단, 선교 = 개인 명단 — 가짜 자료만(PGlite · jsdom)
+//   node tools/sqltest/env_bulk_list.test.mjs <저장소 경로>
+import { PGlite } from '@electric-sql/pglite'; import { JSDOM } from 'jsdom'; import fs from 'fs';
+const ROOT = process.argv[2];
+let fail = 0; const ok = (c, m) => { if (!c) fail++; console.log(c ? '  ok' : '  FAIL', m); };
+const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
+// ── 1) SQL
+const sql = fs.readFileSync(ROOT + '/supabase/20270101_1630_env_bulk_list.sql', 'utf8');
+const db = new PGlite();
+await db.exec(`create table gyojeok(id bigint primary key, name text);
+  create table app_settings(key text primary key, value text, updated_at timestamptz default now());
+  create table schema_log(file text primary key, applied_at timestamptz default now());
+  insert into gyojeok select i, '가짜' || i from generate_series(1,100) i;`);
+const get = async k => { const r = await db.query('select value from app_settings where key=$1', [k]); return r.rows[0] && JSON.parse(r.rows[0].value); };
+let err = ''; try { await db.exec(sql); } catch (e) { err = e.message; await db.exec('rollback'); }
+ok(/저장된 봉투 명단이 없습니다/.test(err), '저장된 명단이 없으면 고치지 않는다');
+const old = { '2027|tithe': [{ id: '1', n1: '옛줄', n2: '', q: 1 }], '2027|h1': [{ id: '9', n1: '회비', n2: '', q: 1 }] };
+await db.query('insert into app_settings(key,value) values ($1,$2)', ['fin_env_bulk', JSON.stringify(old)]);
+await db.exec('update gyojeok set id=1000 where id=1'); err = '';
+try { await db.exec(sql); } catch (e) { err = e.message; await db.exec('rollback'); }
+ok(/예상과 다릅니다/.test(err) && (await get('fin_env_bulk'))['2027|tithe'].length === 1, '없는 번호가 있으면 고치지 않는다');
+await db.exec('update gyojeok set id=1 where id=1000');
+await db.exec(sql);
+const v = await get('fin_env_bulk'), t = v['2027|tithe'], m = v['2027|mission'];
+ok(t.length === 39 && t.filter(x => x.n2).length === 15, '부부 명단 39줄 · 부부 15');
+ok(m.length === 54 && m.every(x => !x.n2) && new Set(m.map(x => x.n1)).size === 54, '개인 명단 54줄, 겹침 없음');
+ok(t[0].n1 === '가짜1' && t[0].n2 === '가짜84' && m[1].n1 === '가짜84' && m[1].id === '84', '순서 · 번호');
+ok(t.filter(x => !x.id).length === 1 && m.filter(x => !x.id).length === 1, '확인 안 된 한 분은 번호 없음');
+ok(v['2027|h1'][0].n1 === '회비' && JSON.stringify(await get('fin_env_bulk_before_20270101')) === JSON.stringify(old), '다른 명단 그대로 · 이전 값 보관');
+await db.exec("update app_settings set value='{}' where key='fin_env_bulk'"); await db.exec(sql);
+ok(JSON.stringify(await get('fin_env_bulk')) === '{}', '두 번째 실행은 건너뛴다');
+// ── 2) 화면
+const w = new JSDOM('<!doctype html><body><div id="p"></div></body>', { url: 'http://localhost/', runScripts: 'dangerously' }).window;
+w.confirm = () => true; w.scrollTo = () => { }; w.console.log = () => { };
+w.eval(fs.readFileSync(ROOT + '/js/finance-sticker.js', 'utf8')); w.eval(fs.readFileSync(ROOT + '/js/finance-reports.js', 'utf8'));
+const members = [{ id: 1, name: '가짜남', key: 'a', rel: '신앙세대주', head: '가짜남', spouse: '가짜녀' }, { id: 2, name: '가짜녀', key: 'b', rel: '배우자', head: '가짜남', spouse: '가짜남' },
+  { id: 3, name: '가짜홀', key: 'c', rel: '신앙세대주', head: '가짜홀' }, { id: 4, name: '가짜자', key: 'd', rel: '장남', head: '가짜남' }];
+let saved = null; const P = w.document.getElementById('p');
+const ctx = { M: { members, settings: {}, accounts: [] }, esc: s => String(s == null ? '' : s), msgCard: (a, b) => a + b, loading() { }, call: () => Promise.resolve({}), saveSetting: (k, x) => { saved = JSON.parse(x); return Promise.resolve(); } };
+w.FinReports.render('envbulk', P, ctx);
+const pick = k => { const s = P.querySelector('#eb_k'); s.value = k; s.onchange({ target: s }); };
+const names = f => [...P.querySelectorAll(`[data-f="${f}"]`)].map(x => x.value);
+P.querySelector('#eb_make').onclick();
+ok(names('n1').length === 2 && names('n2').includes('가짜녀'), '십일조: 부부 한 줄');
+pick('build'); ok(names('n1').length === 2, '건축: 십일조와 같은 명단');
+pick('mission'); ok(names('n1').length === 0, '선교: 명단이 따로');
+P.querySelector('#eb_make').onclick();
+ok(names('n1').join() === '가짜남,가짜녀,가짜홀' && names('n2').length === 0, '선교: 한 분씩, 배우자 칸 없음');
+P.querySelector('#eb_save').onclick(); await tick();
+const ks = Object.keys(saved), y = ks[0].split('|')[0];
+ok(ks.sort().join() === [y + '|mission', y + '|tithe'].join() && String(saved[y + '|mission'][1].id) === '2', '저장: 두 명단 · 배우자 번호');
+console.log(fail ? 'FAIL ' + fail : '모두 통과'); process.exit(fail ? 1 : 0);

@@ -1051,7 +1051,7 @@
   var EB_KINDS = [
     { k: 'tithe', t: '십일조 (월정)', env: 'monthly', item: '십일조', pair: true },
     { k: 'build', t: '건축헌금 (월정)', env: 'monthly', item: '건축헌금', pair: true },
-    { k: 'mission', t: '선교헌금 (월정)', env: 'monthly', item: '선교헌금', pair: true },
+    { k: 'mission', t: '선교헌금 (월정)', env: 'monthly', item: '선교헌금', each: true },
     { k: 'h1', t: '권사회 회비', env: 'hoebi', org: '권사회', pick: function (m) { return /권사/.test(m.role || '') && !/남/.test(m.sex || ''); } },
     { k: 'h2', t: '남전도회 회비', env: 'hoebi', org: '남전도회', pick: function (m) { return /남전도/.test((m.belong || '') + ' ' + (m.group || '')); } },
     { k: 'h3', t: '여전도회 회비', env: 'hoebi', org: '여전도회', pick: function (m) { return /여전도/.test((m.belong || '') + ' ' + (m.group || '')); } },
@@ -1068,6 +1068,14 @@
   function ebFromRegistry(kind) {
     var all = (C.M.members || []).filter(function (m) { return m && m.name && !ebGone(m); });
     var q = kind.qty || 1, out = [], seen = {};
+    // 선교헌금은 개인 봉투(2027-01-01 담임목사) — 부부 명단을 만든 뒤 한 분씩 나눈다
+    if (kind.each) {
+      ebFromRegistry({ pair: true }).forEach(function (r) {
+        out.push({ id: r.id, n1: r.n1, n2: '', q: q });
+        if (r.n2) out.push({ id: r.id2 || '', n1: r.n2, n2: '', q: q });
+      });
+      return out;
+    }
     var sorted = all.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); });
     if (!kind.pair) return sorted.filter(kind.pick).map(function (m) { return { id: m.id || '', n1: ebName(m.name), n2: '', q: q }; });
     var heads = sorted.filter(function (m) { return /^(신앙)?세대주$/.test(m.rel || ''); });
@@ -1076,7 +1084,7 @@
       var key = m.id || m.key || m.name; if (seen[key]) return;
       var sp = window.FinSticker && window.FinSticker._t.spouseOf(all, m);
       seen[key] = 1; if (sp) seen[sp.id || sp.key || sp.name] = 1;
-      out.push({ id: m.id || '', n1: ebName(m.name), n2: sp ? ebName(sp.name) : '', q: q });
+      out.push({ id: m.id || '', id2: sp && sp.id || '', n1: ebName(m.name), n2: sp ? ebName(sp.name) : '', q: q });
     });
     return out.sort(function (a, b) { return a.n1.localeCompare(b.n1, 'ko'); });
   }
@@ -1096,7 +1104,7 @@
     var st = { k: 'tithe', year: now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear(), sel: {}, find: '', dirty: false, season: '' };
     var store = json('fin_env_bulk', {});
     function K() { return EB_KINDS.filter(function (x) { return x.k === st.k; })[0]; }
-    function grp(k) { return k === 'build' || k === 'mission' ? 'tithe' : k; }   // 월정 셋(십일조 · 건축 · 선교)은 명단 하나(2026-12-07 담임목사)
+    function grp(k) { return k === 'build' ? 'tithe' : k; }   // 십일조 · 건축헌금은 부부 명단 하나, 선교헌금은 개인 명단 따로(2027-01-01 담임목사)
     function key() { return st.year + '|' + grp(st.k); }
     function list() { return store[key()] || []; }
     function set(rows) { store[key()] = rows; st.dirty = true; }
@@ -1115,7 +1123,7 @@
         '<label><b>봉투</b> <select id="eb_k" style="padding:4px 6px">' + EB_KINDS.map(function (x) { var n = (store[st.year + '|' + grp(x.k)] || []).length; return '<option value="' + x.k + '"' + (x.k === st.k ? ' selected' : '') + '>' + x.t + (n ? ' (' + n + ')' : '') + '</option>'; }).join('') + '</select></label>' +
         (kind.env === 'season' ? '<label><b>절기</b> <select id="eb_se" style="padding:4px 6px"><option value="">빈칸(절기명 손으로 적기)</option>' + SEASONS.map(function (x) { return '<option value="' + x + '"' + (x === st.season ? ' selected' : '') + '>' + seName(x) + '</option>'; }).join('') + '</select></label>' : '') +
         '<button class="btn btn-line" id="eb_make" style="padding:5px 12px">' + (has ? '교적에서 다시 만들기' : '교적에서 명단 만들기') + '</button></div>' +
-        (kind.env === 'monthly' ? help('<b>십일조 · 건축헌금 · 선교헌금은 같은 명단</b>을 씁니다. 한 곳에서 고치면 셋 모두에 적용됩니다.') : '')) +
+        (kind.env === 'monthly' ? help(kind.each ? '<b>선교헌금은 개인 봉투</b>라 명단이 따로 있습니다. 부부도 한 분씩 한 줄입니다.' : '<b>십일조 · 건축헌금은 같은 부부 명단</b>을 씁니다. 한 곳에서 고치면 둘 다에 적용됩니다. 선교헌금은 개인 명단이 따로 있습니다.') : '')) +
         card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
           '<input id="eb_find" list="eb_names" placeholder="교적에서 이름 찾아 추가" value="' + C.esc(st.find) + '" style="width:190px;padding:5px 8px"><datalist id="eb_names">' +
           all.map(function (m) { return '<option value="' + C.esc(m.name) + '">' + C.esc((m.role || '') + (m.head ? ' · ' + m.head + ' 가정' : '')) + '</option>'; }).join('') + '</datalist>' +
@@ -1147,7 +1155,7 @@
       $(panel, '#eb_y').onchange = function (e) { st.year = Number(e.target.value) || st.year; st.sel = {}; draw(); };
       $(panel, '#eb_k').onchange = function (e) { if (grp(e.target.value) !== grp(st.k)) st.sel = {}; st.k = e.target.value; draw(); };   // 같은 명단이면 체크도 그대로
       $(panel, '#eb_make').onclick = function () {
-        if (list().length && !confirm('지금 명단' + (kind.env === 'monthly' ? '(십일조 · 건축 · 선교 공통)' : '') + '을 교적 내용으로 새로 바꿀까요? 고치거나 더한 줄은 없어집니다.')) return;
+        if (list().length && !confirm('지금 명단' + (grp(st.k) === 'tithe' ? '(십일조 · 건축 공통)' : '') + '을 교적 내용으로 새로 바꿀까요? 고치거나 더한 줄은 없어집니다.')) return;
         set(ebFromRegistry(kind)); st.sel = {}; draw('교적에서 ' + list().length + '줄을 만들었습니다. 확인한 뒤 「명단 저장」을 누르십시오.');
       };
       $(panel, '#eb_find').oninput = function (e) { st.find = e.target.value; };
