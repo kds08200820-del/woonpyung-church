@@ -7,14 +7,14 @@
  *  · 「1주일간 보지 않기」(7일)나 「다시 보지 않기」를 누르기 전까지는 들어올 때마다 · 새로고침할 때마다 뜨고, 영상은 끝나면 처음부터 되풀이한다. 「닫기」는 그때만 닫는다 (2026-12-27 담임목사 요청 — 전에는 닫으면 그날은 뜨지 않았다). 목소리 등만 바꾼 새 파일에도 '보지 않기'는 이어지고, SET 의 id 를 바꾸면(다른 홍보) 새로 뜬다
  *  · 뜨지 않는 때: 주소에 ?… · #… 가 붙어 들어왔을 때(새로고침은 # 가 있어도 뜬다. 알림 · 로그인 복귀 · 방송실 등), 다른 창이 열려 있을 때, 예배 중이거나 곧 시작할 때, 글을 쓰고 있을 때
  */
-console.log('[promo-video.js] v20261227pv7');
+console.log('[promo-video.js] v20270103pv8');
 
 (function () {
   'use strict';
   var SET = window.WPC_PROMO || {
-    id: 'qt-school-1',
-    video: 'video/qt-school-promo.mp4?v=20261227b',
-    poster: 'images/promo/qt-school.jpg?v=20261227a',
+    id: 'qt-school-2',
+    video: 'video/qt-school-promo2.mp4?v=20270103a',
+    poster: 'images/promo/qt-school2.jpg?v=20270103a',
     end: '2027-01-10',      // 이날부터는 저절로 뜨지 않는다(영상에 '수강신청 1월 9일까지'가 나온다). 비우면 계속
     title: 'QT 학교 홍보 영상',
     link: 'classroom.html#qt',      // 비우면 단추가 없다

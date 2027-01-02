@@ -113,7 +113,7 @@ console.log('[edu-admin.js] v20270102qm1');
       window.WPCQtSchool.people(id, { root: root, api: X.api, esc: X.esc, sess: X.sess, notReady: notReady, rpc: function (n, a) { return X.api('POST', 'rpc/' + n, a || {}); } });
     }
     if (window.WPCQtSchool) return open();
-    var s = document.createElement('script'); s.src = 'js/qt-school.js?v=20261228qt15'; s.onload = open; s.onerror = open; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = 'js/qt-school.js?v=20270103qt16'; s.onload = open; s.onerror = open; document.body.appendChild(s);
   }
   // QT 학교 영상(2027-01-02 담임목사 요청) — '미디어 · 관리'의 카드. 강의실에 올린 강의 영상과 교재 · 과제지를 대시보드에서 바로 본다
   //   목록은 강의실과 같은 rpc qts_state(관리자에게는 공개 전 강의도 온다). 올리기 · 공개는 강의실의 '강의 올리기'(classroom.html#qt/manage)에서 한다

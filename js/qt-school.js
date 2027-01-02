@@ -19,12 +19,13 @@
  *  · 영상 · 자료는 지키는 폴더(resources)에 두고, 수강을 허락받은 사람만 6시간짜리 서명 주소로 연다(js/upload.js signUrls)
  *  · 과제 파일은 Supabase 비공개 버킷 qts_tasks — 본인과 관리자만
  */
-console.log('[qt-school.js] v20261228qt15');
+console.log('[qt-school.js] v20270103qt16');
 
 (function () {
   var TOTAL = 28, WEEK = 7, WEEKS = 4, MAX_MB = 100, TASK_MB = 15, BOOK_PAGES = 12, NEXT_SEC = 20;      // NEXT_SEC: 강의가 끝나고 다음 강의가 이어질 때까지(초)
   var PROMOS = [      // 홍보 영상. end: 이날부터 보이지 않는다(영상에 신청 마감일이 나온다)
-    { title: 'QT 학교 홍보 영상', video: 'video/qt-school-promo.mp4?v=20261227b', poster: 'images/promo/qt-school.jpg?v=20261227a', end: '2027-01-10' }
+    { title: 'QT 학교 홍보 영상', video: 'video/qt-school-promo.mp4?v=20261227b', poster: 'images/promo/qt-school.jpg?v=20261227a', end: '2027-01-10' },
+    { title: 'QT 학교 홍보 영상 2탄', video: 'video/qt-school-promo2.mp4?v=20270103a', poster: 'images/promo/qt-school2.jpg?v=20270103a', end: '2027-01-10' }
   ];
   var SAMPLE = { title: '귀납적이란 무슨 뜻인가', text: '비가 왔다는 것을 어떻게 알았을까요? 귀납적이라는 말의 뜻과 관찰, 해석, 적용 세 걸음을 배웁니다.', video: 'video/qt-lesson-01.mp4?v=20261228a', poster: 'images/qt/lesson-01.webp?v=20261228a' };
   var X = null;      // classroom.js 가 넘기는 것: { root, api, rpc, esc, sess, openLogin, notReady, rerender }
