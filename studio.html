@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko" data-local="0"><meta charset="utf-8"><title>운평 · 주보 편집실</title>
+<!doctype html><html lang="ko" data-local="0"><meta charset="utf-8"><meta name="studio-version" content="20270102srv1"><title>운평 · 주보 편집실</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eeeef4;color:#242442;font:14px 'Malgun Gothic',sans-serif}header,nav{display:flex;align-items:center;gap:9px;padding:12px 20px}header{background:#1d1e42;color:white;height:66px}header b{font-size:19px;margin-right:auto}nav,aside{background:white}button,input,select,textarea{font:inherit;border:1px solid #d2d3df;border-radius:6px;padding:8px;background:white;color:#212448;max-width:100%}button,select{cursor:pointer}button:hover,.on{background:#42458a;color:white}header button{border:none}nav{height:58px;border-bottom:1px solid #d2d3df}main{display:grid;grid-template-columns:minmax(0,1fr) 344px;height:calc(100vh - 124px)}aside{padding:18px;overflow:auto}section{overflow:auto;padding:25px}small,#status{color:#565979}#stage{margin:22px auto}article{position:relative;background:white;width:379mm;height:200mm;transform-origin:0 0;overflow:hidden;box-shadow:0 5px 22px #12163421}article:after{content:'';position:absolute;left:33.333%;width:33.333%;height:100%;border-inline:1px dashed #87879b88;pointer-events:none}
 .box{position:absolute;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.62;cursor:move;touch-action:none;user-select:none;padding:2mm;color:#222342}.box h2{font-size:1.5em;margin:0 0 4mm;color:var(--ink);border-top:2px solid;padding-top:3mm;line-height:1.35}.cover{text-align:center;background:var(--ink);color:white;padding:12mm 5mm}.cover h2{color:white;font-size:2em;border:0;margin:28mm 0 12mm}.cover:before{content:none}.book{font-family:Batang,serif;background:#fffaf0}.book h2{border-block:1px solid;padding-block:3mm}.modern h2{background:var(--ink);color:white;border:none;padding:3mm}.modern .cover{border-radius:20mm 0}.selected{outline:2px solid #5f60bc}.overflow{outline:3px solid #d45635}.handle{position:absolute;bottom:0;right:0;width:15px;height:15px;background:#5f60bc;cursor:nwse-resize}aside input,textarea,aside select{width:100%;margin:5px 0 10px}textarea{height:190px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}hr{border:0;border-top:1px solid #ddd;margin:16px 0}h3{margin:0 0 14px}summary{cursor:pointer;font-weight:bold;margin:10px 0}#status{float:right}#prints{display:none}
@@ -42,7 +42,7 @@ nav button,nav select,#paperPanel button{font-size:13px;padding:5px 8px;border-r
 .fWeek{display:grid;grid-template-columns:54px 1fr 92px;gap:3px 4px;font-size:12px;color:#5d5c58}.fAdd{display:flex;flex-wrap:wrap;gap:5px}.fAdd button{margin:0}
 #formNote{margin:4px 0 8px;font-size:12.5px;line-height:1.5;color:#5d5c58}#formNote:empty{display:none}#rawBox.only summary{display:none}#formRows[hidden]{display:none}#rawBox summary{font-weight:400;font-size:13px;color:#5d5c58}
 @media print{header.sedHd,nav.ribbon,.ribbon2{display:none!important}}</style>
-<header class="sedHd"><div id="hdLeft"></div><div class="hdTitle"><b>주보 편집실</b><small>주보를 만들고 · 인쇄용 PDF로 내보냅니다</small></div><div id="hdRight"><button id="connectAI"><span id="aiLight"></span><span id="aiState">CLI 확인 중</span> · AI 연결하기</button><button id="save">작업 저장</button><button id="printBtn" class="solid">인쇄용 PDF</button></div></header><nav class="ribbon"><span class="grp" data-lbl="실행취소"><button id="undo" title="되돌리기">↶</button></span><span class="grp" data-lbl="보기"><button id="outer">겉면</button><button id="inner">안쪽면</button><select id="zoom"><option value="0">화면 맞춤</option><option>75%</option><option>100%</option><option>125%</option></select></span><span class="grp" data-lbl="자동 채우기"><button id="autoMake" hidden title="설교·헌금·봉사자·명단, 한 주의 소식, 믿음과 책을 한 번에 채웁니다">주보 자동생성</button></span><div id="wordBar" class="grp" data-lbl="글자"><button data-mark="bold"><b>굵게</b></button><button data-mark="italic"><i>기울임</i></button><button data-mark="underline"><u>밑줄</u></button><select id="wordFont"><option value="Noto Sans KR">본고딕</option><option value="Noto Serif KR">본명조</option><option value="Malgun Gothic">맑은 고딕</option><option value="Batang">바탕</option><option>Georgia</option></select><input id="wordSize" type="number" value="10" min="6" max="48" step="0.5" title="선택 글자 크기">pt<input id="wordColor" type="color" title="선택 글자 색상"><button data-mark="clear">서식 지우기</button><button id="restoreCell">원문 복구</button></div><span class="grp" data-lbl="디자인"><select id="theme"><option>정갈한 고딕</option><option>전통 명조</option><option>모던</option></select><input id="ink" type="color" title="테마 색상"><button id="newTheme">테마 변경</button></span><span class="grp" data-lbl="배치"><button id="add">＋ 글상자</button><button id="layoutBtn">3단 설정</button><button id="paperToggle">표지 인쇄선</button></span><span class="grp" data-lbl="도서 코너"><select id="bookMode" aria-label="도서 코너"><option>믿음과 책</option><option>한 주간의 묵상</option><option value="송구영신예배">송구영신예배 순서</option><option value="성탄 감사예배">성탄 감사예배 순서</option></select></span><span class="grp" data-lbl="파일"><button id="openBtn">주보 JSON 열기</button><input type=file hidden id="file" accept=".json"></span></nav><div class="ribbon2"><small id="wordHint">본문을 클릭해 바로 수정</small><div id="zoomBar"><button id="minusZoom">−</button><input id="zoomSlide" type="range" min="20" max="250" step="1" aria-label="주보 확대 축소"><button id="plusZoom">＋</button><output id="zoomText"></output><button id="fitZoom">맞춤</button></div></div>
+<header class="sedHd"><div id="hdLeft"></div><div class="hdTitle"><b>주보 편집실</b><small id="srvState" aria-live="polite">주보를 만들고 · 인쇄용 PDF로 내보냅니다</small></div><div id="hdRight"><style>#newStudio[hidden]{display:none!important}</style><button id="newStudio" hidden title="저장할지 물은 뒤 새 편집실을 엽니다">새 편집실 열기</button><button id="connectAI"><span id="aiLight"></span><span id="aiState">CLI 확인 중</span> · AI 연결하기</button><button id="save">작업 저장</button><button id="printBtn" class="solid">인쇄용 PDF</button></div></header><nav class="ribbon"><span class="grp" data-lbl="실행취소"><button id="undo" title="되돌리기">↶</button></span><span class="grp" data-lbl="보기"><button id="outer">겉면</button><button id="inner">안쪽면</button><select id="zoom"><option value="0">화면 맞춤</option><option>75%</option><option>100%</option><option>125%</option></select></span><span class="grp" data-lbl="자동 채우기"><button id="autoMake" hidden title="설교·헌금·봉사자·명단, 한 주의 소식, 믿음과 책을 한 번에 채웁니다">주보 자동생성</button></span><div id="wordBar" class="grp" data-lbl="글자"><button data-mark="bold"><b>굵게</b></button><button data-mark="italic"><i>기울임</i></button><button data-mark="underline"><u>밑줄</u></button><select id="wordFont"><option value="Noto Sans KR">본고딕</option><option value="Noto Serif KR">본명조</option><option value="Malgun Gothic">맑은 고딕</option><option value="Batang">바탕</option><option>Georgia</option></select><input id="wordSize" type="number" value="10" min="6" max="48" step="0.5" title="선택 글자 크기">pt<input id="wordColor" type="color" title="선택 글자 색상"><button data-mark="clear">서식 지우기</button><button id="restoreCell">원문 복구</button></div><span class="grp" data-lbl="디자인"><select id="theme"><option>정갈한 고딕</option><option>전통 명조</option><option>모던</option></select><input id="ink" type="color" title="테마 색상"><button id="newTheme">테마 변경</button></span><span class="grp" data-lbl="배치"><button id="add">＋ 글상자</button><button id="layoutBtn">3단 설정</button><button id="paperToggle">표지 인쇄선</button></span><span class="grp" data-lbl="도서 코너"><select id="bookMode" aria-label="도서 코너"><option>믿음과 책</option><option>한 주간의 묵상</option><option value="송구영신예배">송구영신예배 순서</option><option value="성탄 감사예배">성탄 감사예배 순서</option></select></span><span class="grp" data-lbl="파일"><button id="openBtn">주보 JSON 열기</button><input type=file hidden id="file" accept=".json"></span></nav><div class="ribbon2"><small id="wordHint">본문을 클릭해 바로 수정</small><div id="zoomBar"><button id="minusZoom">−</button><input id="zoomSlide" type="range" min="20" max="250" step="1" aria-label="주보 확대 축소"><button id="plusZoom">＋</button><output id="zoomText"></output><button id="fitZoom">맞춤</button></div></div>
 <style>
 article[data-stock=full] .issueBox .issueRow{font-size:8.5pt;line-height:1.25;margin:0;padding:0}
 article[data-stock=full] .footPeople,article[data-stock=full] .footerText{margin:0;line-height:1.28;padding-block:.4mm}
@@ -55,7 +55,7 @@ article[data-stock=full] .ctsMark{height:4mm;width:auto}
 }
 @media print{#paperRow{display:none!important}}
 </style><div id="paperRow"><details id="paperPanel"  open><summary title="빨간 선을 끌어 조절하세요. 선은 인쇄되지 않습니다.">용지와 표지 인쇄선 · mm</summary><div class="grid"><label>용지 가로<input type="number" step="0.1" id="ppwidth"></label><label>용지 세로<input type="number" step="0.1" id="ppheight"></label><label>위 선 · 0은 상단 비움<input type="number" step="0.1" id="ppupper"></label><label>아래 선 · 위에서<input type="number" step="0.1" id="pplower"></label><label>아래 선 · 밑에서<input type="number" step="0.1" id="ppfromBase"></label><label>선 밖 안전 여유<input type="number" step="0.1" id="pppad"></label></div><div id="measure"></div><p><button id="rememberPaper">용지 저장</button> <button id="recallPaper">불러오기</button> <button id="paperReset">379×200 초기화</button></p><small id="paperMsg"></small></details><label id="dateControl">주보 날짜<input type="date" id="date" required aria-label="주보 날짜"></label></div><main><section id="space"><span id="legend"></span><span id="status"></span><div id="stage"></div><small><span id="paperSize">379 × 200 mm</span>　 /　점선은 접는 위치입니다. 글상자를 끌어 이동하고 오른쪽 아래 모서리로 크기를 조절하세요.</small></section>
-<aside><details id="archivePanel"><summary>주보 보관함 · 자료실</summary><p id="archiveState" aria-live="polite">「저장하고 반영하기」는 이 브라우저에 저장하고 홈페이지 주보와 자료실 PDF로 올립니다. 헌금 명단도 함께 나갑니다(금액 제외).</p><button id="digital">자료실용 PDF 미리 받기</button> <button id="jsonExport">JSON 내보내기</button><select id="archiveList"></select><button id="reopen">보관본 열기</button> <a href="https://k-logos.com/library.html#bulletins" target="_blank" rel="noopener">자료실 보기</a></details><details><summary>믿음과 책 · 나의 서재</summary><button id="booksLoad">한 주간의 이슈 불러오기</button><select id="topic"></select><select id="volume"></select><img id="bookThumb" width="86" alt=""><p id="libraryInfo"></p><div id="pointList"></div><label>책에서 확인한 원문<textarea id="quoteText"></textarea></label><input id="quotePage" placeholder="인용 쪽수" type="number" min="1"><button disabled id="bookApply">믿음과 책에 넣기</button> <button disabled id="bookWrite" title="이 PC의 Claude(아스트라)가 나의 서재에서 책을 직접 읽고, 질문에 답하는 700~800자 글을 책 속 문장을 인용해 씁니다. 1~3분 걸립니다.">서재에서 읽고 글쓰기</button> <button disabled id="reflectWrite" title="이번 주 소식과 이 책으로 「한 주간의 묵상」을 500자 이상 씁니다. 연결된 AI(GPT · Claude)를 씁니다.">AI로 묵상 쓰기</button></details><details><summary>한 주의 소식 · 일정 넣기</summary><small>칸에 적으면 안내 문장으로 만들어 「한 주의 소식」에 넣습니다. 공개할 일정만 올리세요.</small><div id="agendaRows"></div><details><summary>여러 줄 붙여넣기 · 파일</summary><textarea id="agenda" placeholder="날짜 | 시간 | 행사명 | 장소 — 한 줄에 하나씩&#10;12월 23일 | 19:00 | 성탄 찬양 연습 | 본당"></textarea><input type="file" id="agendaFile" accept=".txt,.csv,.ics"></details><button id="agendaApply">안내 문장으로 추가</button><p id="agendaNote"></p></details><details><summary id="themeLabel">교회력 자동</summary><button id="originalTheme">교회력으로 복귀</button><select id="art"><option value="auto">자동 (2027년은 표어 그릇)</option><option value="bowl">표어 그릇</option><option value="wheat">밀 이삭</option><option value="hills">산길</option><option value="waves">물결</option><option value="dawn">새벽</option><option value="off">배경 없음</option></select>배경 농도 <span id="level"></span><input type="range" min="0" max="25" id="density"><small>아스트라 연결 시 설교 제목과 절기, 색상 설정만 보내 조합을 추천받습니다.</small></details><details><summary>처음 오신 분을 위한 주보</summary><label><input type="checkbox" id="reach"> 안쪽 가운데 단에 위로 글 넣기</label><div id="reachRows"></div><textarea id="reachText" hidden></textarea><small>예배 시간표는 오른쪽으로 옮기고 헌금 명단은 인쇄하지 않습니다. 작업 파일에는 명단이 남습니다.</small></details><button id="clip" hidden>도서 코너 · 예화 클립 선택</button><details><summary>월별 테마 · <span id="seasonName"></span></summary><select id="seasonPick"><option value="auto">교회력 자동 적용</option></select><div id="seasonHint"></div><label>추수감사주일<input type=date id="thanks"></label><label>여름성경학교<input type=date id="camp"></label><label>표지 한 줄 직접 쓰기<input id="message" placeholder="비워 두면 절기 문구 자동 적용"></label></details><details id="layoutPanel"><summary>3단 편집 · 여백과 머리말</summary><label><input id="showGuides" type="checkbox" checked> 안내선 표시</label><div class="grid" id="gridInputs"></div><small id="third"></small><p><button id="resetGrid">기본 여백</button> <button id="alignGrid">단 정렬</button></p><small>단위 mm · 변경 시 양면의 기본 구역을 재배치합니다. 넘치는 글은 7pt까지 줄입니다.</small></details><hr><label>표지 상단<select id="topMode"><option value="note">절기 문구</option><option value="pic">말씀 그림</option><option value="empty">비움</option></select></label><button class="on" id="weekly" style="width:100%">표지 말씀 그림 교체</button><input hidden type="file" id="weeklyFile" accept="image/png,image/jpeg,image/webp"><small style="display:block;margin:7px 0 15px">PNG · JPG · WebP　권장 비율 5.5:1<br>전체 맞춤 · 녹색 자동 보정</small><details open><summary>주보 날짜 및 자료</summary><select id="serviceMode" aria-label="예배 순서 유형"><option value="">날짜에 맞춤</option><option>성탄감사예배</option><option>송구영신예배</option><option>성찬예배</option><option>주일 낮 예배</option></select><button id="applyService">예배 순서 생성</button><small>2025년 특별예배 순서 기준 · 세례식 진행 여부, 찬송과 담당자를 확인하세요.</small><div id="sync" hidden><button id="pull">설교 · 헌금 · 봉사자 · 연도별 명단 갱신</button><p id="result" aria-live="polite"></p></div><input id="url" placeholder="API 주소 (선택) · {date}" type=url><button id="fetchBtn">게시 주보 전체 불러오기</button></details><details id="dawnRest" hidden><summary>새벽기도회 · <span id="dawnNow">평소대로</span></summary><select id="dawnMode" aria-label="새벽기도회 자율 기간"><option value="">평소대로</option><option value="winter">혹한기 자율</option><option value="summer">여름 휴가기 자율</option></select><div id="dawnWords"><label>상자 안내<textarea id="dawnLines" rows="2"></textarea></label><label>첫 주 소식<textarea id="dawnNews" rows="2"></textarea></label></div><button id="dawnApply">이 주보부터 적용</button><p id="dawnNote" aria-live="polite"></p></details><hr>
+<aside><details id="archivePanel"><summary>주보 보관함 · 자료실</summary><p id="archiveState" aria-live="polite">저장한 주보는 서버에 남아 집과 교회에서 똑같이 열립니다. 「저장하고 반영하기」는 홈페이지 주보와 자료실 PDF로도 올립니다. 헌금 명단도 함께 나갑니다(금액 제외).</p><button id="digital">자료실용 PDF 미리 받기</button> <button id="jsonExport">JSON 내보내기</button><select id="archiveList"></select><button id="reopen">보관본 열기</button> <a href="https://k-logos.com/library.html#bulletins" target="_blank" rel="noopener">자료실 보기</a></details><details><summary>믿음과 책 · 나의 서재</summary><button id="booksLoad">한 주간의 이슈 불러오기</button><select id="topic"></select><select id="volume"></select><img id="bookThumb" width="86" alt=""><p id="libraryInfo"></p><div id="pointList"></div><label>책에서 확인한 원문<textarea id="quoteText"></textarea></label><input id="quotePage" placeholder="인용 쪽수" type="number" min="1"><button disabled id="bookApply">믿음과 책에 넣기</button> <button disabled id="bookWrite" title="이 PC의 Claude(아스트라)가 나의 서재에서 책을 직접 읽고, 질문에 답하는 700~800자 글을 책 속 문장을 인용해 씁니다. 1~3분 걸립니다.">서재에서 읽고 글쓰기</button> <button disabled id="reflectWrite" title="이번 주 소식과 이 책으로 「한 주간의 묵상」을 500자 이상 씁니다. 연결된 AI(GPT · Claude)를 씁니다.">AI로 묵상 쓰기</button></details><details><summary>한 주의 소식 · 일정 넣기</summary><small>칸에 적으면 안내 문장으로 만들어 「한 주의 소식」에 넣습니다. 공개할 일정만 올리세요.</small><div id="agendaRows"></div><details><summary>여러 줄 붙여넣기 · 파일</summary><textarea id="agenda" placeholder="날짜 | 시간 | 행사명 | 장소 — 한 줄에 하나씩&#10;12월 23일 | 19:00 | 성탄 찬양 연습 | 본당"></textarea><input type="file" id="agendaFile" accept=".txt,.csv,.ics"></details><button id="agendaApply">안내 문장으로 추가</button><p id="agendaNote"></p></details><details><summary id="themeLabel">교회력 자동</summary><button id="originalTheme">교회력으로 복귀</button><select id="art"><option value="auto">자동 (2027년은 표어 그릇)</option><option value="bowl">표어 그릇</option><option value="wheat">밀 이삭</option><option value="hills">산길</option><option value="waves">물결</option><option value="dawn">새벽</option><option value="off">배경 없음</option></select>배경 농도 <span id="level"></span><input type="range" min="0" max="25" id="density"><small>아스트라 연결 시 설교 제목과 절기, 색상 설정만 보내 조합을 추천받습니다.</small></details><details><summary>처음 오신 분을 위한 주보</summary><label><input type="checkbox" id="reach"> 안쪽 가운데 단에 위로 글 넣기</label><div id="reachRows"></div><textarea id="reachText" hidden></textarea><small>예배 시간표는 오른쪽으로 옮기고 헌금 명단은 인쇄하지 않습니다. 작업 파일에는 명단이 남습니다.</small></details><button id="clip" hidden>도서 코너 · 예화 클립 선택</button><details><summary>월별 테마 · <span id="seasonName"></span></summary><select id="seasonPick"><option value="auto">교회력 자동 적용</option></select><div id="seasonHint"></div><label>추수감사주일<input type=date id="thanks"></label><label>여름성경학교<input type=date id="camp"></label><label>표지 한 줄 직접 쓰기<input id="message" placeholder="비워 두면 절기 문구 자동 적용"></label></details><details id="layoutPanel"><summary>3단 편집 · 여백과 머리말</summary><label><input id="showGuides" type="checkbox" checked> 안내선 표시</label><div class="grid" id="gridInputs"></div><small id="third"></small><p><button id="resetGrid">기본 여백</button> <button id="alignGrid">단 정렬</button></p><small>단위 mm · 변경 시 양면의 기본 구역을 재배치합니다. 넘치는 글은 7pt까지 줄입니다.</small></details><hr><label>표지 상단<select id="topMode"><option value="note">절기 문구</option><option value="pic">말씀 그림</option><option value="empty">비움</option></select></label><button class="on" id="weekly" style="width:100%">표지 말씀 그림 교체</button><input hidden type="file" id="weeklyFile" accept="image/png,image/jpeg,image/webp"><small style="display:block;margin:7px 0 15px">PNG · JPG · WebP　권장 비율 5.5:1<br>전체 맞춤 · 녹색 자동 보정</small><details open><summary>주보 날짜 및 자료</summary><select id="serviceMode" aria-label="예배 순서 유형"><option value="">날짜에 맞춤</option><option>성탄감사예배</option><option>송구영신예배</option><option>성찬예배</option><option>주일 낮 예배</option></select><button id="applyService">예배 순서 생성</button><small>2025년 특별예배 순서 기준 · 세례식 진행 여부, 찬송과 담당자를 확인하세요.</small><div id="sync" hidden><button id="pull">설교 · 헌금 · 봉사자 · 연도별 명단 갱신</button><p id="result" aria-live="polite"></p></div><input id="url" placeholder="API 주소 (선택) · {date}" type=url><button id="fetchBtn">게시 주보 전체 불러오기</button></details><details id="dawnRest" hidden><summary>새벽기도회 · <span id="dawnNow">평소대로</span></summary><select id="dawnMode" aria-label="새벽기도회 자율 기간"><option value="">평소대로</option><option value="winter">혹한기 자율</option><option value="summer">여름 휴가기 자율</option></select><div id="dawnWords"><label>상자 안내<textarea id="dawnLines" rows="2"></textarea></label><label>첫 주 소식<textarea id="dawnNews" rows="2"></textarea></label></div><button id="dawnApply">이 주보부터 적용</button><p id="dawnNote" aria-live="polite"></p></details><hr>
 <select id="list"></select><div id="fields"><button id="replace">원본 글 편집으로 전환</button><details id="ai" hidden><summary>아스트라 · AI 비서</summary><small>선택한 본문과 요청이 외부 AI에 전송됩니다. 개인정보는 제외하세요.</small><select id="model"><option value="Codex">GPT · Codex CLI</option><option>Claude</option></select><div id="pairBox"><small>PC에서 Astra.cmd 실행 후 <a href="http://127.0.0.1:38725/pair" target="_blank" rel="noopener noreferrer">연결 코드 확인</a></small><input type="password" autocomplete="off" id="pair" placeholder="PC 연결 코드"></div><select id="promptType"><option>맞춤법과 띄어쓰기를 고쳐 주세요</option><option>교회 소식에 맞게 짧고 정중하게 다듬어 주세요</option><option>순서와 담당자를 유지하고 표기만 통일해 주세요</option><option>분량을 20% 줄여 주세요</option></select><input id="instruction" value="맞춤법을 고쳐 주세요"><button id="ask">전송하고 제안 받기</button><textarea id="answer"></textarea><button id="apply">제안 적용</button></details><div id="editing"><button id="boxFresh" hidden>이 칸만 새 자료로 채우기</button><label>제목<input id="title"></label><div id="formRows"></div><p id="formNote" aria-live="polite"></p><details id="rawBox"><summary>글 한꺼번에 보기 · 붙여넣기</summary><textarea id="text" aria-label="본문"></textarea></details></div><div class="grid" id="numbers"></div><select id="align"><option value="left">왼쪽 정렬</option><option value="center">가운데 정렬</option><option value="right">오른쪽 정렬</option></select><button id="remove">상자 삭제</button> <button id="flip">반대 면으로</button>
 </div></aside></main><div id="prints"></div>
 <script src="js/vendor/prosemirror.min.js"></script><script src="js/sermon-doc.js"></script><script src="js/sermon-editor.js"></script><script src="js/issues-feed.js?v=20261220archive1"></script><script src="pdf-lib.min.js"></script><script src="html2canvas.min.js"></script><script>
@@ -961,7 +961,7 @@ const FORMS={
   }
   return X
  }}),
- order:{types:{lead:{name:'설교',fix:true,fields:[['t','설교 제목'],['d','본문 · 설교자']]},item:{num:true,fields:[['t','순서'],['d','곡 · 본문 · 맡은 이',0,2]]}},add:[['item','순서 추가']],
+ order:{note:'예배 순서는 설교 매니저를 따릅니다. 바꿀 것은 설교 매니저에서 고치면 여기에도 들어옵니다.',types:{lead:{name:'설교',fix:true,fields:[['t','설교 제목'],['d','본문 · 설교자']]},item:{num:true,fields:[['t','순서'],['d','곡 · 본문 · 맡은 이',0,2]]}},add:[['item','순서 추가']],
   parse(L){
    let s=L.findIndex(x=>/^\d{1,2}[　\s]/.test(x));if(s<0)s=L.length
    const lead=L.slice(0,s).filter(x=>!x.includes('오늘의 설교')&&!x.includes('SERMON')),X=[{y:'lead',t:lead[0]||'',d:lead.slice(1).join('  ·  ')}]
@@ -1371,6 +1371,32 @@ function fillOrderBlanks(cur,src,only){
  const S=new Map(splitItems('order',src).map(x=>[x.k,x.v])),empty=v=>!v.split('　').slice(1).join('').trim()
  return joinItems('order',splitItems('order',cur).map(x=>x.k[0]==='n'&&empty(x.v)&&S.has(x.k)&&!empty(S.get(x.k))&&(!only||only===x.k)?{...x,v:S.get(x.k)}:x))
 }
+// 예배 순서는 늘 설교 매니저를 따른다 (2027-01-02 목사님: "무조건 설교 매니저를 따라야 합니다")
+// 순서 · 곡 · 본문 · 제목은 설교 매니저의 것으로 바꾸고, 설교 매니저에서 비어 있는 것만 주보에 적어 둔 글을 남긴다
+function followOrder(b,lead){
+ const C=splitItems('order',b.text),had=new Map(C.map(x=>[x.k,x.v])),rest=v=>v.split('　').slice(1).join('　').trim(),said=[]
+ const heads=C.filter(x=>x.k[0]!=='n').map(x=>x.v),old=(heads[1]||'').split(' · '),sub=[lead.scripture||(old.length>1?old[0]:''),lead.preacher||old[1]||''].filter(Boolean).join(' · ')
+ const head=[lead.title||heads[0]||'',sub].filter(Boolean)
+ const list=splitItems('order',lead.lines.join('\n')).map(x=>!rest(x.v)&&rest(had.get(x.k)||'')?{...x,v:had.get(x.k)}:x)
+ if(head[0]!==heads[0])said.push('설교 제목');if((head[1]||'')!==(heads[1]||''))said.push('본문과 설교자')
+ for(const x of list)if(had.get(x.k)!==x.v)said.push(x.v.split('　')[0]+(had.has(x.k)?'':' 더함'))
+ const now=new Set(list.map(x=>x.k));for(const x of C)if(x.k[0]==='n'&&!now.has(x.k))said.push(x.v.split('　')[0]+' 뺌')
+ const moved=C.filter(x=>now.has(x.k)).map(x=>x.k).join()!==list.filter(x=>had.has(x.k)).map(x=>x.k).join();if(moved)said.push('차례')
+ if(said.length){b.text=joinItems('order',[...head.map((v,i)=>({k:'머리'+i,v})),...list]);keepWords(b)}
+ // 화면에서 바로 고쳐 쓴 글자도 설교 매니저에 내용이 있는 곳이면 거둔다. 굵기와 색, 줄 나눔만 바꾼 것은 둔다
+ const bare=t=>String(t||'').replace(/\s+/g,'')
+ for(const [k,w] of Object.entries(b.words||{})){
+  if(w.date!==doc.date||/\|(running|folio|sectionName)/.test(k)||!bare(w.orig))continue
+  if(bare((w.runs||[]).map(r=>r.t||'').join(''))===bare(w.orig))continue
+  said.push('「'+String(w.orig).trim().slice(0,20)+'」');delete b.words[k]
+ }
+ if(b.words&&!Object.keys(b.words).length)delete b.words
+ return said
+}
+function fitOrder(){   // 늘어난 내용이 칸을 넘치면 글자를 줄인다
+ const at=doc.pages[1].findIndex(b=>(b.role||b.key)==='order');if(at<0)return
+ side=1;index=at;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}
+}
 // 이번에 읽은 자료 — 고른 칸 하나만 새 자료로 바꿀 때 쓴다 (2027-01-02). 직접 쓰는 소식과, 저절로 맞추는 시간표에는 단추를 두지 않는다
 let freshSrc=null
 function freshFor(b){
@@ -1400,6 +1426,7 @@ const ROLE_NAMES={order:'예배 순서',wed:'수요기도회',dawn:'새벽기도
 const typedIn=(b,title)=>Object.entries(b?.words||{}).some(([k,w])=>w.date===doc.date&&(title||!/\|(running|folio|sectionName)/.test(k))&&(w.runs||[]).some(r=>r.t?.trim())&&(w.runs||[]).map(r=>r.break?'\n':r.t).join('')!==w.orig)
 const blankBox=b=>!b||!b.pic&&!typedIn(b)&&(!b.text.trim()||['칼럼을 입력하세요.','교회 소식을 입력하세요.','주일 낮 예배　오전 11시'].includes(b.text.trim()))
 let publishHome=null   // 「저장하고 반영하기」 — 이 주보를 홈페이지에 올린다 (2026-12-26 목사님)
+let freshOrder=null   // 올리기 전에 예배 순서를 설교 매니저와 맞춘다
 let keepSpecial=null,freshSpecial=null   // 「작업 저장」 때 특별예배 순서를 설교 매니저와 맞추고 다음 해에도 쓰게 남긴다
 function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publish){
  if(publish){publishHome=publish;$('save').textContent='저장하고 반영하기';$('save').title='주보를 저장하고 홈페이지와 자료실에 올립니다'}
@@ -1443,15 +1470,25 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
  let seq=0
  // 저장해 둔 주보가 있으면 그것을 연다 (2026-12-26 목사님: "저장하기를 하고 나갔는데 수정 한 것이 저장 되지 않았습니다")
  // 예전에는 열 때마다 설교관리 자료로 새로 채워서 고친 것이 사라져 보였다. 새 자료는 「… 갱신」이나 「주보 자동생성」을 누를 때만 들어온다
- async function savedEdition(date){
-  const prefix=ownerKey()+'|'+date+'|',stamp=k=>+k.split('|')[3]
-  const key=(await vaultOp('readonly',s=>s.getAllKeys())).filter(k=>String(k).startsWith(prefix)).sort((a,b)=>stamp(a)-stamp(b)).pop()
-  const row=key&&await vaultOp('readonly',s=>s.get(key))
-  return row?.data?.pages?.length===2?{data:row.data,stamp:stamp(key)}:null
+ // 설교 매니저의 그 날 순서. 절기 예배처럼 정해 둔 순서를 쓰는 날과, 순서가 없는 날은 null
+ function orderLead(date,rows){
+  const sun=rows.filter(r=>r.service==='주일 낮 예배'&&r.date===date),r=sun[0]
+  return sun.length===1&&r.order?.length&&!specialKind(date,rows)?{title:r.title,scripture:r.scripture,preacher:r.preacher,lines:r.order.map((x,i)=>String(i+1).padStart(2,'0')+'　'+x)}:null
+ }
+ const orderBox=()=>{const b=doc.pages.flat().find(x=>(x.role||x.key)==='order');return b&&!b.pic&&b.title==='주일 낮 예배'&&b.text.trim()?b:null}
+ const orderSaid=L=>L.length?'예배 순서를 설교 매니저대로 맞춤('+L.slice(0,5).join(', ')+(L.length>5?' 등 '+L.length+'곳':'')+')':''
+ freshOrder=async()=>{
+  const date=$('date').value,mine=doc,r=await Promise.race([read(date),new Promise(ok=>setTimeout(ok,8000))]).catch(()=>null)
+  if(doc!==mine||$('date').value!==date)return ''
+  if(!r||/설교 조회 실패/.test(r.status||''))return '설교 매니저를 확인하지 못해 순서는 화면대로'
+  const lead=orderLead(date,r.rows),b=orderBox();if(!lead||!b)return ''
+  closeWord();const was=JSON.stringify([doc,side,index]),did=followOrder(b,lead)
+  if(did.length){historyStack.push(was);doc.auto=doc.auto||{v:2};doc.auto.order=b.text;fitOrder()}
+  return orderSaid(did)
  }
  async function openDate(first){
   const id=++seq,date=$('date').value,initial=doc,status=$('result')
-  const saved=date?await savedEdition(date).catch(()=>null):null
+  const saved=date?await openEdition(date).catch(()=>null):null
   if(id!==seq||date!==$('date').value||initial!==doc)return
   if(!saved)return sync()
   closeWord();if(first!==true)remember()
@@ -1463,13 +1500,18 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
    serviceRows=r.rows;specialSet=r.special||null;dawnPanel(r.dawn)
    // 새벽기도회와 주일학교 시간은 저장본을 열 때도 지금 것으로 맞춘다
    fitWeek()
-   {closeWord();const was=JSON.stringify(doc),did=putInfoTimes(r.dawn,date);if(did){const now=doc;doc=JSON.parse(was);remember();doc=now;render();status.textContent=said+' · '+did+'을 지금 것으로 맞췄습니다'}}
+   // 예배 순서는 설교 매니저의 지금 내용으로
+   let tail=''
+   {closeWord();const was=JSON.stringify([doc,side,index]),did=putInfoTimes(r.dawn,date),lead=orderLead(date,r.rows),b=orderBox(),order=lead&&b?followOrder(b,lead):[]
+    if(lead&&b){doc.auto=doc.auto||{};doc.auto.order=b.text}
+    if(did||order.length){historyStack.push(was);render();if(order.length)fitOrder()}
+    tail=[orderSaid(order),did?did+'을 지금 것으로 맞췄습니다':'',/설교 조회 실패/.test(r.status||'')?'설교 매니저를 확인하지 못했습니다':''].filter(Boolean).join(' · ');if(tail)status.textContent=said+' · '+tail}
    const newer=doc.special===date&&specialSet?.orders?.[specialSet.week]?.at>doc.specialAt&&!writing
-   if(newer){remember();const moved=takeSpecial();render();if(moved)status.textContent=said+' · '+moved}
+   if(newer){remember();const moved=takeSpecial();render();if(moved)status.textContent=[said,tail,moved].filter(Boolean).join(' · ')}
    if(doc.special===date&&specialSet?.week)doc.specialBase??=specialState(specialBox(specialSet.week))
    const more=[r.notes&&doc.notes!==r.notes.id?'이번 주 광고 '+r.notes.count+'건':'',r.special?.week&&doc.special!==date&&bookKind(doc.pages[0].find(x=>x.role==='book'))!==r.special.week?r.special.week+' 순서':''].filter(Boolean)
-   if(more.length)status.textContent=said+' · '+more.join(' · ')+' 아직 없음 · 「'+$('pull').textContent.trim()+'」을 누르면 들어갑니다'
-  }catch{}
+   if(more.length)status.textContent=[said,tail,...more].filter(Boolean).join(' · ')+' 아직 없음 · 「'+$('pull').textContent.trim()+'」을 누르면 들어갑니다'
+  }catch{if(doc===mine&&id===seq)status.textContent=said+' · 설교 매니저를 확인하지 못했습니다'}
  }
  // 새벽기도회 자율 기간 — 해마다 혹한기와 여름 휴가기. 적용한 주보부터 다시 바꿀 때까지 이어진다 (2026-12-26 목사님)
  let dawnState=null
@@ -1538,6 +1580,10 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
     // 기록이 없는 주에 손으로 적어 둔 수요기도회 글은 다시 불러와도 지우지 않는다
     if(key==='wed'&&!wed&&!b.pic&&doc.date===date&&b.text.trim()&&b.text!==values.wed&&!/^이번 주 수요기도회는 드리지 않습니다|^\d+월 \d+일 수요일 오전 11:00$/.test(b.text)){wedNote='수요기도회는 적어 둔 글 그대로';continue}
     if(b.pic){delete b.pic;b.key=key;if(key==='cover')b.title='운평장로교회'}
+    if(key==='order'&&!fillAll&&doc.date===date&&orderBox()===b){   // 같은 주보를 다시 받을 때 — 설교 매니저에 없는 것은 적어 둔 글을 지우지 않는다
+     if(!lines.length)continue
+     const lead=orderLead(date,rows);if(lead){followOrder(b,lead);b.size=10;b.line=1.55;src.order=b.text;continue}
+    }
     if(key==='service'&&b.text!==values[key])delete b.words
     b.text=values[key]
     if(key==='order'){b.title=kind||'주일 낮 예배';delete b.words;b.size=10;b.line=1.55}
@@ -1582,6 +1628,10 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
     const X=splitItems(k,b.text),Y=X.filter(x=>!/^주일\s*헌금\|/.test(x.k));if(X.length!==Y.length){b.text=joinItems(k,Y);keepWords(b);put.push('주일헌금 뺌')}
    }
    const now=src[k],was=doc.auto[k];if(!now)continue
+   if(k==='order'&&b===orderBox()){
+    const lead=orderLead(date,result.rows)
+    if(lead){const did=followOrder(b,lead);doc.auto[k]=b.text;if(did.length)put.push(orderSaid(did));continue}
+   }
    // 받은 자료 기록이 없거나 그 기록을 처음 적던 때(1판)의 주보는, 비어 있는 순서 내용을 한 번 채운다. 그 뒤로는 기록과 견주어 바뀐 것만
    if(k==='order'&&!(doc.auto.v>=2)&&!blankBox(b)){
     const t0=b.text,had=live(b)
@@ -1621,9 +1671,8 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
   if(week&&doc.special!==date){if(bk?.title!==week)putSpecial(week,false);doc.special=date;put.push(week+' 순서')}
   const took=week?takeSpecial():'';if(took)put.push(took)
   doc.date=date;show(1)
-  if(put.some(x=>x.startsWith('예배 순서'))){   // 늘어난 내용이 칸을 넘치면 글자를 줄인다
-   const at=page().findIndex(b=>(b.role||b.key)==='order')
-   if(at>=0){index=at;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}}
+  if(put.some(x=>x.startsWith('예배 순서'))){
+   fitOrder()
   }
   fitWeek()
   result.wedNote=wedNote;result.kept=[put.length?'바뀐 자료를 넣은 칸: '+put.join(', '):'저장한 뒤 바뀐 자료 없음',
@@ -1659,12 +1708,13 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
   return used.includes('p')?'섬기는 사람 · 선교지 · 교육 안내 = '+prev.date+' 주보에서':''
  }
  async function previousEdition(date){
-  const prefix=ownerKey()+'|'
-  const all=(await vaultOp('readonly',s=>s.getAllKeys())).filter(k=>k.startsWith(prefix)).map(k=>{const [,d,kind,stamp]=k.split('|');return {k,d,kind,stamp:+stamp}}).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.d)&&x.d<date)
+  // 다른 컴퓨터에서 저장한 지난 주보도 본다 (2027-01-02)
+  const far=serverOn()?await srv('GET','studio_editions?select=id,bdate,kind,saved_at&bdate=lt.'+date+'&order=bdate.desc,saved_at.desc&limit=40',null,'',8000).catch(()=>[]):[],got=new Set(far.map(x=>x.id)),sent=sentKeys()
+  const all=far.map(x=>({sid:x.id,d:x.bdate,kind:x.kind,stamp:Date.parse(x.saved_at)})).concat((await localKeys()).map(k=>{const [,d,kind,stamp,sid]=k.split('|');return {k,d,kind,stamp:+stamp,sid:sid||sent[k]}}).filter(x=>!got.has(x.sid)&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&x.d<date))
   const pool=all.some(x=>x.kind==='주일')?all.filter(x=>x.kind==='주일'):all
   pool.sort((a,b)=>a.d!==b.d?(a.d<b.d?1:-1):b.stamp-a.stamp)
   for(const x of pool.slice(0,6)){
-   const row=await vaultOp('readonly',s=>s.get(x.k)),pages=(row?.data?.pages||[]).flat(),boxes={}
+   const row=x.k?await vaultOp('readonly',s=>s.get(x.k)):{data:await serverData(x.sid).catch(()=>null)},pages=(row?.data?.pages||[]).flat(),boxes={}
    for(const k of ['team','partners','info']){const b=pages.find(y=>y.role===k);if(b?.text?.trim())boxes[k]=b}
    const foot=pages.find(y=>y.role==='foot')
    if(foot?.text?.trim()&&foot.text!==FOOT_OLD)boxes.foot=foot   // 성함·전화를 고쳤으면 다음 주에도 그대로
@@ -1685,7 +1735,7 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
   const date=$('date').value,btn=$('autoMake'),status=$('result')
   if(!date)return alert('주보 날짜를 고르세요.')
   // 저장해 둔 주보가 있으면 지금 화면에서 이어서 — 저장한 뒤 바뀐 자료만 넣는다. 보관함을 읽지 못하면 지우지 않는 쪽으로
-  const kept=await savedEdition(date).then(x=>!!x,()=>doc.date===date)
+  const kept=doc.date===date&&known[date]?.length>0||await hasEdition(date).catch(()=>doc.date===date)
   if(kept&&doc.date!==date)await openDate()
   const going=kept&&doc.date===date
   if(date!==$('date').value||autoBusy)return
@@ -2259,9 +2309,11 @@ function homepageRecord(){
    }
   }
   const bk=all.find(x=>x.role==='book'||x.key==='book')
-  if(bk&&!bk.pic&&!isSpecial(bk)&&bk.text.trim()){
+  if(bk&&!bk.pic&&!isSpecial(bk)&&(bk.text.trim()||typedIn(bk))){
    el=draw(bk);data.column_title=[text(el.querySelector('.bookTitle')),text(el.querySelector('.bookByline'))].filter(Boolean).join(' · ')
    data.column_body=[...el.querySelectorAll('.bookIssue,.bookAsk,.bookNote,.prose')].map(text).filter(Boolean).join('\n')
+   // 빈 칸을 눌러 바로 쓴 글(「말씀과 실천」)은 .plain 에 있고, 이름은 머리 제목에 있다 (2027-01-02)
+   if(!data.column_body){data.column_body=[...el.querySelectorAll('.bodyText .plain')].map(many).filter(Boolean).join('\n');if(data.column_body&&!data.column_title)data.column_title=text(el.querySelector('.running>.editableText:not(.folio)')).split('/')[0].trim()}
   }
   // 그 주의 송구영신 · 성탄 감사예배 — 홈페이지의 「이번 주 말씀」과 「오늘의 예배」가 이 제목 · 본문 · 순서를 쓴다
   data.special=null
@@ -2350,22 +2402,123 @@ async function vaultOp(mode,fn){
  })}finally{db.close()}
 }
 function ownerKey(){return official?archiveUser()?.user?.id||'guest':'local'}
-async function listEditions(){
- const prefix=ownerKey()+'|'
- const keys=await vaultOp('readonly',s=>s.getAllKeys())
- const list=$('archiveList');list.replaceChildren()
- for(const key of keys.filter(x=>x.startsWith(prefix)).sort().reverse()){
-  const [,date,kind,stamp]=key.split('|')
-  list.add(new Option(date+' '+kind+' · '+new Date(+stamp).toLocaleString('ko-KR'),key))
+// ── 서버 보관 (2027-01-02 목사님: "집에서 작성 하든 교회에서 작성 하든 저장은 서버에 되어야 합니다. 어디서 만들든지 동일 하게 열려야 합니다.")
+// 저장할 때마다 studio_editions 에 한 줄씩 쌓는다(관리자만). 이 브라우저에도 남겨 두고, 서버에 못 보낸 것은 이어질 때 보낸다.
+// bases = 이어받은 저장본. 아무도 이어받지 않은 저장본(끝)이 둘이면 두 컴퓨터에서 따로 고친 것이라, 시각을 보여 주고 고르시게 한다
+const known={}   // 날짜 → 지금 화면이 이어받은 끝 저장본들
+const serverOn=()=>!!window.serverApi||official&&!!archiveUser()?.access_token
+async function srv(method,path,body,prefer,ms=20000){
+ const go=window.serverApi?window.serverApi(method,path,body,prefer):fetch(window.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method,cache:'no-store',body:body?JSON.stringify(body):undefined,
+  headers:{apikey:window.SUPABASE_ANON_KEY,Authorization:'Bearer '+archiveUser()?.access_token,'Content-Type':'application/json',...(prefer?{Prefer:prefer}:{})}}).then(async r=>{const t=await r.text();if(!r.ok)throw Error(t||'HTTP '+r.status);return t?JSON.parse(t):null})
+ let timer;try{return await Promise.race([go,new Promise((_,no)=>{timer=setTimeout(()=>no(Error('서버 응답이 늦습니다')),ms)})])}finally{clearTimeout(timer)}
+}
+const clock=t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})
+const myDevice=()=>{try{return localStorage['woon.device']||(localStorage['woon.device']=crypto.randomUUID())}catch{return ''}}
+const sentKeys=()=>{try{return JSON.parse(localStorage['woon.studio.sent']||'{}')}catch{return {}}}
+const markSent=(key,sid)=>{try{localStorage['woon.studio.sent']=JSON.stringify({...sentKeys(),[key]:sid})}catch{}}
+const keyStamp=k=>+String(k).split('|')[3]
+const localKeys=async date=>{const prefix=ownerKey()+'|'+(date?date+'|':'');return (await vaultOp('readonly',s=>s.getAllKeys())).filter(k=>String(k).startsWith(prefix)).sort((a,b)=>keyStamp(a)-keyStamp(b))}
+async function savedEdition(date){   // 이 브라우저의 마지막 저장본
+ const key=(await localKeys(date)).pop(),row=key&&await vaultOp('readonly',s=>s.get(key))
+ return row?.data?.pages?.length===2?{data:row.data,stamp:keyStamp(key),sid:row.sid||sentKeys()[key]}:null
+}
+const sayServer=(t,bad)=>{const v=$('srvState');v.textContent=t;v.style.cssText=bad?'color:#fff;font-weight:700':''}
+const serverRows=date=>srv('GET','studio_editions?select=id,bdate,kind,saved_at,bases,device'+(date?'&bdate=eq.'+date:'')+'&order=bdate.desc,saved_at.desc&limit=200',null,'',10000)
+const serverData=async id=>(await srv('GET','studio_editions?select=data&id=eq.'+id))?.[0]?.data
+const tips=rows=>{const over=new Set(rows.flatMap(r=>r.bases||[]));return rows.filter(r=>!over.has(r.id))}
+const putServer=e=>srv('POST','studio_editions?on_conflict=id',{id:e.sid,bdate:e.date,kind:e.kind,saved_at:new Date(e.stamp).toISOString(),bases:e.bases||[],device:myDevice(),data:e.data},'resolution=ignore-duplicates,return=minimal',60000)
+// 아직 서버에 없는 이 브라우저의 저장본을 올린다. 서버 저장이 생기기 전 것(이름에 번호가 없는 것)은 날짜마다 마지막 것만
+let sending=Promise.resolve()
+function sendLocal(date){return sending=sending.catch(()=>{}).then(async()=>{
+ const sent=sentKeys(),keys=await localKeys(date),last={},line={};for(const k of keys)last[k.split('|')[1]]=k
+ for(const key of keys){
+  const [,d,kind,stamp,sid]=key.split('|'),before=line[d];if(sid||sent[key])line[d]=sid||sent[key]
+  if(sent[key]||!sid&&key!==last[d]||!/^\d{4}-\d\d-\d\d$/.test(d))continue
+  const row=await vaultOp('readonly',s=>s.get(key));if(row?.data?.pages?.length!==2)continue
+  if(!row.sid){row.sid=sid||crypto.randomUUID();row.bases=row.bases||(before?[before]:[]);await vaultOp('readwrite',s=>s.put(row))}
+  await putServer({sid:row.sid,date:d,kind,stamp:+stamp,bases:row.bases,data:row.data});markSent(key,row.sid);line[d]=row.sid
  }
- if(!list.length)list.add(new Option('이 브라우저에 보관된 작업 없음',''))
+})}
+async function retrySend(){
+ if(!serverOn())return
+ try{const sent=sentKeys(),left=(await localKeys()).some(k=>k.split('|')[4]&&!sent[k]);await sendLocal();if(left)sayServer('서버에 저장됨')}catch{}
+}
+window.addEventListener('online',retrySend);setInterval(async()=>{const sent=sentKeys();if((await localKeys().catch(()=>[])).some(k=>k.split('|')[4]&&!sent[k]))retrySend()},60000)
+// 두 저장본이 어디가 다른지 — 칸 이름으로
+const boxFace=d=>new Map(d.pages.flat().map((b,i)=>[b.role||b.key+i,JSON.stringify([b.title,b.text,b.words||null,b.pic||null])]))
+function unlike(a,b){
+ const A=boxFace(a),B=boxFace(b),name=k=>ROLE_NAMES[k]||{book:'겉면 왼쪽 칸',cover:'표지',issue:'날짜와 호수',foot:'교회 안내'}[k]||'그 밖의 칸'
+ return [...new Set([...A.keys(),...B.keys()].filter(k=>A.get(k)!==B.get(k)).map(name))]
+}
+function chooseEdition(date,list){return new Promise(done=>{
+ const d=document.createElement('dialog'),mk=(t,x,css)=>{const v=document.createElement(t);v.textContent=x;v.style.cssText=css||'';return v}
+ d.id='pickEdition';d.style.cssText='border:1px solid #d2d3df;border-radius:8px;padding:22px 24px;max-width:460px;color:#242442'
+ const diff=unlike(list[0].data,list[1].data)
+ d.append(mk('h3','따로 저장한 '+date+' 주보가 '+list.length+'개 있습니다','margin:0 0 8px'),mk('p','이어서 쓸 것을 고르세요. 고르지 않은 것도 「지난 주보 열기」에 남습니다.'+(diff.length?' 서로 다른 칸: '+diff.join(', '):''),'margin:0 0 14px;line-height:1.5'))
+ for(const e of list){const b=mk('button',clock(e.stamp)+' · '+(e.device===myDevice()?'이 컴퓨터':'다른 컴퓨터')+'에서 저장한 것','display:block;width:100%;min-height:44px;margin-top:8px');b.type='button';b.onclick=()=>{d.close();d.remove();done(e)};d.append(b)}
+ d.addEventListener('cancel',e=>e.preventDefault());document.body.append(d);d.showModal()
+})}
+// 그 날짜의 끝 저장본. 둘 이상이면 고르시게 하고, 고른 것이 나머지를 이어받은 것으로 적어 다시 묻지 않는다
+async function settle(date,rows){
+ const list=[];for(const r of rows)list.push({...r,stamp:Date.parse(r.saved_at),data:await serverData(r.id)})
+ const good=list.filter(e=>e.data?.pages?.length===2);if(!good.length)return null
+ if(good.length===1)return good[0]
+ const e=good.every(x=>!unlike(good[0].data,x.data).length)?good[0]:await chooseEdition(date,good)
+ const next={...e,sid:crypto.randomUUID(),date,stamp:Math.max(Date.now(),...good.map(x=>x.stamp+1)),bases:good.map(x=>x.id)}
+ await putServer(next).then(()=>{known[date]=[next.sid]},()=>{known[date]=next.bases})
+ return e
+}
+async function openEdition(date){
+ if(!serverOn())return savedEdition(date)
+ sayServer('서버에서 여는 중…')
+ try{
+  await sendLocal(date);const rows=tips(await serverRows(date));known[date]=rows.map(r=>r.id)
+  retrySend()
+  if(!rows.length){sayServer('아직 저장하지 않은 주보');return null}
+  const e=await settle(date,rows);if(!e)throw Error('저장본을 읽지 못했습니다')
+  sayServer(clock(e.stamp)+'에 서버에 저장됨');return {data:e.data,stamp:e.stamp}
+ }catch(err){
+  const e=await savedEdition(date).catch(()=>null);known[date]=e?.sid?[e.sid]:[]
+  sayServer('서버에 닿지 못함 · '+(e?'이 컴퓨터에 남은 것을 열었습니다':'저장한 주보가 있는지 확인하지 못했습니다'),true);return e
+ }
+}
+const hasEdition=async date=>!!await savedEdition(date)||serverOn()&&(await serverRows(date)).length>0
+// 이 브라우저에 남긴 저장본을 서버로. 그 사이 다른 컴퓨터에서 저장한 것이 있으면 고르시게 한다. 돌려주는 값: ok · later(서버에 못 보냄) · other(다른 것을 고름)
+async function storeServer(date,entry,inBrowser){
+ if(!serverOn())return 'ok'
+ sayServer('서버에 저장하는 중…')
+ try{if(inBrowser)await sendLocal(date);else await putServer(entry)}
+ catch(e){if(!inBrowser)throw e;sayServer('이 컴퓨터에만 저장됨 · 서버에는 이어지면 보냅니다',true);return 'later'}
+ sayServer(clock(entry.stamp)+'에 서버에 저장됨')
+ const rows=await serverRows(date).then(tips,()=>[]);if(rows.length<2)return 'ok'
+ const e=await settle(date,rows).catch(()=>null);if(!e||!unlike(e.data,entry.data).length)return 'ok'
+ remember();doc=e.data;doc.date=date;show(1);sayServer(clock(e.stamp)+'에 서버에 저장됨');return 'other'
+}
+async function listEditions(){
+ const list=$('archiveList'),sent=sentKeys(),far=serverOn()?await serverRows().catch(()=>null):[],got=new Set((far||[]).map(r=>r.id))
+ const all=(far||[]).map(r=>({v:'s:'+r.id,d:r.bdate,kind:r.kind,stamp:Date.parse(r.saved_at),at:r.device===myDevice()?'이 컴퓨터':'다른 컴퓨터'}))
+  .concat((await localKeys()).filter(k=>!got.has(k.split('|')[4]||sent[k])).map(k=>{const [,d,kind,stamp]=k.split('|');return {v:k,d,kind,stamp:+stamp,at:serverOn()?'이 컴퓨터에만':''}}))
+ list.replaceChildren(...all.sort((a,b)=>a.d!==b.d?(a.d<b.d?1:-1):b.stamp-a.stamp).map(x=>new Option([x.d+' '+x.kind,clock(x.stamp),x.at].filter(Boolean).join(' · '),x.v)))
+ if(!list.length)list.add(new Option('저장한 주보 없음',''))
+}
+// 열어 둔 사이 새 편집실이 올라오면 알리기만 한다 — 쓰던 글이 사라지지 않게 저절로 바꾸지 않는다
+{const mine=document.querySelector('meta[name=studio-version]')?.content;let at=0
+ const look=async()=>{
+  if(document.hidden||!official||Date.now()-at<300000)return;at=Date.now()
+  try{const t=await (await fetch('studio.html?look='+at,{headers:{Range:'bytes=0-600'},cache:'no-store'})).text(),v=t.slice(0,600).match(/studio-version" content="([^"]+)/)?.[1];if(v&&v!==mine)$('newStudio').hidden=false}catch{}
+ }
+ setTimeout(look,4000);document.addEventListener('visibilitychange',look)
+ $('newStudio').onclick=async()=>{if(!window.askLeave||await window.askLeave())location.replace('studio.html?fresh='+Date.now())}
 }
 $('archivePanel').ontoggle=()=>{if($('archivePanel').open)listEditions().catch(()=>archiveLabel.textContent='이 브라우저의 보관함을 열 수 없습니다.')}
 $('reopen').onclick=async()=>{
- const key=$('archiveList').value
- if(!key||!key.startsWith(ownerKey()+'|'))return
- const row=await vaultOp('readonly',s=>s.get(key));if(!row)return
- remember();doc=row.data;$('date').value=doc.date;show(0);archiveLabel.textContent='보관본을 열었습니다.'
+ const key=$('archiveList').value;if(!key)return
+ try{
+  const data=key.startsWith('s:')?await serverData(key.slice(2)):key.startsWith(ownerKey()+'|')?(await vaultOp('readonly',s=>s.get(key)))?.data:null;if(!data)return
+  remember();doc=data;$('date').value=doc.date;show(0);archiveLabel.textContent='보관본을 열었습니다. 저장하면 이것이 지금 주보가 됩니다.'
+  // 목록에서 보고 고르신 것이므로, 저장하면 지금 것을 이어받는다
+  if(serverOn())known[doc.date]=await serverRows(doc.date).then(r=>tips(r).map(x=>x.id),()=>known[doc.date])
+ }catch(e){archiveLabel.textContent='보관본을 열지 못했습니다 · '+e.message}
 }
 $('digital').onclick=async()=>{
  try{let bytes=await outputPDF(true);downloadBytes(bytes,$('date').value+' '+edition()+'주보-자료실.pdf','application/pdf')}catch(e){alert(e.message)}
@@ -2400,10 +2553,11 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
   const date=$('date').value,kind=edition()
   if(!date){alert('주보 날짜를 선택하세요.');return false}
   if(freshSpecial&&!$('save').disabled){$('save').disabled=true;try{await freshSpecial()}finally{$('save').disabled=false}}
+  let order='';if(reflect&&freshOrder&&!$('save').disabled){$('save').disabled=true;archiveLabel.textContent='설교 매니저와 맞추는 중…';try{order=await freshOrder()}finally{$('save').disabled=false}}
   if(reflect&&printCheck()){alert(printCheck());return false}
   const at=Date.now(),spec=doc.pages[0].find(isSpecial),mark={at,since:doc.specialAt||0,touched:!!spec&&specialTouched(spec.title)}
   if(spec){doc.specialAt=at;doc.specialBase=specialState(spec)}
-  const snapshot=JSON.stringify({...doc,date}),id=ownerKey()+'|'+date+'|'+kind+'|'+at
+  const snapshot=JSON.stringify({...doc,date}),sid=crypto.randomUUID(),entry={sid,date,kind,stamp:at,bases:known[date]||[],data:JSON.parse(snapshot)},id=ownerKey()+'|'+date+'|'+kind+'|'+at+(serverOn()?'|'+sid:'')
   let ready
   if(local&&reflect){
    ready=new Promise(resolve=>waiting=resolve)
@@ -2412,10 +2566,14 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
   $('archivePanel').open=true;archiveLabel.textContent='보관 중…';$('save').disabled=true
   let stored=false,home=''
   try{
-   await vaultOp('readwrite',s=>s.put({id,data:JSON.parse(snapshot)}));stored=true
+   stored=await vaultOp('readwrite',s=>s.put({id,sid,bases:entry.bases,data:entry.data})).then(()=>true,e=>{if(!serverOn())throw e;return false})
+   known[date]=[sid];const far=await storeServer(date,entry,stored)
+   stored=true
    await listEditions()
-   let also=await keepSpecial?.(mark)||''
-   if(!reflect){archiveLabel.textContent=['저장했습니다 · 홈페이지에는 아직 올리지 않았습니다',also].filter(Boolean).join(' · ');return true}
+   if(far==='other'){archiveLabel.textContent='고르신 저장본을 열었습니다. 확인하고 다시 저장해 주세요.';return false}
+   let also=[order,far==='later'?'서버에는 아직 저장되지 않음(이 컴퓨터에만)':'',await keepSpecial?.(mark)||''].filter(Boolean).join(' · ')
+   if(!reflect&&far==='later'){archiveLabel.textContent='인터넷이 이어지지 않아 이 컴퓨터에만 저장했습니다. 이어지면 서버로 저절로 올라갑니다. 나가셔도 이 컴퓨터에는 남아 있습니다.';return false}
+   if(!reflect){archiveLabel.textContent=[(serverOn()?'서버에 저장했습니다':'저장했습니다')+' · 홈페이지에는 아직 올리지 않았습니다',also].filter(Boolean).join(' · ');return true}
    if(publishHome){archiveLabel.textContent='홈페이지에 올리는 중…';also=[await publishHome(date,homepageRecord()),also].filter(Boolean).join(' · ');home=also}
    if(!local&&!official){archiveLabel.textContent=home||'이 브라우저에 보관 완료 · 홈페이지에서 열어 자료실에 등록하세요.';return true}
    if(local&&!handoff)throw Error('팝업 차단을 해제한 후 다시 저장하세요.')
