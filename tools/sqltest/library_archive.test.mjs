@@ -1,0 +1,35 @@
+// 자료실 · 인쇄실에서 내리기(20270102_2045_library_archive) 시험 — 가짜 자료만(PGlite).  node tools/sqltest/run-all.mjs library_archive
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+const repo = process.argv[2];
+const db = new PGlite();
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) { pass++; console.log('  ok', m); } else { fail++; console.log('  FAIL', m); } };
+await db.exec(`
+create role anon; create role authenticated;
+create table public.schema_log(file text primary key, applied_at timestamptz not null default now(), note text);
+create table public.resources(id bigint generated always as identity primary key, category text, title text, path text, size bigint);
+create table public.print_docs(id bigint generated always as identity primary key, service_date date, section text, file_name text, path text, body text, unique (service_date, section, file_name));
+grant all on public.resources, public.print_docs to authenticated;
+alter table public.resources enable row level security; alter table public.print_docs enable row level security;
+create function public.t_teacher() returns boolean language sql stable as $$ select coalesce(current_setting('t.t', true), '') = '1' $$;
+create policy r on public.resources for select to authenticated using (category <> 'teacher-youth' or public.t_teacher());
+create policy p on public.print_docs for all to authenticated using (public.t_teacher()) with check (public.t_teacher());
+insert into public.resources(category, title) values ('teacher-youth','2027-01-03/중등부 교사용.docx'),('teacher-youth','2027-01-03/중등부 교사용.pdf'),('teacher-youth','2027-01-03/고등부 교사용.docx'),('middle','2027-01-03 중등부 학생용.docx');
+insert into public.print_docs(service_date, section, file_name, body) select '2027-01-03','youth',n,'x' from unnest(array['중등부 교사용.docx','중등부 교사용.pdf','고등부 교사용.docx','고등부 교사용.pdf','중등부 학생용.docx']) n;
+insert into public.print_docs(service_date, section, file_name, body) values ('2027-01-10','youth','중등부 교사용.pdf','x');
+`);
+const as = async (t, sql) => { await db.exec(`select set_config('t.t','${t}',false); set role authenticated`); try { return (await db.query(sql)).rows; } finally { await db.exec('reset role'); } };
+const R = `select title n from public.resources order by id`, P = `select file_name n from public.print_docs where service_date = '2027-01-03' order by id`;
+const names = async (t, q) => (await as(t, q)).map(x => x.n).join('|');
+const mig = fs.readFileSync(repo + '/supabase/20270102_2045_library_archive.sql', 'utf8');
+await db.exec(mig); await db.exec(mig);
+ok(await names(1, R) === '2027-01-03/중등부 교사용.pdf|2027-01-03/고등부 교사용.docx|2027-01-03 중등부 학생용.docx', 'PDF 가 있는 부서의 Word 만 내려감');
+ok(await names(1, P) === '고등부 교사용.docx|고등부 교사용.pdf|중등부 학생용.docx', '인쇄실: PDF 가 교사 자료실에 있는 부서만 내려감');
+ok(await names(0, R) === '2027-01-03 중등부 학생용.docx' && await names(0, P) === '', '교사가 아닌 사람에게 넓어지지 않음');
+ok((await db.query('select count(*)::int n from public.resources')).rows[0].n === 4 && (await db.query('select count(*)::int n from public.print_docs')).rows[0].n === 6, '지워진 줄 없음');
+await as(1, `insert into public.print_docs(service_date, section, file_name, body) values ('2027-01-03','youth','중등부 교사용.pdf','새') on conflict (service_date, section, file_name) do update set body = excluded.body`);
+ok((await names(1, P)).endsWith('중등부 교사용.pdf'), '내린 것과 같은 이름을 다시 올릴 수 있음');
+ok((await as(1, `select * from public.print_docs where service_date = '2027-01-10'`)).length === 1, '다른 날짜는 그대로');
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
