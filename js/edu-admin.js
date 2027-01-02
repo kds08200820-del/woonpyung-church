@@ -11,7 +11,7 @@
  *    교적에서 골라 같은 양식의 증명서를 발급하고 그 성도의 자료실(member_files)에 넣는다. 강의실 이수 기록이 있으면 저절로 잇는다.
  *    서버: supabase/20261025_2000_edu_cert_pastor.sql (edu_is_pastor · 목회자만 발급)
  */
-console.log('[edu-admin.js] v20261228qt6');
+console.log('[edu-admin.js] v20270102qm1');
 
 (function () {
   if (window.WPCEduAdmin) return;
@@ -66,6 +66,7 @@ console.log('[edu-admin.js] v20261228qt6');
     ['eduDoneCard', 'eduProgCard', 'eduCertCard'].forEach(function (id, i) { var c = panel.querySelector('#' + id); if (c) c.onclick = function () { openModal(['done', 'prog', 'cert'][i]); }; });
     var more = panel.querySelector('[data-edu-open]'); if (more) more.onclick = function () { openModal('done'); };
     dashQt(panel);
+    dashQtMedia(panel);
     load().then(function () {
       var ps = passed(), nOf = function (c) { return ps.filter(function (r) { return r.course === c; }).length; }, nI = nOf('infant');
       var wait = ps.filter(function (r) { return !certOf(r); });
@@ -113,6 +114,79 @@ console.log('[edu-admin.js] v20261228qt6');
     }
     if (window.WPCQtSchool) return open();
     var s = document.createElement('script'); s.src = 'js/qt-school.js?v=20261228qt15'; s.onload = open; s.onerror = open; document.body.appendChild(s);
+  }
+  // QT 학교 영상(2027-01-02 담임목사 요청) — '미디어 · 관리'의 카드. 강의실에 올린 강의 영상과 교재 · 과제지를 대시보드에서 바로 본다
+  //   목록은 강의실과 같은 rpc qts_state(관리자에게는 공개 전 강의도 온다). 올리기 · 공개는 강의실의 '강의 올리기'(classroom.html#qt/manage)에서 한다
+  function dashQtMedia(panel) {
+    var card = panel.querySelector('#qtsMediaCard'), num = panel.querySelector('#qtsMediaNum'), sub = panel.querySelector('#qtsMediaSub');
+    if (!card) return;
+    function count() {
+      return X.api('POST', 'rpc/qts_state', {}).then(function (q) {
+        if (!q || !q.ok) throw new Error((q && q.error) || '');
+        if (!q.admin) { num.textContent = '–'; sub.textContent = '관리자만 볼 수 있습니다'; return null; }
+        var v = q.lessons.filter(function (l) { return l.key; }), on = v.filter(function (l) { return l.published; }).length;
+        num.textContent = v.length + '편';
+        sub.textContent = (!v.length ? '올린 영상이 없습니다' : on === v.length ? '모두 공개 중' : on ? '공개 ' + on + ' · 공개 전 ' + (v.length - on) : '모두 공개 전') + ' · 자료 ' + q.files.length + '개 · 눌러서 보기';
+        return q;
+      });
+    }
+    card.onclick = function () { openQtMedia(count); };
+    count().catch(function () { num.textContent = '–'; sub.textContent = '불러오지 못했습니다'; });
+  }
+  function openQtMedia(get) {
+    var m = overlay(820);
+    m.box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0;color:var(--accent,#111111)">QT 학교 영상</h3>' +
+      '<div style="display:flex;gap:6px"><a class="btn btn-line" href="classroom.html#qt/manage" target="_blank" rel="noopener" style="padding:3px 11px">올리기 · 공개</a><button type="button" class="btn btn-line" data-x="close" style="padding:3px 11px">닫기</button></div></div>' +
+      '<div data-play hidden style="position:sticky;top:0;background:#fff;padding-bottom:10px;z-index:1"><video controls playsinline style="display:block;width:100%;max-height:46vh;background:#000"></video><b data-now style="display:block;margin-top:8px;font-size:.9rem"></b></div>' +
+      '<p data-msg role="status" style="margin:0;font-size:.84rem;color:#A33A2A"></p><div data-list><p class="qt-loading">불러오는 중…</p></div>';
+    var $ = function (s) { return m.box.querySelector(s); }, video = $('video'), msg = $('[data-msg]'), list = $('[data-list]'), seq = 0;
+    $('[data-x="close"]').onclick = m.close;
+    // 창이 어떻게 닫히든(닫기 · 바깥 · 뒤로 가기) 소리가 남지 않게
+    new MutationObserver(function (_, o) { if (!m.ov.isConnected) { o.disconnect(); seq++; video.pause(); video.removeAttribute('src'); } }).observe(document.body, { childList: true });
+    function sign(key) {      // 지키는 폴더의 파일 — 6시간짜리 서명 주소로 연다
+      var u = String(window.R2_UPLOAD_URL || '').replace(/\/$/, '') + '/f/' + key.split('/').map(encodeURIComponent).join('/');
+      return window.ChurchUpload.signUrls([u]).then(function (r) { if (!r[u] || r[u] === u) throw new Error('sign'); return r[u]; });
+    }
+    function bad() { msg.textContent = '파일을 열지 못했습니다. 잠시 뒤 다시 눌러 주십시오.'; }
+    function row(title, small, btn) {
+      return '<div style="display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid #EFEEEB"><span style="flex:1;min-width:0;font-size:.9rem">' + esc(title) + '<small style="display:block;color:#73726F">' + esc(small) + '</small></span>' + btn + '</div>';
+    }
+    function head(t) { return '<h4 style="margin:18px 0 4px;font-size:.88rem">' + t + '</h4>'; }
+    var CLS = 'class="btn btn-line" style="padding:3px 12px;white-space:nowrap"';
+    get().then(function (q) {
+      if (!q) { list.textContent = '관리자만 볼 수 있습니다.'; return; }
+      var h = '', wk = 0;
+      q.lessons.forEach(function (l) {
+        var w = Math.floor((l.no - 1) / 7) + 1;
+        if (w !== wk) { wk = w; h += head(w + '주'); }
+        h += row(l.no + '강 ' + (l.title || ''), l.key ? (l.published ? '공개 중' : '공개 전') : '영상 없음', l.key ? '<button type="button" ' + CLS + ' data-no="' + l.no + '">보기</button>' : '');
+      });
+      if (q.files.length) h += head('교재 · 과제지') + q.files.map(function (f) {
+        // 교재는 강의실의 교재 보기로(내려받기 없음), 과제지는 PDF 로 연다
+        var book = /^qts_books\//.test(f.key || '');
+        return row(f.title, f.published ? '공개 중' : '공개 전', book ? '<a ' + CLS + ' href="classroom.html#qt/book" target="_blank" rel="noopener">보기</a>' : f.key ? '<button type="button" ' + CLS + ' data-file="' + f.id + '">보기</button>' : '');
+      }).join('');
+      list.innerHTML = h || '<p style="color:#73726F;font-size:.88rem">아직 올린 영상이 없습니다.</p>';
+      Array.prototype.forEach.call(list.querySelectorAll('[data-no]'), function (b) {
+        b.onclick = function () {
+          var l = q.lessons.filter(function (x) { return x.no === +b.dataset.no; })[0], s = ++seq;
+          msg.textContent = '';
+          sign(l.key).then(function (u) {
+            if (s !== seq) return;
+            $('[data-play]').hidden = false; $('[data-now]').textContent = l.no + '강 ' + (l.title || '');
+            video.onerror = bad; video.src = u; m.ov.scrollTop = 0;
+            var p = video.play(); if (p && p.catch) p.catch(function () { });      // 막히면 재생 단추가 그대로 보인다
+          }).catch(function () { if (s === seq) bad(); });
+        };
+      });
+      Array.prototype.forEach.call(list.querySelectorAll('[data-file]'), function (b) {
+        b.onclick = function () {      // 새 창은 누른 순간에 먼저 연다(막히지 않게)
+          var f = q.files.filter(function (x) { return String(x.id) === b.dataset.file; })[0], w = window.open('', '_blank');
+          msg.textContent = '';
+          sign(f.key).then(function (u) { if (w) w.location.href = u; else location.href = u; }).catch(function () { if (w) w.close(); bad(); });
+        };
+      });
+    }).catch(function () { list.textContent = '목록을 불러오지 못했습니다. 잠시 뒤 다시 열어 주십시오.'; });
   }
   // 이수자 표(대시보드·창 공용)
   function drawList(box, rows, redraw) {

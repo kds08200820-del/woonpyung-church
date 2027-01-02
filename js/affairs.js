@@ -2,7 +2,7 @@
  * 데이터는 Supabase(visitations/counsels/memos 등, 관리자 RLS)에 저장.
  * 콘솔: [affairs.js] v20260712memo
  */
-console.log('[affairs.js] v20261228qt6');
+console.log('[affairs.js] v20270102qm1');
 
 (function () {
   var root = document.getElementById('afRoot');
@@ -1363,6 +1363,7 @@ console.log('[affairs.js] v20261228qt6');
         '<div class="dsh-sec">미디어 · 관리<small>눌러서 관리</small></div>' +
         '<div class="dsh-kpis">' +
         kpi({ id: 'videoMgrCard', label: 'QT 영상 관리', numId: 'videoMgrNum', subId: 'videoMgrSub', sub: '제작·검토·수정 · 눌러서 관리' }) +
+        kpi({ id: 'qtsMediaCard', label: 'QT 학교 영상', numId: 'qtsMediaNum', subId: 'qtsMediaSub', sub: '불러오는 중…' }) +
         kpi({ id: 'ttsLogCard', label: 'AI 음성 생성', numId: 'ttsLogNum', sub: 'QT 낭독 저장본 · 눌러서 열람·재생' }) +
         kpi({ id: 'bibleAudioCard', label: '성경 음원 관리', numId: 'bibleAudioNum', sub: '나의 성경읽기 낭독 · 눌러서 관리' }) +
         kpi({ id: 'bookAudioCard', label: '오디오북 음원 관리', numId: 'bookAudioNum', subId: 'bookAudioSub', sub: '레위기에서 만난 예수 그리스도 · 눌러서 관리' }) +
@@ -1840,7 +1841,7 @@ console.log('[affairs.js] v20261228qt6');
       function go() { if (document.body.contains(panel)) window.WPCEduAdmin.dash(panel, ctx); }
       if (window.WPCEduAdmin) { go(); return; }
       function add(src, next) { var s = document.createElement('script'); s.src = src; s.onload = next; s.onerror = function () { var b = panel.querySelector('#eduList'); if (b) b.innerHTML = '<p style="color:#92918E;font-size:.86rem;margin:0">강의실 화면을 불러오지 못했습니다.</p>'; }; document.body.appendChild(s); }
-      add('js/catechism-data.js?v=20261025inf1', function () { add('js/edu-admin.js?v=20261228qt9', function () { if (window.WPCEduAdmin) go(); }); });
+      add('js/catechism-data.js?v=20261025inf1', function () { add('js/edu-admin.js?v=20270102qm1', function () { if (window.WPCEduAdmin) go(); }); });
     }
     // 교회 PC 워커(AI 답변 · 주일 자료 · 카카오톡) 마지막 확인이 40분 넘게 지났으면 「해야 할 일」에 올린다(2026-11-25)
     //   supabase/20261125_1400_worker_health.sql — 실행 전이거나 기록이 없으면 조용히 넘어간다
