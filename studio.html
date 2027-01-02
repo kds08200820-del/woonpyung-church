@@ -669,7 +669,9 @@ function compose(el,b){
  if(role==='issue'){
   let row=make('issueRow');make('',$('date').value.replaceAll('-',' . '),row)
   const no=window.bulletinNo?.($('date').value);if(no)make('issueNo','No. '+no,row)   // 호수는 날짜로 저절로 센다 — 목회행정(affairs.js bulletinNo)과 같은 규칙
-  make('',lines.at(-1)||'Sunday',row);return
+  // Sunday 는 적지 않고 그 자리(오른쪽 끝)에 호수를 둔다 (2027-01-02 목사님). 특별예배 이름은 가운데
+  const kind=lines.at(-1);if(kind&&!/^(Sunday|Since)/.test(kind)){const k=make('',kind,row);if(no)row.insertBefore(k,row.lastChild)}
+  return
  }
  if(role==='cover')return
  if(role==='foot'){
@@ -1331,7 +1333,9 @@ function putDawnTimes(d){
  b.text=t;keepWords(b);return true
 }
 const ROLE_NAMES={order:'예배 순서',wed:'수요기도회',dawn:'새벽기도회',offering:'헌금',service:'봉사자',news:'한 주의 소식',info:'예배 및 교육 안내',team:'섬기는 사람',partners:'후원 선교지'}
-const blankBox=b=>!b||!b.pic&&(!b.text.trim()||['칼럼을 입력하세요.','교회 소식을 입력하세요.','주일 낮 예배　오전 11시'].includes(b.text.trim()))
+// 빈 칸을 눌러 바로 쓴 글은 text 가 아니라 words 에 있다 — 그것도 쓴 글로 본다 (2027-01-02 「말씀과 실천」이 책 소개로 바뀌던 일)
+const typedIn=(b,title)=>Object.entries(b?.words||{}).some(([k,w])=>w.date===doc.date&&(title||!/\|(running|folio|sectionName)/.test(k))&&(w.runs||[]).some(r=>r.t?.trim())&&(w.runs||[]).map(r=>r.break?'\n':r.t).join('')!==w.orig)
+const blankBox=b=>!b||!b.pic&&!typedIn(b)&&(!b.text.trim()||['칼럼을 입력하세요.','교회 소식을 입력하세요.','주일 낮 예배　오전 11시'].includes(b.text.trim()))
 let publishHome=null   // 「저장하고 반영하기」 — 이 주보를 홈페이지에 올린다 (2026-12-26 목사님)
 let keepSpecial=null,freshSpecial=null   // 「작업 저장」 때 특별예배 순서를 설교 매니저와 맞추고 다음 해에도 쓰게 남긴다
 function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publish){
@@ -1593,6 +1597,9 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
  // 되돌리기 한 번이면 자동생성 전으로 돌아간다
  let autoBusy=false,fillAll=false,keepSaved=false
  $('autoMake').hidden=false
+ // 책 자리에 목사님이 쓰신 글이 있으면 책 소개를 새로 넣지 않는다. 저장본에서 그 칸을 지웠거나 글상자로 바꿨어도 그대로 둔다
+ const bookMine=going=>{const b=doc.pages[0].find(x=>x.role==='book');return going?!blankBox(b)||!b||typedIn(b,true):typedIn(b,true)&&(typedIn(b)||!b.text.trim())}
+ const bookName=()=>{const b=doc.pages[0].find(x=>x.role==='book'),w=Object.entries(b?.words||{}).find(([k,w])=>/\|running/.test(k)&&w.date===doc.date)?.[1];return w&&w.runs.map(r=>r.t||'').join('').split('/')[0].trim()||bookKind(b)}
  $('autoMake').onclick=async()=>{
   if(autoBusy)return
   const date=$('date').value,btn=$('autoMake'),status=$('result')
@@ -1621,7 +1628,7 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
    }else notes.push('소식 자료 없음 · 「일정 붙여넣기」로 넣으세요')
    const spec=doc.pages[0].find(isSpecial)
    if(spec)notes.push(spec.title+' 순서(믿음과 책 자리)')
-   else if(going&&!blankBox(doc.pages[0].find(x=>x.role==='book')))notes.push(bookKind(doc.pages[0].find(x=>x.role==='book'))+' 글은 그대로')
+   else if(bookMine(going))notes.push('「'+bookName()+'」 칸은 그대로')
    else if(window.BulletinBooks){
     await $('booksLoad').onclick()
     if(reading){

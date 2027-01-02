@@ -23,5 +23,10 @@ const rest = times(info, true);
 ok('자율 기간: 새벽기도회만 자율', rest.endsWith('-　자율　자율 / 11:00　자율 / 5:00') && rest.includes('오전 11:00'), rest);
 ok('거듭해도 같고, 평소대로면 5:00', times(rest, true) === rest && times(rest, false) === info);
 ok('모르는 모양은 그대로', times('새벽기도회　안내\n한 줄', true) === '새벽기도회　안내\n한 줄');
+// 빈 칸에 바로 쓴 글은 text 가 아니라 words 에 있다 — 빈 칸으로 보면 책 소개가 덮는다
+const blank = (b) => new Function('doc', cut('const typedIn=', '\nlet publishHome') + '\nreturn blankBox')({ date: '2027-01-03' })(b);
+const w = (date, t) => ({ text: '', words: { 'normal|plain|1': { orig: '', date, runs: [{ t }] } } });
+ok('빈 칸에 바로 쓴 글은 쓴 글로 봄', !blank(w('2027-01-03', '너는 내 것이라')));
+ok('지난 주에 쓴 글 · 지운 글 · 빈 칸은 빈 칸', blank(w('2026-12-27', '지난 글')) && blank(w('2027-01-03', ' ')) && blank({ text: '' }) && blank(undefined));
 console.log(`통과 ${pass} · 실패 ${fail}`);
 process.exit(fail ? 1 : 0);
