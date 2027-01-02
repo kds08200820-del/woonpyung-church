@@ -45,10 +45,10 @@ create function public.is_ss_teacher() returns boolean language sql as 'select t
 create function public.ss_my_role() returns text language sql as 'select null::text';
 insert into public.member_links values ('00000000-0000-0000-0000-000000000001','가짜교사|19800101',true),('00000000-0000-0000-0000-000000000002','가짜어른|19700101',true);`);
 const F2 = '20270102_1710_ss_teacher_dept.sql'; await db.exec(sql(F2)); await db.exec(sql(F2));
-await db.exec("update public.gyojeok set ss_dept='고등부' where name='가짜교사'");
+await db.exec("update public.gyojeok set ss_dept='고등부', ss_title='행정 간사' where name='가짜교사'");
 const ctx = async (n) => { await db.exec(`set t.u='00000000-0000-0000-0000-00000000000${n}'`); return (await db.query('select public.ss_context() j')).rows[0].j; };
 const a = await ctx(1), b = await ctx(2);
-ok(a.dept === '고등부' && a.role === '교사' && b.dept === '', '담당 부서를 돌려줌', [a, b]);
+ok(a.dept === '고등부' && a.role === '교사' && a.title === '행정 간사' && b.dept === '' && b.title === '', '담당 부서를 돌려줌', [a, b]);
 ok((await db.query('select count(*)::int n from public.ss_talent_items')).rows[0].n === 3, '항목 두 개 추가(두 번 실행해도 한 번)');
 console.log(fail ? `실패 ${fail}` : '모두 통과');
 process.exit(fail ? 1 : 0);

@@ -8,12 +8,13 @@ function esc(s){return String(s==null?'':s);} function won(n){return String(n);}
 function ssTalentModal(el,c,m,s){window.OPENED=s.name;} function ssChildDetail(){} function ssItemManager(){} function ssBulkModal(el,c,m,list){window.BULK=list.map(function(x){return x.name;}).join();}
 ` + cut('  var SS_LEVELS', '  function loadSundaySchool') + cut('  function loadSsStudents', '  function ssTalentModal');
 const w = new JSDOM('', { runScripts: 'outside-only', url: 'https://d.test/' }).window; w.eval(CODE + ';window.L=loadSsStudents;');
-const open = async (dept) => { const e = w.document.createElement('div'); e.innerHTML = '<div id="ssStats"></div><div id="ssStudentsBox"></div>'; w.L(e, { dept }, {}); await new Promise((r) => setTimeout(r, 10)); return e; };
+const open = async (dept, title) => { const e = w.document.createElement('div'); e.innerHTML = '<div id="ssStats"></div><div id="ssStudentsBox"></div>'; w.L(e, { dept, title }, {}); await new Promise((r) => setTimeout(r, 10)); return e; };
 const names = (e) => [...e.querySelectorAll('.ss-st-name')].map((a) => a.textContent).join(), tab = async (e, v) => { [...e.querySelectorAll('.ss-lv-tab')].find((b) => b.dataset.lv === v).click(); await new Promise((r) => setTimeout(r, 10)); };
 const a = await open('고등부'), b = await open('유초등부,중등부'), c = await open('');
 ok(names(a) === '가짜고', '고등부 담당: 고등부만', names(a));
 ok(names(b) === '가짜중,가짜초', '두 부서 담당: 두 부서', names(b));
 ok(names(c) === '가짜고,가짜중,가짜초', '담당 없음: 전체', names(c));
+ok(names(await open('중등부', '행정 간사')) === '가짜고,가짜중,가짜초', '행정 간사: 전체부터');
 b.querySelector('#ssBulkBtn').click(); ok(w.BULK === '가짜초,가짜중', '일괄 지급도 보이는 부서만', w.BULK);
 await tab(a, ''); ok(names(a) === '가짜고,가짜중,가짜초', '전체를 누르면 모두', names(a));
 await tab(a, '중학생'); ok(names(a) === '가짜중', '중등부를 누르면 중등부', names(a));

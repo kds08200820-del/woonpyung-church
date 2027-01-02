@@ -1881,7 +1881,7 @@ console.log('[dashboard.js] v20270102sd1 (교사 담당 부서별 학생 명단 
 
   /* ── 교사단: 주일학교 현황 + 어린이 달란트 관리 ── */
   function renderSsTeacher(el, ctx, me) {
-    var roleLabel = ctx.role || '관리자';
+    var roleLabel = ctx.title || ctx.role || '관리자';
     el.innerHTML =
       '<div class="form-card" style="padding:16px 18px;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
@@ -2126,9 +2126,9 @@ console.log('[dashboard.js] v20270102sd1 (교사 담당 부서별 학생 명단 
     box.innerHTML = '<p class="qt-loading">불러오는 중…</p>';
     brFetch('rpc/ss_students', { method: 'POST', body: '{}' }).then(function (students) {
       var all = students || [];
-      // 부서별로 보기 — 담당 부서가 정해진 교사는 그 부서부터, 「전체」를 누르면 모두(2027-01-02)
+      // 부서별로 보기 — 담당 부서가 정해진 교사는 그 부서부터(직책이 따로 있는 행정 간사는 전체부터), 「전체」를 누르면 모두(2027-01-02)
       var mine = String(ctx.dept || '').split(',').map(function (d) { return SS_DEPT_LEVEL[d.trim()]; }).filter(Boolean);
-      if (el._ssLv == null) el._ssLv = mine.length > 1 ? 'mine' : (mine[0] || '');
+      if (el._ssLv == null) el._ssLv = ctx.title ? '' : mine.length > 1 ? 'mine' : (mine[0] || '');
       var lvOf = function (s) { return s.ss_role || '어린이'; };
       students = el._ssLv ? all.filter(function (s) { return el._ssLv === 'mine' ? mine.indexOf(lvOf(s)) >= 0 : lvOf(s) === el._ssLv; }) : all;
       var totalT = students.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0);
