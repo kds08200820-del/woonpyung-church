@@ -1,6 +1,6 @@
 /* nehemiah2.js — 느헤미야 성벽 쌓기 시즌 2: 화면 · 조작 · 혼자 하기 (2027-01-02 담임목사 지시)
- * 게셈 → 도비야 → 산발랏을 차례로 이기면 52일 성벽 완성(느 6:15). 깬 곳은 이 기기에만 남는다. 콘솔: [nehemiah2.js] v20270102nb1 */
-console.log('[nehemiah2.js] v20270102nb1');
+ * 게셈 → 도비야 → 산발랏을 차례로 이기면 52일 성벽 완성(느 6:15). 깬 곳은 이 기기에만 남는다. 콘솔: [nehemiah2.js] v20270103nb2 */
+console.log('[nehemiah2.js] v20270103nb2');
 {
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const PIC={stone:'images/ssgame/b013.webp',neh:'images/ssgame/neh.webp',cheer:'images/ssgame/neh_cheer.webp',bg:'images/ssgame/bg_wall.webp'};
@@ -156,12 +156,13 @@ function drawEnd(dt){
   const d=Math.max(1,Math.round(52*k));if(E.d!==d){E.d=d;$('eday').textContent=d<52?d+'일째':'52일 만에 성벽을 완성했습니다'}}
 
 /* ---------- 조작 ---------- */
-const act={left:g=>g.move(-1),right:g=>g.move(1),down:g=>g.down(),rot:g=>g.rotate(),hard:g=>g.hard()};
+const act={left:g=>g.move(-1),right:g=>g.move(1),down:g=>{if(!g.down())g.rest+=70},rot:g=>g.rotate(),hard:g=>g.hard()};
 const live=()=>screen==='game'&&M&&M.phase==='play'&&!M.shown;
-let held=null,heldT=0;
-function press(k){if(live())act[k](M.me);if(k==='left'||k==='right'||k==='down'){held=k;heldT=k==='down'?-60:-170}}
+let held=null,heldT=0,heldN=0;
+function press(k){if(live())act[k](M.me);if(k==='left'||k==='right'||k==='down'){held=k;heldT=k==='down'?-90:-170;heldN=live()?M.me.pieces:0}}
 function release(k){if(held===k)held=null}
-function repeat(dt){if(!held)return;heldT+=dt;while(heldT>=45&&held){heldT-=45;act[held](M.me)}}
+// 아래로 계속 내리면 빠르게 떨어진다. 돌이 놓이면 잠깐 쉬어 다음 돌까지 딸려 내려가지 않게 한다
+function repeat(dt){if(!held)return;const g=M.me,every=held==='down'?26:45;if(held==='down'&&g.pieces!==heldN){heldN=g.pieces;heldT=-320}heldT+=dt;while(heldT>=every&&held){heldT-=every;act[held](g)}}
 {const s=$('stick');let id=null,dir=null;
   const set=d=>{if(d===dir)return;if(dir)release(dir);dir=d;s.querySelectorAll('svg').forEach(v=>v.classList.toggle('on',v.dataset.d===d));if(d)press(d)};
   const at=e=>{const r=s.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,l=Math.hypot(x,y),m=Math.min(1,30/(l||1));s.style.setProperty('--x',x*m+'px');s.style.setProperty('--y',y*m+'px');
@@ -170,7 +171,7 @@ function repeat(dt){if(!held)return;heldT+=dt;while(heldT>=45&&held){heldT-=45;a
   const off=e=>{if(e.pointerId!==id)return;id=null;set(null);s.style.setProperty('--x','0px');s.style.setProperty('--y','0px')};
   s.addEventListener('pointerdown',e=>{if(id!=null)return;e.preventDefault();id=e.pointerId;try{s.setPointerCapture(id)}catch{}at(e)});
   s.addEventListener('pointermove',e=>{if(e.pointerId===id)at(e)});for(const v of['pointerup','pointercancel','lostpointercapture'])s.addEventListener(v,off)}
-document.querySelectorAll('#two button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();press(b.dataset.k)}));
+$('turn').addEventListener('pointerdown',e=>{e.preventDefault();press('rot')});$('turn').onclick=e=>{if(!e.detail)press('rot')};
 document.addEventListener('contextmenu',e=>{if(screen==='game')e.preventDefault()});
 const KEY={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rot',Space:'hard'};
 addEventListener('keydown',e=>{if(screen!=='game'||!M||M.phase==='end')return;const n={Digit1:0,Digit2:1,Digit3:2}[e.code];if(n!=null&&!e.repeat)return useItem(n);const k=KEY[e.code];if(!k)return;e.preventDefault();if(!e.repeat)press(k)});
