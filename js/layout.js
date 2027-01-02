@@ -20,6 +20,7 @@
   //  새 게임은 여기 한 줄만 더하면 첫 화면 박스(js/home-panels.js)와 위 메뉴에 차례로 이어진다. img 는 네모 그림, color 는 그 바탕색
   const GAMES = window.WPC_GAMES = [
     { href: "ss-game.html", label: "말씀 게임", note: "다섯 미션 깨고 달란트 받기", img: "images/ssgame/p_noah.webp", color: "#9AD6F5" },
+    { href: "nehemiah2.html", label: "느헤미야 성벽 쌓기 시즌 2", note: "돌을 맞춰 성벽을 쌓고 산발랏 이기기", img: "images/ssgame/neh_cheer.webp", color: "#E9D2A6" },
   ];
   const NAV = [
     { href: "dashboard.html", label: "대시보드", memberOnly: true },

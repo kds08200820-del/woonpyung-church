@@ -1,0 +1,91 @@
+/* 느헤미야 성벽 쌓기 시즌 2 — nehemiah2.html 에서만 쓴다 (2027-01-02) */
+:root{color-scheme:light;--ink:#1d1d1f;--sub:#6e6e73;--hot:#c8431f;--well:#f5f5f7;--line:#e3e3e6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;word-break:keep-all}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button:active{opacity:.6}button:disabled{opacity:.35;cursor:default}
+canvas{display:block}[hidden]{display:none!important}
+h1,h2,p{margin:0}
+.screen{position:fixed;inset:0;overflow-y:auto;background:#fff}
+.col{width:100%;max-width:400px;min-height:100%;margin:0 auto;padding:16px 24px 28px;display:flex;flex-direction:column}
+.main{background:var(--ink);color:#fff;border-radius:14px;min-height:54px;font-weight:600;width:100%}
+.soft{background:var(--well);border-radius:14px;min-height:54px;font-weight:600;width:100%}
+.plain{color:var(--sub)}
+.head{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.head h2{font-size:28px;letter-spacing:-.02em}
+/* 첫 화면 */
+#home .col{justify-content:center}
+#pic{display:flex;justify-content:center;align-items:flex-end;gap:18px}
+#pic img{height:200px}
+#home h1{font-size:34px;line-height:1.2;letter-spacing:-.03em;text-align:center;margin-top:22px}
+#home h1 span{display:block;font-size:17px;font-weight:400;letter-spacing:0;color:var(--sub);margin-top:6px}
+.acts{display:grid;gap:10px;margin-top:24px}
+.links{display:flex;justify-content:center;gap:28px;margin-top:8px}
+/* 목록 */
+.list{border-top:1px solid var(--line);margin:0;padding:0;list-style:none}
+.list li{display:flex;align-items:center;gap:12px;min-height:68px;border-bottom:1px solid var(--line)}
+.list li>div{flex:1}.list b{display:block;line-height:1.35}.list small{font-size:14px;color:var(--sub);line-height:1.4;display:block}
+.list button{padding:0 16px;background:var(--well);border-radius:12px;font-weight:600;flex:none}
+.list .n{width:30px;font-size:20px;font-weight:600;text-align:center;flex:none}
+.list .w{font-weight:600}.list svg{width:30px;height:30px;flex:none}
+.note{color:var(--sub);font-size:15px;padding:16px 0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--well);border-radius:12px;padding:3px;margin:16px 0}
+.seg button{border-radius:10px;min-height:42px;color:var(--sub)}.seg [aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
+label{font-size:14px;color:var(--sub);display:block;margin-top:14px}
+#name{width:100%;border:0;border-bottom:1.5px solid var(--ink);border-radius:0;min-height:44px;font-size:20px;color:var(--ink);background:none;outline-offset:4px}
+.err{color:var(--hot);font-size:15px;min-height:24px}
+/* 놀이 */
+#game{display:flex;flex-direction:column;align-items:center;overflow:hidden}
+#bar{width:100%;max-width:760px;height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:15px;color:var(--sub)}
+#bar div{display:flex;gap:18px}
+#verse{flex:none;width:100%;max-width:560px;height:46px;padding:0 16px;text-align:center;font-size:14.5px;line-height:1.5;overflow:hidden}
+#verse i{font-style:normal;color:transparent;background:linear-gradient(#d9d9de,#d9d9de) 0 88%/100% 1.5px no-repeat}
+#field{flex:1;display:flex;gap:14px;align-items:flex-start;justify-content:center;width:100%;min-height:0}
+#mine{position:relative}
+#prog{display:flex;gap:2px;height:7px;margin-bottom:5px}#prog i{flex:1;background:#e6e6ea;border-radius:1.5px}#prog .on{background:#b98d4f}
+#side{display:flex;flex-direction:column;gap:9px;width:80px}
+#side span{display:block;font-size:13px;color:var(--sub);line-height:1.35;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#items{display:grid;gap:5px}
+#items button{height:44px;border-radius:12px;background:var(--well);display:flex;align-items:center;gap:5px;padding:0 7px;font-size:13px;white-space:nowrap;letter-spacing:-.03em}
+#items svg{width:22px;height:22px;flex:none}
+#pad{flex:none;display:flex;justify-content:space-between;align-items:center;width:100%;max-width:520px;padding:8px 18px 14px}
+#stick{position:relative;width:148px;height:148px;border-radius:50%;background:var(--well);touch-action:none;flex:none}
+#stick svg{position:absolute;width:30px;height:30px;fill:none;stroke:var(--sub);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#stick [data-d=rot]{left:59px;top:8px}#stick [data-d=down]{left:59px;bottom:8px}#stick [data-d=left]{left:8px;top:59px}#stick [data-d=right]{right:8px;top:59px}
+#stick .on{stroke:var(--ink);stroke-width:3.4}
+#stick::after{content:"";position:absolute;left:51px;top:51px;width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.16);transform:translate(var(--x,0),var(--y,0));pointer-events:none}
+#two{display:flex;gap:12px;align-items:center}
+#two button{width:80px;height:80px;border-radius:50%;background:var(--ink);color:#fff;font-size:15px;font-weight:600;line-height:1.25;touch-action:none}
+#two [data-k=rot]{background:var(--well);color:var(--ink);margin-top:52px}#two [data-k=hard]{margin-bottom:52px}
+#keys{display:none;color:var(--sub);font-size:14px;padding:12px 16px 18px;text-align:center}
+@media(hover:hover) and (pointer:fine) and (min-width:700px){#pad{display:none}#keys{display:block}#field{gap:32px}#side{width:150px}}
+@media(max-height:620px){#verse{height:24px;font-size:13px}#pad{padding:4px 18px 8px}}
+#say{position:absolute;inset:12px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(255,255,255,.93);padding:10px;border-radius:10px}
+#say img{height:110px;margin-bottom:10px}
+#say b{font-size:28px;line-height:1.25;letter-spacing:-.02em}#say b.big{font-size:84px}
+#say i{font-style:normal;color:var(--sub);font-size:15px;margin-top:6px}
+#say button{width:100%;max-width:190px;margin-top:8px}#say button:first-of-type{margin-top:18px}
+#toast{position:absolute;left:0;right:0;top:16px;text-align:center;font-size:14px;font-weight:600;pointer-events:none;transition:opacity .2s;opacity:0}
+#toast span{display:inline-block;background:rgba(29,29,31,.88);color:#fff;border-radius:9px;padding:5px 11px;max-width:96%}
+#toast.on{opacity:1}
+/* 구경 */
+#watch{display:flex;flex-direction:column;align-items:center;overflow:hidden}
+#duo{display:flex;gap:14px;justify-content:center;flex:none}
+#duo b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#duo small{font-size:13px;color:var(--sub);display:block;margin-bottom:4px}
+#wsay{font-weight:600;min-height:32px;padding-top:6px;text-align:center}
+#talk{flex:1;min-height:0;width:100%;max-width:560px;display:flex;flex-direction:column;padding:0 16px 12px}
+#log{flex:1;min-height:40px;overflow-y:auto;border-top:1px solid var(--line);padding:8px 0;font-size:15px;user-select:text;-webkit-user-select:text}
+#log p{overflow-wrap:anywhere}#log button{font-weight:600;min-height:0;margin-right:7px}
+#say2{display:flex;gap:8px}#msg{flex:1;border:0;background:var(--well);border-radius:12px;min-height:46px;padding:0 14px;font-size:16px}
+#say2 button{background:var(--ink);color:#fff;border-radius:12px;padding:0 18px;font-weight:600}
+/* 완성 */
+#end{background:#8fc9f0;overflow:hidden}
+#end canvas{position:absolute;inset:0;width:100%;height:100%}
+#end div{position:absolute;left:0;right:0;bottom:0;background:#fff;padding:22px 24px 26px;text-align:center}
+#end h2{font-size:30px;letter-spacing:-.02em}#end p{color:var(--sub);margin:6px auto 16px;max-width:340px}#end button{max-width:320px}
+/* 홈페이지에서 */
+#out{position:absolute;top:8px;left:16px;min-height:44px;line-height:44px;padding:0 8px;text-decoration:none}
+a.soft{display:block;line-height:54px;text-decoration:none;color:inherit}
