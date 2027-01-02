@@ -23,7 +23,7 @@
     });
     var b = {
       date: dt, dateLabel: m[0] + '. ' + m[1] + '. ' + m[2], month: m[0] + '-' + m[1], monthLabel: m[0] + '년 ' + Number(m[1]) + '월',
-      week: d.week || '', title: r.title || '', scripture: r.scripture || '', preacher: r.preacher || '', quote: d.headline || '',
+      week: d.week || '', title: r.title || '', scripture: r.scripture || '', preacher: r.preacher || '', quote: d.headline || (typeof BULLETIN_SUMMARIES !== 'undefined' && BULLETIN_SUMMARIES[dt] && BULLETIN_SUMMARIES[dt].quote) || '',   /* 핵심 구절이 비었으면 날짜별 요약에 적은 것 */
       order: (d.order || []).filter(function (o) { return o && !o.spacer && o.name; }).map(function (o) { return o.name + (o.detail ? ' · ' + o.detail : ''); }),
       wed: d.wed_line || [d.wed_series, d.wed_title, d.wed_dateline].filter(Boolean).join(' · '),
       wedSeries: d.wed_series || '', wedTitle: d.wed_title || '', wedLine: d.wed_dateline || '',   /* 나뉜 칸 그대로 — '처음 오셨나요'(welcome.html) 예배 안내가 제목 줄·본문 줄로 나눠 보여 준다 */
