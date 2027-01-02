@@ -19,7 +19,7 @@
   <div id="pic"><img src="images/ssgame/neh.webp" alt="흙손을 든 느헤미야"><canvas id="d1" aria-hidden="true"></canvas></div>
   <h1>느헤미야 성벽 쌓기<span>시즌 2</span></h1>
   <div class="acts"><a class="main" href="playground.html?game=nehemiah2">둘이 겨루기</a><button class="soft" id="toSolo">혼자 하기</button></div>
-  <div class="links"><a class="plain" href="playground.html?game=nehemiah2#rank">순위</a><button class="plain" id="toHow">놀이 방법</button><button class="plain" id="mute"></button></div>
+  <div class="links"><a class="plain" href="playground.html?game=nehemiah2#rank">순위</a><button class="plain" id="toHow">놀이 방법</button><button class="plain" data-sound>소리</button></div>
 </div></div>
 
 <div class="screen" id="solo" hidden><div class="col">
@@ -40,7 +40,7 @@
 </div></div>
 
 <div class="screen" id="game" hidden>
-  <div id="bar"><span id="where"></span><button class="plain" data-home>나가기</button></div>
+  <div id="bar"><span id="where"></span><div><button class="plain" data-sound>소리</button><button class="plain" data-home>나가기</button></div></div>
   <div id="verse"></div>
   <div id="field">
     <div id="mine"><div id="prog"></div><canvas id="c1"></canvas><div id="toast" role="status"><span></span></div><div id="say" role="status" hidden></div></div>
@@ -55,7 +55,7 @@
 </div>
 
 <div class="screen" id="watch" hidden>
-  <div id="bar" style="max-width:560px"><span id="wwhere"></span><div><button id="sit" style="color:var(--ink);font-weight:600" hidden>참여하기</button><button class="plain" data-home>나가기</button></div></div>
+  <div id="bar" style="max-width:560px"><span id="wwhere"></span><div><button id="sit" style="color:var(--ink);font-weight:600" hidden>참여하기</button><button class="plain" data-sound>소리</button><button class="plain" data-home>나가기</button></div></div>
   <div id="duo"><div><b id="wn1"></b><small id="wl1"></small><canvas id="w1"></canvas></div><div><b id="wn2"></b><small id="wl2"></small><canvas id="w2"></canvas></div></div>
   <div id="wsay" role="status"></div>
   <div id="talk"><div id="log" aria-live="polite"></div><p class="err" id="merr" role="alert"></p>
@@ -65,7 +65,9 @@
 <div class="screen" id="end" hidden><canvas id="ec"></canvas><div><h2 id="eday"></h2><p>성벽 역사가 오십이 일 만인 엘룰월 이십오일에 끝나매 (느헤미야 6:15)</p><button class="main" data-home>처음으로</button></div></div>
 <script src="js/config.js?v=20261211jwt1"></script>
 <script src="js/play-room.js?v=20270103pg2"></script>
+<script src="js/play-sound.js?v=20270103ps1"></script>
+<script src="js/nehemiah2-music.js?v=20270103ps1"></script>
 <script src="js/nehemiah2-rules.js?v=20270102nb1"></script>
-<script src="js/nehemiah2.js?v=20270103pg2"></script>
+<script src="js/nehemiah2.js?v=20270103ps1"></script>
 </body>
 </html>

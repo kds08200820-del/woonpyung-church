@@ -1,6 +1,6 @@
 /* nehemiah2.js — 느헤미야 성벽 쌓기 시즌 2: 화면 · 조작 · 혼자 하기 · 둘이 겨루기 (2027-01-02 담임목사 지시)
- * 게셈 → 도비야 → 산발랏을 차례로 이기면 52일 성벽 완성(느 6:15). 깬 곳은 이 기기에만 남는다. 콘솔: [nehemiah2.js] v20270103pg2 */
-console.log('[nehemiah2.js] v20270103pg2');
+ * 게셈 → 도비야 → 산발랏을 차례로 이기면 52일 성벽 완성(느 6:15). 깬 곳은 이 기기에만 남는다. 콘솔: [nehemiah2.js] v20270103ps1 */
+console.log('[nehemiah2.js] v20270103ps1');
 {
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const PIC={stone:'images/ssgame/b013.webp',neh:'images/ssgame/neh.webp',cheer:'images/ssgame/neh_cheer.webp',bg:'images/ssgame/bg_wall.webp'};
@@ -9,15 +9,9 @@ const seed=()=>Math.random()*2**31|0,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('neh2_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('neh2_'+k,JSON.stringify(v))}catch{}}};
 const VERSES=[['이에 우리가 성을 건축하여 전부가 연결되고 높이가 절반에 이르렀으니 이는 백성이 마음 들여 일을 하였음이니라','느 4:6'],['여호와로 인하여 기뻐하는 것이 너희의 힘이니라','느 8:10'],['우리 하나님이 우리를 위하여 싸우시리라','느 4:20'],['하늘의 하나님이 우리를 형통하게 하시리니 그의 종들인 우리가 일어나 건축하려니와','느 2:20']];
 
-/* ---------- 소리: 음원 없이 그 자리에서 만든다 ---------- */
-let AC=null,quiet=store.get('mute',false);
-function tone(f,at,len,type='triangle',v=.12){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+len+.02)}
-function snd(k,n=1){if(quiet)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
-  if(k==='set')tone(130,0,.09,'square',.04);if(k==='line')for(let i=0;i<n+1;i++)tone(392*2**([0,4,7,12,16][i]/12),i*.06,.22);
-  if(k==='hit')tone(150,0,.22,'sine',.16);if(k==='boom'){tone(90,0,.4,'sawtooth',.1);tone(55,.05,.5,'sine',.2)}if(k==='horn'){tone(392,0,.25,'sawtooth',.05);tone(523,.2,.5,'sawtooth',.05)}
-  if(k==='get')tone(880,0,.14);if(k==='win')[0,4,7,12,7,12,16].forEach((s,i)=>tone(392*2**(s/12),i*.11,.3));if(k==='lose'){tone(262,0,.25);tone(196,.2,.4)}}catch{}}
-function muteLabel(){$('mute').textContent=quiet?'소리 켜기':'소리 끄기'}muteLabel();
-$('mute').onclick=()=>{quiet=!quiet;store.set('mute',quiet);muteLabel();snd('get')};
+/* ---------- 소리: js/play-sound.js(함께 쓰는 것) · js/nehemiah2-music.js(이 게임의 곡과 효과음) ---------- */
+const snd=window.nehSound;document.querySelectorAll('[data-sound]').forEach(PlaySound.button);
+const tuneOf=id=>id==='game'?M?M.phase==='end'?null:!M.net&&M.foe===2?'boss':'battle':'wall':id==='watch'?'battle':'wall';
 
 /* ---------- 아이템 그림 ---------- */
 const ICON=['M13.500 10.500l2.500-3c1-1.200 2.500-.5 3.500-2M20.500 2.500v1M22.500 5.500h-1M22 8l-.7-.7','M3 21l6.500-6.500M8 12.500l9-9.500 4 4-9.500 9zM8 12.500l3.500 3.500','M12 3l8 3v5.500c0 5-3.500 8-8 9.500-4.500-1.500-8-4.500-8-9.500V6z','M3 10.500v3l4 .5 12 5V5L7 10zM7 14l1.500 5h2.500l-1-4','M3 5.500h18v13H3zM3 6l9 7.500L21 6','M2.500 20h19l-3-6h-5l-2-5h-5l-1 5h-2zM8 14h5M10.500 20v-6'];
@@ -54,7 +48,7 @@ function nextUp(c,list,s,w){const h=s*2.5,x=fit(c,w,Math.round(h*list.length));x
 /* ---------- 화면 ---------- */
 const SCREENS=['gate','home','solo','how','wait','game','watch','end'];let screen='gate',deep=false,quietBack=false;
 // 휴대폰의 뒤로 가기는 첫 화면으로 한 단계만 돌아간다
-function show(id){screen=id;for(const s of SCREENS)$(s).hidden=s!==id;
+function show(id){screen=id;for(const s of SCREENS)$(s).hidden=s!==id;PlaySound.hurry(false);if(id!=='gate'&&id!=='end')PlaySound.music(tuneOf(id));
   if(id!=='home'&&!deep){deep=true;history.pushState({neh2:1},'')}else if(id==='home'&&deep){deep=false;quietBack=true;history.back()}}
 addEventListener('popstate',()=>{if(quietBack){quietBack=false;return}if(deep){deep=false;goHome()}});
 let cell=20,small=8;
@@ -91,9 +85,9 @@ let itemSig='';
 function drawItems(){const s=M.me.items.join();if(s===itemSig&&$('items').childElementCount)return;itemSig=s;const d=$('items');d.replaceChildren();
   for(let i=0;i<3;i++){const t=M.me.items[i],b=el('button');if(t==null){b.disabled=true;b.setAttribute('aria-label','빈 아이템 칸')}else{b.append(svg(t),ITEMS[t][0]);b.title=ITEMS[t][1];b.addEventListener('pointerdown',e=>{e.preventDefault();useItem(i)});b.onclick=e=>{if(!e.detail)useItem(i)}}d.append(b)}}
 function useItem(i){if(!live())return;const t=M.me.use(i);if(t==null)return;
-  snd(t===0?'boom':t===3?'horn':'get');if(t>=3){if(M.net)M.net.throw(t);else toast(M.it.suffer(t)?used(t):'상대가 방패로 막았습니다')}}
-function hurt(t,who){if(M.phase!=='play')return;const ok=M.me.suffer(t);toast(ok?who+': '+ITEMS[t][0]:'방패로 막았습니다');snd(t===3?'horn':'hit')}
-function finish(result,why=''){if(!M||M.phase==='end')return;M.phase='end';M.result=result;M.shown='';snd(result==='win'?'win':'lose');drawVerse();if(M.net)M.net.settle(result);ending(why)}
+  snd(['boom','hit','shield','horn','horn','hit'][t]);if(t>=3){if(M.net)M.net.throw(t);else toast(M.it.suffer(t)?used(t):'상대가 방패로 막았습니다')}}
+function hurt(t,who){if(M.phase!=='play')return;const ok=M.me.suffer(t);toast(ok?who+': '+ITEMS[t][0]:'방패로 막았습니다');snd(ok?t===5?'hit':'horn':'shield')}
+function finish(result,why=''){if(!M||M.phase==='end')return;M.phase='end';M.result=result;M.shown='';PlaySound.music(null);snd(result);drawVerse();if(M.net)M.net.settle(result);ending(why)}
 function ending(why=''){
   const win=M.result==='win',home=[M.net?'놀이터로':'처음으로',goHome];
   if(!M.net){
@@ -115,7 +109,7 @@ function frame(t){
   if(M.phase!=='end'){
     const f=freeze();
     if(f){if(M.shown!==f){M.shown=f;say(f)}M.net&&M.net.watchdog()}
-    else if(M.phase==='count'){M.left-=dt;const n=Math.ceil(M.left/1000)+'';if(M.left<=0){M.phase='play';M.shown='';say('')}else if(M.shown!==n){M.shown=n;say(n,M.net?'':FOES[M.foe].d+' '+FOES[M.foe].n,[],{big:true})}}
+    else if(M.phase==='count'){M.left-=dt;const n=Math.ceil(M.left/1000)+'';if(M.left<=0){M.phase='play';snd('go');M.shown='';say('')}else if(M.shown!==n){M.shown=n;snd('count');say(n,M.net?'':FOES[M.foe].d+' '+FOES[M.foe].n,[],{big:true})}}
     else{
       if(M.shown){M.shown='';say('')}
       repeat(dt);const inc=g.incoming;g.tick(dt);
@@ -126,8 +120,8 @@ function frame(t){
         if(o.sent>M.botTaken){g.receive(o.sent-M.botTaken);M.botTaken=o.sent}
       }
       if(g.incoming>inc)snd('hit');
-      if(g.pieces!==M.pc){M.pc=g.pieces;if(!g.fx)snd('set')}
-      if(M.lit!==g.lines){snd('line',g.fx?g.fx.rows.length:1);if(g.combo>1)toast(g.combo+'번 연속')}
+      if(g.pieces!==M.pc){M.pc=g.pieces;if(!g.fx&&!M.hard)snd('set');M.hard=false;const top=g.rows.findIndex(r=>r.some(Boolean));PlaySound.hurry(top>=0&&top-TOP<6)}
+      if(M.lit!==g.lines){snd('line',g.fx?g.fx.rows.length:1,g.combo);if(g.combo>1)toast(g.combo+'번 연속')}
       if(g.got!=null){const k=g.got;g.got=null;snd('get');toast(ITEMS[k][0]+': '+ITEMS[k][1])}
       if(M.net)M.net.push(g);
       if(g.done)finish('win','성벽을 완성했습니다');else if(g.dead)finish('lose');else if(M.it&&M.it.dead)finish('win');
@@ -145,7 +139,7 @@ function demo(dt){if(!D||D.g.over){const g=new Game(seed(),{items:true});D={g,b:
   if(!calm){D.b.tick(dt);D.g.tick(dt)}board($('d1'),11,D.g.cells(),{fx:D.g.fx})}
 
 /* ---------- 완성 장면 ---------- */
-let E=null;function finale(){if(!M||M.net)return;M=null;E={t:0};show('end');snd('win')}
+let E=null;function finale(){if(!M||M.net)return;M=null;E={t:0};show('end');PlaySound.music('wall')}
 function drawEnd(dt){
   E.t+=dt;const c=$('ec'),w=innerWidth,h=innerHeight,x=fit(c,w,h),k=calm?1:Math.min(1,E.t/5200),b=img.bg,foot=c.nextElementSibling.offsetHeight,H0=h-foot;
   const z=Math.max(w/b.naturalWidth,h/b.naturalHeight);x.drawImage(b,(w-b.naturalWidth*z)/2,Math.min(0,-h*.06),b.naturalWidth*z,b.naturalHeight*z);
@@ -156,10 +150,10 @@ function drawEnd(dt){
   const d=Math.max(1,Math.round(52*k));if(E.d!==d){E.d=d;$('eday').textContent=d<52?d+'일째':'52일 만에 성벽을 완성했습니다'}}
 
 /* ---------- 조작 ---------- */
-const act={left:g=>g.move(-1),right:g=>g.move(1),down:g=>{if(!g.down())g.rest+=70},rot:g=>g.rotate(),hard:g=>g.hard()};
+const act={left:g=>g.move(-1),right:g=>g.move(1),down:g=>{if(!g.down())g.rest+=70},rot:g=>g.rotate(),hard:g=>{M.hard=true;g.hard()}};
 const live=()=>screen==='game'&&M&&M.phase==='play'&&!M.shown;
 let held=null,heldT=0,heldN=0;
-function press(k){if(live())act[k](M.me);if(k==='left'||k==='right'||k==='down'){held=k;heldT=k==='down'?-90:-170;heldN=live()?M.me.pieces:0}}
+function press(k){if(live()){act[k](M.me);if(k!=='down')snd({rot:'turn',hard:'drop'}[k]||'move')}if(k==='left'||k==='right'||k==='down'){held=k;heldT=k==='down'?-90:-170;heldN=live()?M.me.pieces:0}}
 function release(k){if(held===k)held=null}
 // 아래로 계속 내리면 빠르게 떨어진다. 돌이 놓이면 잠깐 쉬어 다음 돌까지 딸려 내려가지 않게 한다
 function repeat(dt){if(!held)return;const g=M.me,every=held==='down'?26:45;if(held==='down'&&g.pieces!==heldN){heldN=g.pieces;heldT=-320}heldT+=dt;while(heldT>=every&&held){heldT-=every;act[held](g)}}
