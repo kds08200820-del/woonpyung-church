@@ -2,9 +2,9 @@
  * 로그인한 회원이 이름+생년월일로 교적 인증을 신청한다. 정회원은 관리자가 승인해야 된다
  *   (2026-11-24: 이름+생년월일만으로 그 자리에서 정회원이 되던 것을 막음 — supabase/20261124_2330_member_match_approval.sql).
  * 헌금 내역·가계도는 대시보드(dashboard.html)로 이동되었습니다.
- * 콘솔: [finance-member.js] v20261124mm2
+ * 콘솔: [finance-member.js] v20270102role
  */
-console.log('[finance-member.js] v20261124mm2 (교적 인증: 신청 → 관리자 승인)');
+console.log('[finance-member.js] v20270102role (교적 인증: 신청 → 관리자 승인)');
 
 (function () {
   var box = document.getElementById('offeringBox');
@@ -98,12 +98,24 @@ console.log('[finance-member.js] v20261124mm2 (교적 인증: 신청 → 관리�
     };
   }
 
+  // 이름 옆에 직분(profiles.role): '○○○ 집사님' — 머리말 · 대시보드와 같게 (2027-01-02 담임목사)
+  function nameWithRole(me) {
+    var el = document.getElementById('fmName'), tok = window.WPF && WPF.token && WPF.token(), uid = '';
+    try { uid = JSON.parse(decodeURIComponent(escape(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))).sub || ''; } catch (e) {}
+    if (!el || !uid || !window.SUPABASE_URL) return;
+    fetch(window.SUPABASE_URL + '/rest/v1/profiles?id=eq.' + uid + '&select=role', { headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + tok } })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) { var role = rows && rows[0] && rows[0].role; if (role) el.textContent = me.memberName + ' ' + role + '님'; })
+      .catch(function () {});
+  }
+
   // 정회원 → 대시보드 안내 + 진행중인 교육
   function renderMember(me) {
     body.innerHTML =
-      '<p style="font-size:.95rem;margin-bottom:14px;">✓ <b>정회원</b>' + (me.memberName ? ' · ' + esc(me.memberName) + '님' : '') + '</p>' +
+      '<p style="font-size:.95rem;margin-bottom:14px;">✓ <b>정회원</b>' + (me.memberName ? ' · <span id="fmName">' + esc(me.memberName) + '님</span>' : '') + '</p>' +
       '<p style="font-size:.88rem;color:var(--ink-soft);margin-bottom:14px;">헌금 내역·가계도·오늘의 큐티 등은 <b>대시보드</b>에서 확인하실 수 있습니다.</p>' +
       '<div id="myEdu"></div>';
+    nameWithRole(me);
     var a = document.createElement('a');
     a.className = 'btn btn-solid'; a.href = 'dashboard.html'; a.textContent = '대시보드로 이동 →';
     a.style.marginTop = '4px'; a.style.marginBottom = '18px'; a.style.display = 'inline-block';
