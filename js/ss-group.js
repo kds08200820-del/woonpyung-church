@@ -8,7 +8,7 @@
  *  · 함께 넘기기: 서버가 '바뀌었다'는 신호(Supabase Realtime)를 보내면 다시 읽는다. 신호가 한 번이라도 온 모임은 5초마다, 그 전에는 2초마다 스스로도 읽는다(신호가 막힌 와이파이에서도 넘어가게)
  *  · 장면 종류(t): cover 표지 · choice 고르기 · word 말씀 · talk 풀이 · ask 적는 질문 · name 이름 넣어 읽기 · image 그림 · video 영상
  */
-console.log('[ss-group.js] v20270102g3');
+console.log('[ss-group.js] v20270102g4');
 
 (function () {
   var QRGEN = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
@@ -50,7 +50,7 @@ console.log('[ss-group.js] v20270102g3');
   function callName(n) { n = String(n || '').trim(); if (!n) return '○○아'; var c = n.charCodeAt(n.length - 1) - 0xAC00; return n + (c >= 0 && c < 11172 && c % 28 ? '아' : '야'); }
   function crumb(t) { return '<nav class="ssg-crumb" aria-label="위치"><a href="' + (t ? '#group' : '#') + '">' + ic('back') + (t ? '소그룹 성경공부 모임' : '강의실') + '</a></nav>'; }
   function stop() {
-    clearTimeout(TIMER); TIMER = 0; SIG = '';
+    clearTimeout(TIMER); TIMER = 0; SIG = ''; if (WAKE) WAKE.release();
     if (CH) { try { window.__sb.removeChannel(CH); } catch (e) { } CH = null; }
     TOPIC = ''; SUB = false;
   }
@@ -138,8 +138,17 @@ console.log('[ss-group.js] v20270102g3');
   function loop(seq) {
     clearTimeout(TIMER);
     if (seq !== SEQ || !$('.ssg-room')) return stop();
-    listen(seq);
+    listen(seq); awake();
     TIMER = setTimeout(function () { if (document.hidden) loop(seq); else pull(seq); }, V.state === 'live' ? (SUB ? 5000 : 2000) : 6000);
+  }
+  // 모임 중에는 교사 태블릿의 화면이 저절로 꺼지지 않게(지원하는 브라우저에서만)
+  var WAKE = null, ASK = false;
+  function awake() {
+    if (V.teacher && V.state === 'live') {
+      if (WAKE || ASK || document.hidden || !navigator.wakeLock) return;
+      ASK = true;
+      navigator.wakeLock.request('screen').then(function (w) { ASK = false; WAKE = w; w.addEventListener('release', function () { WAKE = null; }); if (!V || V.state !== 'live') w.release(); }, function () { ASK = false; });
+    } else if (WAKE) WAKE.release();
   }
   var PULL = 0, MOVING = 0;
   function pull(seq) {
@@ -206,14 +215,22 @@ console.log('[ss-group.js] v20270102g3');
     if (draft) h += '<p class="ssg-tip">아직 목사님에게만 보이는 초안입니다.</p>';
     else if (V.practice) h += '<p class="ssg-tip">' + (live ? '연습 모임입니다. 출석과 달란트는 기록되지 않습니다.' : '교재 날짜(' + kd(V.date) + ')가 아닌 날에 시작하면 연습이 되어 출석과 달란트가 기록되지 않습니다.') + '</p>';
     else if (!live) h += '<p class="ssg-tip">' + (V.state === 'done' ? '모임을 마쳤습니다. 이제 QR을 찍어도 출석은 되지 않고, 학생은 교재만 다시 볼 수 있습니다.' : '모임 시작을 누른 뒤부터 학생이 QR로 들어올 수 있습니다. 아래에서 장면을 미리 넘겨 볼 수 있습니다.') + '</p>';
-    h += '<div class="ssg-two"><div><div class="ssg-view">' + slideHTML(s, live && V.shown) + '</div><div class="ssg-ctl"><button type="button" class="cr-line" data-go="-1"' + (LOOK > 0 ? '' : ' disabled') + '>이전</button><span>' + (LOOK + 1) + ' / ' + n + '</span><button type="button" class="cr-btn" data-go="1"' + (LOOK < n - 1 ? '' : ' disabled') + '>다음</button></div>' +
-      (s && s.note ? '<div class="ssg-note"><b>선생님만 봅니다</b><p>' + para(s.note) + '</p></div>' : '') + answers(s, live) +
-      '<ol class="ssg-toc">' + V.slides.map(function (x, i) { return '<li><button type="button" data-jump="' + i + '"' + (i === LOOK ? ' aria-current="true"' : '') + '><span>' + (i + 1) + '</span>' + esc(x.k || KIND[x.t] || '') + '</button></li>'; }).join('') + '</ol></div>';
-    h += '<aside><section><h3>입장한 학생 <b>' + inn.length + '명</b></h3>' + (inn.length ? '<ol class="ssg-in">' + inn.map(function (x) {
+    // 왼쪽은 선생님이 보며 이끄는 강의안, 오른쪽은 학생 휴대폰에 보이는 화면과 명단(태블릿 기준, 담임목사 2027-01-02)
+    h += '<div class="ssg-two"><div><ol class="ssg-toc">' + V.slides.map(function (x, i) { return '<li><button type="button" data-jump="' + i + '"' + (i === LOOK ? ' aria-current="true"' : '') + '><span>' + (i + 1) + '</span>' + esc(x.k || KIND[x.t] || '') + '</button></li>'; }).join('') + '</ol>' +
+      plan(s) + answers(s, live) +
+      '<div class="ssg-ctl"><button type="button" class="cr-line" data-go="-1"' + (LOOK > 0 ? '' : ' disabled') + '>이전</button><span>' + (LOOK + 1) + ' / ' + n + '</span><button type="button" class="cr-btn" data-go="1"' + (LOOK < n - 1 ? '' : ' disabled') + '>다음</button></div></div>';
+    h += '<aside><section><h3>학생 화면</h3><div class="ssg-view">' + slideHTML(s, live && V.shown) + (s && s.t === 'choice' && !(live && V.shown) ? '<ul class="ssg-pv">' + (s.options || []).map(function (o) { return '<li>' + esc(o) + '</li>'; }).join('') + '</ul>' : '') + '</div></section><section><h3>입장한 학생 <b>' + inn.length + '명</b></h3>' + (inn.length ? '<ol class="ssg-in">' + inn.map(function (x) {
       return '<li><b>' + esc(x.name) + '</b><small>' + hm(x.at) + ' ' + (x.method === 'qr' ? 'QR' : '선생님 확인') + '</small>' + (live ? '<button type="button" data-off="' + esc(x.key) + '" aria-label="' + esc(x.name) + ' 입장 취소">취소</button>' : '') + '</li>';
     }).join('') + '</ol>' : '<p class="ssg-none">아직 없습니다.</p>') + '</section>' +
       (out.length ? '<section><h3>아직 안 온 학생 <b>' + out.length + '명</b></h3>' + (live ? '<p class="ssg-none">휴대폰이 없는 학생은 이름을 누르면 출석합니다.</p>' : '') + '<div class="ssg-out">' + out.map(function (x) { return '<button type="button" data-on="' + esc(x.key) + '"' + (live ? '' : ' disabled') + '>' + esc(x.name) + '</button>'; }).join('') + '</div></section>' : '') + '</aside></div>';
     return h;
+  }
+  // 강의안(note): 첫 줄이 「5분」이면 시간, 「> 」로 시작하는 줄은 학생에게 하는 말, 나머지는 선생님이 참고하는 글
+  function plan(s) {
+    if (!s) return '';
+    var rows = String(s.note || '').split('\n').filter(function (x) { return x.trim(); }), time = /^\d+분$/.test((rows[0] || '').trim()) ? rows.shift().trim() : '';
+    return '<section class="ssg-plan"><div class="ssg-plan-h">' + head(s) + (time ? '<span>' + time + '</span>' : '') + '</div>' + (rows.length ? '' : '<p class="say">' + para(s.h) + '</p>') +
+      rows.map(function (x) { return x.charAt(0) === '>' ? '<p class="say">' + esc(x.slice(1).trim()) + '</p>' : '<p>' + esc(x) + '</p>'; }).join('') + '</section>';
   }
   function answers(s, live) {
     if (!s || (s.t !== 'choice' && s.t !== 'ask')) return '';

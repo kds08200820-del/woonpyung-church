@@ -674,7 +674,7 @@ button.qts-photo { cursor: pointer; }
 .ssg-bar { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: flex-end; justify-content: space-between; margin: 0 0 20px; }
 .ssg-bar h1 { margin: 0 0 2px; font-size: 1.9rem; font-weight: 700; line-height: 1.25; } .ssg-bar p { margin: 0; font-size: .98rem; color: var(--sub); }
 .ssg-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.ssg-two { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 36px; align-items: start; }
+.ssg-two { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 36px; align-items: start; }
 .ssg-view { background: var(--fill); color: var(--d); border-radius: 28px; overflow: hidden; }
 .ssg-slide { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; min-height: 380px; padding: 36px; }
 .ssg-slide > * { margin: 0; min-width: 0; } .ssg-slide > .ssg-eye, .ssg-slide > .ssg-ico { margin-bottom: auto; } .ssg-slide h2, .ssg-body { text-wrap: balance; }
@@ -684,7 +684,12 @@ button.qts-photo { cursor: pointer; }
 .ssg-slide img, .ssg-slide video { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: 18px; }
 .ssg-ctl { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; margin: 16px 0 24px; font-variant-numeric: tabular-nums; color: var(--sub); }
 .ssg .ssg-ctl button { min-height: 54px; font-size: 1.02rem; }
-.ssg-note { margin: 0 0 24px; font-size: 1rem; line-height: 1.65; } .ssg-note p { margin: 4px 0 0; color: var(--sub); }
+.ssg-plan { margin: 22px 0 28px; } .ssg-plan p { margin: 0 0 14px; font-size: 1.04rem; line-height: 1.7; color: var(--sub); } .ssg-plan p.say { font-size: 1.38rem; font-weight: 600; line-height: 1.6; color: var(--d); }
+.ssg-plan-h { display: flex; align-items: center; justify-content: space-between; margin: 0 0 20px; color: var(--sub); font-weight: 600; } .ssg-plan-h p.ssg-eye { margin: 0; color: var(--d); font-size: 1.1rem; } .ssg-plan .ssg-ico { background: var(--fill); box-shadow: none; }
+.is-teacher .ssg-ctl { position: sticky; bottom: 0; z-index: 2; margin: 0; padding: 14px 0; background: #fff; }
+.ssg aside .ssg-view { margin-top: 12px; border-radius: 24px; } .ssg aside .ssg-slide { gap: 8px; min-height: 250px; padding: 20px; } .ssg aside .ssg-slide h2 { font-size: 1.18rem; line-height: 1.4; } .ssg aside .is-cover h2 { font-size: 1.7rem; }
+.ssg aside .ssg-ico { width: 36px; height: 36px; border-radius: 12px; } .ssg aside .ssg-ico .ssg-i { width: 19px; height: 19px; } .ssg aside .ssg-eye, .ssg aside .ssg-body, .ssg aside .ssg-ref { font-size: .88rem; } .ssg aside .ssg-eye { gap: 9px; }
+.ssg-pv { display: grid; gap: 6px; margin: 0; padding: 0 20px 20px; list-style: none; } .ssg-pv li { padding: 8px 14px; border-radius: 12px; background: #fff; font-size: .88rem; }
 .ssg-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ssg-toc button, .ssg-out button { min-height: 44px; padding: 6px 18px; border: 0; border-radius: 99px; background: var(--fill); color: var(--d); font: inherit; font-size: .94rem; font-weight: 500; cursor: pointer; }
 .ssg-toc button span { margin-right: 7px; color: var(--sub); } .ssg-toc [aria-current] { background: var(--d); color: #fff; font-weight: 600; } .ssg-toc [aria-current] span { color: #C7C7CC; }
@@ -704,7 +709,9 @@ button.qts-photo { cursor: pointer; }
 .ssg-opts .ssg-none, .ssg-in-box .ssg-none { text-align: center; }
 .ssg-ok { font-weight: 600; text-align: center; } .ssg-named { font-size: 1.35rem; font-weight: 700; line-height: 1.5; } .ssg-foot { margin: 26px 0 0; font-size: .9rem; color: var(--sub); text-align: center; }
 .ssg button:focus-visible, .ssg a:focus-visible, .ssg-home a:focus-visible, .ssg textarea:focus-visible, .ssg input:focus-visible { outline: 3px solid #86868B; outline-offset: 3px; }
-@media (max-width: 820px) { .ssg-two { grid-template-columns: minmax(0, 1fr); } .ssg-slide { min-height: 270px; padding: 26px 24px; } .is-student .ssg-slide { min-height: 340px; } .ssg-dept ol { padding: 4px 20px; } }
+@media (max-width: 920px) { .ssg-two { grid-template-columns: minmax(0, 1fr) 232px; gap: 26px; } }
+@media (max-width: 700px) { .ssg-two { grid-template-columns: minmax(0, 1fr); } .ssg-plan p.say { font-size: 1.2rem; } }
+@media (max-width: 820px) { .ssg-slide { min-height: 270px; padding: 26px 24px; } .is-student .ssg-slide { min-height: 340px; } .ssg-dept ol { padding: 4px 20px; } }
 .ssg-paper { max-width: 720px; margin: 24px auto 0; padding: 52px; border-radius: 28px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 16px 48px rgba(0,0,0,.08); }
 .ssg-paper header { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 28px; align-items: start; padding-bottom: 14px; } .ssg-paper p { margin: 0; line-height: 1.6; } .ssg-paper header p { color: var(--sub); }
 .ssg-paper h1 { margin: 8px 0 6px; font-size: 2.6rem; font-weight: 700; line-height: 1.15; letter-spacing: -.035em; } .ssg-paper header .nm { margin-top: 20px; width: 220px; padding-bottom: 5px; border-bottom: 1px solid #86868B; color: var(--d); }
