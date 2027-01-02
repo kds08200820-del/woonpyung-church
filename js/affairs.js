@@ -2,7 +2,7 @@
  * 데이터는 Supabase(visitations/counsels/memos 등, 관리자 RLS)에 저장.
  * 콘솔: [affairs.js] v20260712memo
  */
-console.log('[affairs.js] v20270102qm1');
+console.log('[affairs.js] v20270102of1');
 
 (function () {
   var root = document.getElementById('afRoot');
@@ -11472,7 +11472,7 @@ console.log('[affairs.js] v20270102qm1');
     const by=new Map();
     for(const item of off.value||[]){
       const key=(item.category||'기타').trim(),name=(item.giver||'').trim();
-      if(!name)continue;
+      if(!name||key.replace(/\s/g,'')==='주일헌금')continue;   // 주일헌금은 주보에 싣지 않는다 (2027-01-02 목사님). 재정 기록은 그대로
       if(!by.has(key))by.set(key,[]);
       by.get(key).push(name)
     }

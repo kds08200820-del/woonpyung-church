@@ -20,7 +20,8 @@ const api = async (m, p, body) => {
   if (m === 'PATCH' && p.startsWith('sermons?id=eq.')) { sermonWrites++; Object.assign(sermons.find((x) => String(x.id) === p.slice(14)), body); return null; }
   return reply(p);
 };
-const reply = (p) => (p.startsWith('sermons?') ? sermons : p.startsWith('rpc/fellowship_board') ? { days: [] } : p.startsWith('rpc/') ? null : []);
+let gifts = [];
+const reply = (p) => (p.startsWith('sermons?') ? sermons : p.startsWith('offerings?') ? gifts : p.startsWith('rpc/fellowship_board') ? { days: [] } : p.startsWith('rpc/') ? null : []);
 const tax = { news: () => '기부금영수증 신청　시험' };
 const make = (notes, dawn) => new Function('BULLETINS', 'BULLETIN_NOTES', 'BulletinDawn', 'BulletinSpecial', 'WPCTaxSeason', 'addDays', 'api', 'annualDirectory', 'parkingOn', 'today', 'pvFindSong', 'localStorage',
   cut('  function normItems(', '  function songLabel(') + cut('  function joySlotKey(', '  /* ── 주일 예배 순서의 보는 사람') + cut('  function audOf(', '  var JOY_SLOTS = ') + cut('  function homepageFixed(', '  // 기존 주보 및 게시 내역') + 'return Object.assign(readBulletinSermons, { save: saveBulletinDawn, saveSpecial: saveBulletinSpecial, special: readBulletinSpecial, spText, spBlocks })')(BULLETINS, notes, dawn, dawn && BulletinSpecial, tax, addDays, api, async () => ({ source: '시험' }), () => '', () => '2026-12-26', (t) => (t === '예수 사랑해요' ? { kind: 'c', n: 77 } : null), { setItem() {} });
@@ -43,6 +44,9 @@ sermons = sunday([block('성경봉독'), block('말씀강해'), block('축도', 
 o = (await read('2026-12-27')).rows[0].order;
 ok('자료가 없으면 이름만', o.join() === '성경봉독,말씀강해,축도', o);
 
+gifts = [['감사헌금', '가'], ['감사헌금', '나'], ['주일헌금', '주일헌금'], ['주일 헌금', '다'], ['유년부', '라']].map(([category, giver]) => ({ category, giver }));
+ok('주일헌금은 싣지 않고 다른 헌금은 그대로', (await read('2026-12-27')).names === '감사헌금 (2명)\n가 나\n유년부 (1명)\n라', gifts);
+gifts = [];
 ok('이번 주 광고 6건', r.news.lines.length === 6 && r.news.source === '이번 주 광고', r.news);
 ok('송구영신 · 이취임식 날짜', /^송구영신예배 안내　31일\(목\) 오후 7시 30분$/.test(r.news.lines[0]) && /28일\(월\) 오전 11시 서신교회/.test(r.news.lines[3]), r.news.lines);
 ok('날짜와 요일이 맞음', new Date('2026-12-31T00:00:00Z').getUTCDay() === 4 && new Date('2026-12-28T00:00:00Z').getUTCDay() === 1);
