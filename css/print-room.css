@@ -19,13 +19,28 @@
 .pr-row:last-child { border-bottom: 0; }
 .pr-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
 .pr-name small { margin-left: 6px; color: var(--ink-soft); font-size: .78rem; }
-.pr-btns { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-row label.pr-name { flex: 0 1 auto; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+#print input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+.pr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.pr-bar label { display: flex; align-items: center; gap: 10px; font-size: .9rem; color: var(--ink); cursor: pointer; }
+.pr-bar .pr-b { margin-left: auto; min-width: 132px; }
+.pr-bmsg { margin: 12px 0 0; font-size: .86rem; color: var(--ink-soft); }
+.pr-bmsg:empty { display: none; }
+.pr-bmsg.err { color: #A33A2A; }
+.pr-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+/* 부수는 일괄 인쇄에만 쓴다 → 고른 것에만 보인다 */
+.pr-name:not(:has(.pr-ck:checked)) + .pr-cp { display: none; }
+.pr-cp { display: flex; align-items: center; gap: 5px; font-size: .86rem; color: var(--ink-soft); }
+.pr-n { width: 52px; height: 38px; padding: 0 4px; font: inherit; text-align: center; border: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); }
+.pr-btns { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .pr-b { min-height: 38px; padding: 6px 14px; font: inherit; font-size: .86rem; border: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
 .pr-b:hover { border-color: var(--ink); }
 .pr-b:disabled { opacity: .5; cursor: default; }
 .pr-b.main { background: var(--ink); border-color: var(--ink); color: #fff; }
 .pr-b.del { color: #A33A2A; }
 @media (max-width: 640px) {
-  .pr-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .pr-row { flex-wrap: wrap; gap: 8px 12px; }
+  .pr-btns { flex-basis: 100%; }
+  .pr-bar .pr-b { width: 100%; }
   .pr-day > summary, .pr-in { padding-left: 14px; padding-right: 14px; }
 }
