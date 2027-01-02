@@ -1,0 +1,27 @@
+// 주보 편집실 — 저장한 주보에서 이어서 자동생성, 새벽기도회 자율 시간 (2027-01-02) 시험. 가짜 자료만.
+//   node tools/sqltest/run-all.mjs studio_keep_saved
+import fs from 'fs';
+const root = process.argv[2], s = fs.readFileSync(root + '/studio.html', 'utf8').replace(/\r\n/g, '\n');
+let pass = 0, fail = 0;
+const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('FAIL', n, JSON.stringify(x)); } };
+const cut = (a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)));
+const order = s.match(/^const giftOrder=.*$/m)[0];
+const { merge, times } = new Function(order + '\n' + cut('function orderedGifts(', '\nfunction orderBulletinGifts') + '\n' + cut('function splitItems(', '\n// 주중 모임 표') + '\n' + cut('function dawnTimes(', '\nfunction putDawnTimes') + '\nreturn {merge:mergeItems,times:dawnTimes}')();
+
+const was = '십일조 (2명)\n가 나\n감사헌금 (1명)\n다', now = '십일조 (3명)\n가 나 라\n감사헌금 (1명)\n다\n선교헌금 (1명)\n마';
+ok('고치지 않은 칸은 새 자료로', merge('offering', was, was, now).text === now);
+ok('자료가 그대로면 고친 글 그대로', merge('offering', was, '십일조 (1명)\n가', was).text === '십일조 (1명)\n가');
+let m = merge('offering', was, '십일조 (2명)\n가 나', now);
+ok('지운 항목은 돌아오지 않고 바뀐 항목만', /가 나 라/.test(m.text) && /선교헌금/.test(m.text) && !/감사헌금/.test(m.text), m);
+m = merge('offering', was, '십일조 (2명)\n가 나 (손)\n감사헌금 (1명)\n다', now);
+ok('손으로 고친 항목은 자료가 바뀌어도 그대로 두고 알림', /가 나 \(손\)/.test(m.text) && /선교헌금/.test(m.text) && m.clash.length === 1, m);
+m = merge('news', '01　하나\n02　둘', '01　하나 손봄\n02　둘\n03　내가 씀', '01　하나\n02　둘\n03　셋');
+ok('소식: 고친 줄과 더한 줄을 지키고 새 소식만 더함', /하나 손봄/.test(m.text) && /내가 씀/.test(m.text) && /셋/.test(m.text) && m.text.split('\n').length === 4, m);
+
+const info = '주일예배 · LORD\'S DAY\nⅠ　오전 11:00　Morning Worship\n주중 모임 · WEEKDAYS\n주일　화　수　목\n-　새벽기도회　새벽기도회 / 수요기도회　새벽기도회 / 양육반\n-　5:00　5:00 / 11:00　5:00 / 5:00';
+const rest = times(info, true);
+ok('자율 기간: 새벽기도회만 자율', rest.endsWith('-　자율　자율 / 11:00　자율 / 5:00') && rest.includes('오전 11:00'), rest);
+ok('거듭해도 같고, 평소대로면 5:00', times(rest, true) === rest && times(rest, false) === info);
+ok('모르는 모양은 그대로', times('새벽기도회　안내\n한 줄', true) === '새벽기도회　안내\n한 줄');
+console.log(`통과 ${pass} · 실패 ${fail}`);
+process.exit(fail ? 1 : 0);

@@ -2,7 +2,7 @@
  * 데이터는 Supabase(visitations/counsels/memos 등, 관리자 RLS)에 저장.
  * 콘솔: [affairs.js] v20260712memo
  */
-console.log('[affairs.js] v20270102no1');
+console.log('[affairs.js] v20270102keep1');
 
 (function () {
   var root = document.getElementById('afRoot');
@@ -11264,7 +11264,7 @@ console.log('[affairs.js] v20270102no1');
       });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory,saveBulletinDawn,saveBulletinSpecial,readBulletinSpecial,publishStudioBulletin);
     };
-    frame.src='studio.html?v=20270102no1';
+    frame.src='studio.html?v=20270102keep1';
   }
   // 홈페이지 주보(js/bulletins.js) 한 주의 fixed — 에이전트가 주보 hwpx 를 올릴 때 함께 적는다(2026-12-20)
   // fixed: {team 섬기는 사람, partners 후원 선교지, info 예배 및 교육 안내} — 편집실 글 형식(항목　내용, 한 줄에 하나)

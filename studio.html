@@ -1268,6 +1268,70 @@ $('weeklyFile').onchange=async e=>{
  side=n;index=page().indexOf(b);render()
  }catch(err){alert('그림을 열지 못했습니다. '+err.message)}
 }
+// 저장한 주보에서 이어서 자동생성하기 (2027-01-02 목사님: "저장된 것을 반영하고, 그 이후 수정된 것만 새롭게 생성")
+// base = 지난번에 받은 자료, cur = 지금 칸의 글, src = 새로 받은 자료. 자료가 바뀐 항목만 옮기고, 손으로 고치거나 지운 항목은 그대로 둔다
+function splitItems(role,text){
+ const L=(role==='offering'?orderedGifts(text):text).split('\n').filter(x=>x.trim()),X=[],seen={},start=/^\d{1,2}　/
+ const put=(k,v)=>{seen[k]=(seen[k]||0)+1;X.push({k:k+'|'+seen[k],v})}
+ L.forEach((l,i)=>{
+  if(role==='offering'){
+   const m=l.match(/^(.+?)\s*\(\s*\d+\s*명\s*\)/),j=l.indexOf('　')
+   if(m||j>0||!X.length)put(m?m[1]:j>0?l.slice(0,j):'',l);else X.at(-1).v+='\n'+l
+  }else if(role==='order'||role==='news'){
+   if(start.test(l)){const v=l.replace(start,'');put('n'+v.split('　')[0],v)}
+   else if(X.length&&X.at(-1).k[0]==='n')X.at(-1).v+='\n'+l
+   else put('머리'+i,l)
+  }else put(role==='wed'?'줄'+i:l.split('　')[0],l)
+ })
+ return X
+}
+function joinItems(role,X){
+ if(role!=='order'&&role!=='news')return X.map(x=>x.v).join('\n')
+ let n=0;const head=X.filter(x=>x.k[0]!=='n').map(x=>x.v),list=X.filter(x=>x.k[0]==='n').map(x=>String(++n).padStart(2,'0')+'　'+x.v)
+ return [...head,...(role==='order'&&head.length?[' ']:[]),...list].join('\n')
+}
+function mergeItems(role,base,cur,src){
+ const B=splitItems(role,base),C=splitItems(role,cur),S=splitItems(role,src),same=(a,b)=>joinItems(role,a)===joinItems(role,b)
+ if(same(B,S)||same(C,S))return {text:cur,clash:[]}
+ if(same(B,C))return {text:src,clash:[]}
+ const b=new Map(B.map(x=>[x.k,x.v])),s=new Map(S.map(x=>[x.k,x.v])),clash=[],name=k=>k.replace(/\|\d+$/,'').replace(/^n/,'')
+ const out=C.filter(x=>{
+  if(s.has(x.k)||!b.has(x.k))return true
+  if(b.get(x.k)===x.v)return false
+  clash.push(name(x.k));return true
+ })
+ S.forEach((x,i)=>{
+  const at=out.findIndex(y=>y.k===x.k)
+  if(b.get(x.k)===x.v)return
+  if(at>=0){if(out[at].v===x.v)return;if(out[at].v===b.get(x.k))out[at]={...x};else clash.push(name(x.k));return}
+  if(b.has(x.k)){clash.push(name(x.k));return}   // 손으로 지운 항목은 다시 넣지 않는다
+  let to=0;for(let j=i-1;j>=0;j--){const k=out.findIndex(y=>y.k===S[j].k);if(k>=0){to=k+1;break}}
+  if(!i&&!to)to=0
+  out.splice(to,0,{...x})
+ })
+ return {text:joinItems(role,out),clash}
+}
+// 주중 모임 표에서 새벽기도회 시간 — 자율 기간에는 「자율」, 평소대로 돌리면 5:00 (2027-01-02 목사님: "다시 시작할 때까지 계속 자율로 표기")
+// 기간은 편집실 「새벽기도회」 칸에서 고른다. 같은 칸에 묶인 수요기도회 · 양육반 시간은 건드리지 않는다
+function dawnTimes(text,resting){
+ const L=text.split('\n')
+ for(let i=0;i+1<L.length;i++){
+  if(!/새벽\s*기도회/.test(L[i])||!L[i].includes('　'))continue
+  const names=L[i].split('　'),times=L[i+1].split('　');if(names.length!==times.length)continue
+  L[i+1]=times.map((t,c)=>{
+   const who=names[c].split(/\s*\/\s*/),at=t.split(/\s*\/\s*/);if(who.length!==at.length)return t
+   return at.map((v,n)=>!/^새벽\s*기도회$/.test(who[n].trim())?v:resting?(/^(오전\s*)?0?5:00$/.test(v.trim())?'자율':v):v.trim()==='자율'?'5:00':v).join(' / ')
+  }).join('　')
+ }
+ return L.join('\n')
+}
+function putDawnTimes(d){
+ const b=d&&doc.pages.flat().find(x=>(x.role||x.key)==='info');if(!b||b.pic)return false
+ const t=dawnTimes(b.text,!!d.mode);if(t===b.text)return false
+ b.text=t;keepWords(b);return true
+}
+const ROLE_NAMES={order:'예배 순서',wed:'수요기도회',dawn:'새벽기도회',offering:'헌금',service:'봉사자',news:'한 주의 소식',info:'예배 및 교육 안내',team:'섬기는 사람',partners:'후원 선교지'}
+const blankBox=b=>!b||!b.pic&&(!b.text.trim()||['칼럼을 입력하세요.','교회 소식을 입력하세요.','주일 낮 예배　오전 11시'].includes(b.text.trim()))
 let publishHome=null   // 「저장하고 반영하기」 — 이 주보를 홈페이지에 올린다 (2026-12-26 목사님)
 let keepSpecial=null,freshSpecial=null   // 「작업 저장」 때 특별예배 순서를 설교 매니저와 맞추고 다음 해에도 쓰게 남긴다
 function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publish){
@@ -1330,6 +1394,8 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
   try{
    const r=await read(date);if(doc!==mine||id!==seq)return
    serviceRows=r.rows;specialSet=r.special||null;dawnPanel(r.dawn)
+   // 새벽기도회 시간은 저장본을 열 때도 지금 기간에 맞춘다
+   if(r.dawn){const was=JSON.stringify(doc);closeWord();if(putDawnTimes(r.dawn)){const now=doc;doc=JSON.parse(was);remember();doc=now;render();status.textContent=said+' · 새벽기도회 시간을 「'+(r.dawn.mode?'자율':'5:00')+'」로 맞췄습니다'}}
    const newer=doc.special===date&&specialSet?.orders?.[specialSet.week]?.at>doc.specialAt&&!writing
    if(newer){remember();const moved=takeSpecial();render();if(moved)status.textContent=said+' · '+moved}
    if(doc.special===date&&specialSet?.week)doc.specialBase??=specialState(specialBox(specialSet.week))
@@ -1351,6 +1417,7 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
  function putDawn(old,now){
   const texts=[old,now].flatMap(d=>Object.values(d.texts)),b=doc.pages.flat().find(x=>x.role==='dawn')
   if(b&&!b.pic){const gone=new Set(texts.flatMap(t=>t.lines));b.text=[...now.lines,...b.text.split('\n').filter(l=>l.trim()&&!gone.has(l))].join('\n');keepWords(b)}
+  putDawnTimes(now)
   const n=doc.pages[0].find(x=>x.role==='news');if(!n||n.pic)return
   const bare=l=>l.replace(/^\d+　/,''),was=new Set(texts.map(t=>t.news).filter(Boolean)),L=n.text.split('\n').filter(l=>l.trim()),at=L.findIndex(l=>was.has(bare(l)))
   if(at>=0)L.splice(at,1,...(now.news?['00　'+now.news]:[]))
@@ -1394,7 +1461,9 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
    let wedNote=wed?'':result.wed?.note||'수요기도회 미등록'
    const daily=rows.filter(x=>['새벽기도','매일 QT'].includes(x.service))
    values.dawn=[...(result.dawn?.lines||[]),readingWeek(date,rows)].join('\n');dawnPanel(result.dawn)
+   const src=sources(result,values,lines.length)
    remember()
+   if(keepSaved)return continueSaved(date,result,src,wedNote)
    for(const b of doc.pages.flat()){
     const key=b.role||({'주일 낮 예배':'order','수요기도회':'wed','새벽기도회 및 QT':'dawn','표지 본문':'cover'})[b.title]||b.key
     if(key==='cover'||!Object.hasOwn(values,key))continue
@@ -1415,12 +1484,67 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
    if(week&&(fillAll||moved||doc.special!==date)){if(moved||bk?.title!==week)putSpecial(week,moved||!bk?.variants?.[week]);doc.special=date}
    else if(!week&&moved&&isSpecial(bk))bookMode(bk,'믿음과 책')
    const took=week?takeSpecial():''
-   doc.date=date;show(1)
+   doc.date=date
+   putDawnTimes(result.dawn)
+   // 이번에 받은 자료를 적어 둔다 — 저장한 뒤 다시 자동생성할 때 무엇이 바뀌었는지 견준다
+   if(moved||!doc.auto)doc.auto={}
+   for(const b of doc.pages.flat()){const k=b.role||b.key;if(src[k]&&!b.pic&&(b.text===src[k]||k==='offering'&&orderedGifts(b.text)===src[k]||fillAll))doc.auto[k]=src[k]}
+   show(1)
    const ord=page().findIndex(b=>b.key==='order')
    if(ord>=0){index=ord;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}}
    result.wedNote=wedNote;status.textContent=(wedNote?wedNote+' · ':'')+(took?took+' · ':'')+result.status+' · '+(kind?kind+' · ':!sun.length?'주일 설교 없음 · ':'')+date+' · 예배 순서 '+lines.length+'개 반영'+(!lines.length?' (저장된 순서 없음)':'')+(fresh&&!fillAll?' · 한 주의 소식 '+result.news.lines.length+'건':'')+(week&&bk0!==week&&bookKind(doc.pages[0].find(x=>x.role==='book'))===week?' · '+week+' 순서':'')+(carried?' · '+carried:'')
    return result
   }catch(e){if(id===seq)status.textContent=e.message;return null}
+ }
+ // 자료를 읽지 못한 칸은 비워 둔다 — 빈 자료로 저장한 글을 지우지 않게
+ function sources(result,values,count){
+  const st=result.status||'',ok=!/설교 조회 실패/.test(st),news=result.news?.lines||[]
+  return {order:ok&&count?values.order:'',wed:ok?values.wed:'',dawn:ok&&result.dawn?values.dawn:'',offering:orderedGifts(values.offering||''),service:values.service||'',
+   news:/식탁교제 날짜 조회 실패/.test(st)?'':news.map((t,i)=>nn(i+1)+'　'+t).join('\n'),info:result.dawn?dawnTimes(result.info||'',!!result.dawn.mode):result.info||'',team:result.directory?.team||'',partners:result.directory?.partners||''}
+ }
+ function continueSaved(date,result,src,wedNote){
+  const put=[],mine=[],differ=[],live=b=>Object.values(b.words||{}).filter(w=>w.date===date).length
+  doc.auto=doc.auto||{}
+  if(putDawnTimes(result.dawn))put.push('새벽기도회 시간')
+  if(result.dawn&&doc.auto.info)doc.auto.info=dawnTimes(doc.auto.info,!!result.dawn.mode)
+  for(const k of Object.keys(ROLE_NAMES)){
+   const b=doc.pages.flat().find(x=>(x.role||x.key)===k);if(!b||b.pic)continue
+   if(k==='offering'){   // 주일헌금은 주보에 싣지 않는다 (2027-01-02 목사님)
+    const X=splitItems(k,b.text),Y=X.filter(x=>!/^주일\s*헌금\|/.test(x.k));if(X.length!==Y.length){b.text=joinItems(k,Y);keepWords(b);put.push('주일헌금 뺌')}
+   }
+   const now=src[k],was=doc.auto[k];if(!now)continue
+   if(blankBox(b)){if(b.text!==now){b.text=now;delete b.words;put.push(ROLE_NAMES[k])}doc.auto[k]=now;continue}
+   if(was===undefined){   // 예전에 저장한 주보에는 받은 자료 기록이 없다 — 저장한 글을 그대로 두고 지금부터 견준다
+    if(joinItems(k,splitItems(k,b.text))!==joinItems(k,splitItems(k,now)))differ.push(ROLE_NAMES[k])
+    doc.auto[k]=now;continue
+   }
+   const m=mergeItems(k,was,b.text,now),old={text:b.text,words:b.words},had=live(b)
+   if(m.text!==b.text){
+    b.text=m.text;keepWords(b)
+    if(live(b)<had){   // 화면에서 직접 고친 글자가 사라지면 항목마다 따로 넣어 보고, 고친 글자가 있는 항목만 그대로 둔다
+     const back=(text,words)=>{b.text=text;if(words)b.words=words;else delete b.words}
+     back(old.text,old.words);m.clash=[]
+     const B=splitItems(k,was),S=splitItems(k,now),inS=new Set(S.map(x=>x.k)),bv=new Map(B.map(x=>[x.k,x.v]))
+     for(const key of new Set([...S,...B].map(x=>x.k))){
+      const one=[...S.filter(x=>x.k===key||bv.has(x.k)).map(x=>x.k===key?x:{k:x.k,v:bv.get(x.k)}),...B.filter(x=>!inS.has(x.k)&&x.k!==key)]
+      const t=b.text,w=b.words,r=mergeItems(k,was,t,joinItems(k,one));m.clash.push(...r.clash)
+      if(r.text===t)continue
+      b.text=r.text;keepWords(b);if(live(b)<had){back(t,w);m.clash.push(key.replace(/\|\d+$/,'').replace(/^n/,''))}
+     }
+    }
+    if(b.text!==old.text)put.push(ROLE_NAMES[k])
+   }
+   if(m.clash.length)mine.push(ROLE_NAMES[k]+'('+m.clash.join(', ')+')')
+   doc.auto[k]=now
+  }
+  if(result.notes)doc.notes=result.notes.id;else delete doc.notes
+  const week=specialSet?.week,bk=doc.pages[0].find(x=>x.role==='book')
+  if(week&&doc.special!==date){if(bk?.title!==week)putSpecial(week,false);doc.special=date;put.push(week+' 순서')}
+  const took=week?takeSpecial():'';if(took)put.push(took)
+  doc.date=date;show(1)
+  result.wedNote=wedNote;result.kept=[put.length?'바뀐 자료를 넣은 칸: '+put.join(', '):'저장한 뒤 바뀐 자료 없음',
+   mine.length?'자료가 바뀌었지만 손으로 고치신 대로 둔 곳: '+mine.join(', '):'',differ.length?'저장한 글이 지금 자료와 달라 그대로 둔 칸: '+differ.join(', '):''].filter(Boolean)
+  return result
  }
  // 섬기는 사람 · 후원 선교지 · 예배 및 교육 안내는 지난 주보에서 이어받는다 (2026-12-20 목사님: "고정이니 전 주 주보를 불러오면 된다, 특이 사항은 내가 고친다")
  // 1) 이 브라우저에 보관한(작업 저장) 이 날짜 전 가장 가까운 주일 주보 — 상자 글과 상자 안에서 고친 것까지
@@ -1467,28 +1591,37 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
  $('date').onchange=openDate;$('pull').onclick=sync;openDate(true)
  // 주보 자동생성 (2026-12-20) — 「설교 · 헌금 · 봉사자 · 연도별 명단 갱신」 + 한 주의 소식 + 믿음과 책을 한 번에.
  // 되돌리기 한 번이면 자동생성 전으로 돌아간다
- let autoBusy=false,fillAll=false
+ let autoBusy=false,fillAll=false,keepSaved=false
  $('autoMake').hidden=false
  $('autoMake').onclick=async()=>{
   if(autoBusy)return
   const date=$('date').value,btn=$('autoMake'),status=$('result')
   if(!date)return alert('주보 날짜를 고르세요.')
-  if(!confirm(date+' 주보를 자동으로 채웁니다.\n예배 순서 · 수요기도회 · 새벽기도 · 헌금 · 봉사자 · 예배 및 교육 안내 · 섬기는 사람 · 후원 선교지 · 한 주의 소식 · 믿음과 책 · 한 주간의 묵상 글이 바뀝니다.\n책 글과 묵상은 AI가 쓰므로 몇 분 걸립니다.\n마음에 들지 않으면 「↶ 되돌리기」를 한 번 누르세요.'))return
+  // 저장해 둔 주보가 있으면 지금 화면에서 이어서 — 저장한 뒤 바뀐 자료만 넣는다. 보관함을 읽지 못하면 지우지 않는 쪽으로
+  const kept=await savedEdition(date).then(x=>!!x,()=>doc.date===date)
+  if(kept&&doc.date!==date)await openDate()
+  const going=kept&&doc.date===date
+  if(date!==$('date').value||autoBusy)return
+  if(going){if(!confirm(date+' 주보는 저장해 둔 것이 있습니다.\n저장한 글과 손으로 고친 곳은 그대로 두고, 그 뒤에 바뀐 자료만 넣습니다.\n마음에 들지 않으면 「↶ 되돌리기」를 한 번 누르세요.'))return}
+  else if(!confirm(date+' 주보를 자동으로 채웁니다.\n예배 순서 · 수요기도회 · 새벽기도 · 헌금 · 봉사자 · 예배 및 교육 안내 · 섬기는 사람 · 후원 선교지 · 한 주의 소식 · 믿음과 책 · 한 주간의 묵상 글이 바뀝니다.\n책 글과 묵상은 AI가 쓰므로 몇 분 걸립니다.\n마음에 들지 않으면 「↶ 되돌리기」를 한 번 누르세요.'))return
   autoBusy=true;btn.disabled=true;btn.textContent='자동생성 중…'
   closeWord();remember();const saved=historyStack.slice(),notes=[]
   try{
-   fillAll=true
+   fillAll=!going;keepSaved=going
    const r=await sync()
-   fillAll=false
-   notes.push(r?'예배 순서 · 헌금 · 봉사자 · 섬기는 사람 · 선교지 · 교육 안내':'설교 자료를 가져오지 못함('+status.textContent+')')
+   fillAll=keepSaved=false
+   if(going&&r)notes.push(...r.kept)
+   else notes.push(r?'예배 순서 · 헌금 · 봉사자 · 섬기는 사람 · 선교지 · 교육 안내':'설교 자료를 가져오지 못함('+status.textContent+')')
    if(r?.wedNote)notes.push(r.wedNote)
    const news=r?.news
-   if(news?.lines?.length){
+   if(going){}
+   else if(news?.lines?.length){
     remember();fillNews(news)
     notes.push('소식 '+news.lines.length+'건('+news.source+')')
    }else notes.push('소식 자료 없음 · 「일정 붙여넣기」로 넣으세요')
    const spec=doc.pages[0].find(isSpecial)
    if(spec)notes.push(spec.title+' 순서(믿음과 책 자리)')
+   else if(going&&!blankBox(doc.pages[0].find(x=>x.role==='book')))notes.push(bookKind(doc.pages[0].find(x=>x.role==='book'))+' 글은 그대로')
    else if(window.BulletinBooks){
     await $('booksLoad').onclick()
     if(reading){
@@ -1509,7 +1642,7 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
    side=0;index=0;render()
   }finally{
    // 자동생성 중에 쌓인 되돌리기 단계는 하나로 — 처음 찍은 것만 남긴다
-   historyStack.splice(0,historyStack.length,...saved);fillAll=false
+   historyStack.splice(0,historyStack.length,...saved);fillAll=keepSaved=false
    autoBusy=false;btn.disabled=false;btn.textContent='주보 자동생성'
    status.textContent='자동생성 · '+notes.join(' · ')+' · 인쇄 전에 확인하세요.'
   }
