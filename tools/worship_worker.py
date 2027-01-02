@@ -296,7 +296,7 @@ def strip_html(s):
 
 def fetch_sermon(sermon_date):
     """해당 날짜의 주일 설교를 가져온다. 주일 예배를 우선하되 없으면 그 날짜의 첫 건."""
-    cols = "id,sermon_date,service,title,scripture,preacher,content,bible_text,series,summary,hymns,gyodok"
+    cols = "id,sermon_date,service,title,scripture,preacher,content,bible_text,series,summary,hymns,gyodok,worship_order"
     rows = rest("GET", f"sermons?select={cols}&sermon_date=eq.{sermon_date}&order=created_at.asc")
     if not rows:
         raise RuntimeError(f"{sermon_date} 설교를 찾을 수 없습니다. 설교 매니저에 먼저 등록해 주세요.")
@@ -622,6 +622,49 @@ def upload_outputs(job, sermon, outdir, wanted, on_done=None):
     return made
 
 
+def order_from_manager(sermon):
+    """설교 매니저의 예배 순서(worship_order) → 주보 order[]. 반주자 블록은 빼고,
+    목회자 블록은 이름만(기도문이 주보에 나가지 않게) — js/affairs.js readBulletinSermons 와 같은 규칙.
+    말씀 블록이 없으면 아직 다 짜지 않은 것으로 보고 빈 목록을 준다."""
+    try:
+        blocks = json.loads(sermon.get("worship_order") or "[]")
+    except (TypeError, ValueError):
+        return []
+    out = []
+    for b in blocks if isinstance(blocks, list) else []:
+        if not isinstance(b, dict) or not b.get("label") or b.get("aud") == "accomp":
+            continue
+        name = b["label"].strip()
+        key = name.replace(" ", "")
+        detail = (b.get("detail") or "").strip() if b.get("aud") in (None, "", "all") else ""
+        if not detail and key == "성경봉독":
+            detail = sermon.get("scripture") or ""
+        elif not detail and key.startswith("말씀"):
+            detail = sermon.get("title") or ""
+        elif key in ("축도", "축복기도"):
+            detail = (b.get("detail") or "").strip() or sermon.get("preacher") or ""
+        out.append({"name": name, "detail": detail})
+    return out if any(x["name"].replace(" ", "").startswith("말씀") for x in out) else []
+
+
+def dawn_rest_text(saved, sdate):
+    """편집실 「새벽기도회」 칸에서 정한 자율 기간이면 그 안내 첫 줄, 평소면 빈 글.
+    저장한 적이 없으면 js/bulletin-notes.js 의 기본값(2026-12-27 부터 혹한기 자율)."""
+    saved = saved or {}
+    changes = saved.get("changes")
+    if not isinstance(changes, list):
+        changes = [{"from": "2026-12-27", "mode": "winter"}]
+    now = max((c for c in changes if c.get("from", "") <= sdate), key=lambda c: c["from"], default=None)
+    mode = (now or {}).get("mode")
+    if not mode:
+        return ""
+    lines = ((saved.get("texts") or {}).get(mode) or {}).get("lines") or []
+    return lines[0] if lines else {
+        "winter": "새벽기도회는 혹한기 동안 자율로 합니다.",
+        "summer": "새벽기도회는 여름 휴가기 동안 자율로 합니다.",
+    }.get(mode, "새벽기도회는 자율로 합니다.")
+
+
 def save_bulletin(sermon, outdir, bulletin_ctx):
     """Claude가 만든 예배순서·구절(주보.json) + Python이 DB에서 가져온 사실 데이터를
     합쳐 bulletins 테이블에 저장한다.
@@ -641,10 +684,17 @@ def save_bulletin(sermon, outdir, bulletin_ctx):
     exist = rest("GET", f"bulletins?select=id,data&bdate=eq.{sdate}")
     data = dict((exist[0].get("data") or {})) if exist else {}
 
+    # 편집실에서 목사님이 반영한 주보(data.studio)는 건드리지 않는다 — 순서·시간표·안내가
+    # 자동으로 만든 것으로 덮이던 일을 막는다 (2027-01-02)
+    if data.get("studio"):
+        print("     · 편집실에서 반영한 주보가 있어 그대로 둠")
+        return {"kind": "bulletin", "title": f"{sdate} 주보 (편집실에서 반영한 것을 그대로 둠)"}
+
     # 1) Claude가 정한 것 — 예배 순서(필드명은 bulletin-render.js가 읽는 그대로:
     #    order[].name/detail. 예전 코드는 worship_order/label 로 저장해 실제로는
     #    화면에 표시되지 않는 숨은 버그가 있었다).
-    order = claude_data.get("order") or []
+    #    설교 매니저에 짜 둔 순서가 있으면 언제나 그것이 먼저다 (2027-01-02 목사님).
+    order = order_from_manager(sermon) or claude_data.get("order") or []
     for it in order:
         if "label" in it and "name" not in it:
             it["name"] = it.pop("label")
@@ -667,14 +717,17 @@ def save_bulletin(sermon, outdir, bulletin_ctx):
 
     # 3) 03 새벽기도회 — 계절 안내문(church_settings.dawn_status). 없으면 기본값.
     dawn_setting = fetch_setting("dawn_status")
-    data["dawn"] = (dawn_setting or {}).get("text") or "화~금요일 새벽 5시, 함께 기도합니다."
+    data["dawn"] = (dawn_rest_text(fetch_setting("bulletin_dawn"), sdate)
+                    or (dawn_setting or {}).get("text") or "화~금요일 새벽 5시, 함께 기도합니다.")
 
     # 4) 04 매일 말씀 묵상 — Claude가 실제 qt_imports 범위로 요약한 것.
     if claude_data.get("qt_range"):
         data["qt"] = claude_data["qt_range"]
 
-    # 5) 05 예배 및 교육 안내 — church_settings 스냅샷을 그대로.
-    svc = fetch_setting("service_schedule")
+    # 5) 05 예배 및 교육 안내 — 편집실에서 반영한 가장 최근 주보의 시간표, 없으면 church_settings 스냅샷.
+    last = rest("GET", "bulletins?select=ss:data->service_schedule&published=eq.true"
+                f"&data->>studio=eq.true&bdate=lt.{sdate}&order=bdate.desc&limit=1")
+    svc = (last[0].get("ss") if last else None) or fetch_setting("service_schedule")
     if svc:
         data["service_schedule"] = svc
 
