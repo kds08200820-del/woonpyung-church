@@ -9,6 +9,9 @@
    - 보기 · 내려받기: 교사(교적 주일학교 직분 교사 · 부장 · 서기, 또는 권한 관리의 교사 권한 — 20261212_2125) · 관리자 — 2026-12-11 담임목사 지시,
                        데이터베이스가 막는다(supabase/20261211_1130_teacher_res_teachers_only.sql)
      올리기 · 지우기: 관리자 (resources 테이블 · 워커 권한과 같다)
+   - 이번 주 교사용 주보(2027-01-02 담임목사 지시): 유초등부 교사(교적 담당 부서 ss_dept)와 관리자에게 그 자리에서 펴 보인다.
+     주일학교 칸에서 이름에 「교사용」과 그 주일 날짜(…_20270103.pdf)가 든 PDF 를 고른다. 월요일부터는 다음 주일 것.
+     자료실로 들어오면 맨 위, 교사자료실(#teacher)로 들어오면 그 칸 맨 위에 보인다. 못 보게 막는 것은 위와 같이 데이터베이스.
    - 100MB 넘는 파일은 파일 워커 /mpu/ 로 50MB 조각을 나눠 올린다(워커 20261211tr1 부터).
    ============================================================ */
 (function () {
@@ -164,6 +167,56 @@
       </div>`;
     if (a.job) drawJob(a);
     wire(a);
+    if (a.cat === "teacher-ss") drawWeek();
+  }
+
+  // ── 이번 주 교사용 주보 ──
+  const week = { on: false, sec: null, key: "", view: null };
+  function thisSunday(now) {   // 한국 날짜로 오늘이 주일이면 오늘, 아니면 다가오는 주일 → "20270103"
+    const d = new Date((now || Date.now()) + 9 * 3600e3);
+    d.setUTCDate(d.getUTCDate() + ((7 - d.getUTCDay()) % 7));
+    return d.toISOString().slice(0, 10).replace(/-/g, "");
+  }
+  function dateIn(name) {   // 파일 이름의 마지막 날짜. 20270103 · 2027-01-03 · 2027.01.03
+    const m = [...name.matchAll(/(?:^|\D)(20\d{2})[-_. ]?(\d{2})[-_. ]?(\d{2})(?!\d)/g)].pop();
+    return m ? m[1] + m[2] + m[3] : "";
+  }
+  function weekRow(rows, day) {
+    const hit = rows.filter((r) => { const n = baseName(r.title).normalize("NFC"); return /\.pdf$/i.test(n) && n.indexOf("교사용") >= 0 && dateIn(n) === day; });
+    const inMonth = (r) => (String(r.title).indexOf(day.slice(2, 6)) === 0 ? 1 : 0);   // 그 달 폴더(2701…)의 것을 먼저, 그다음 나중에 올린 것
+    return hit.sort((x, y) => inMonth(y) - inMonth(x) || Number(y.id) - Number(x.id))[0] || null;
+  }
+  function placeWeek() {
+    const inTeacher = !!location.hash;
+    const first = document.querySelector("#teacher .tr-area"), hero = document.querySelector(".page-hero");
+    if (inTeacher && first) { week.sec.className = "tr-week"; first.before(week.sec); }
+    else if (hero) { week.sec.className = "block tr-week-top"; hero.after(week.sec); }
+  }
+  async function drawWeek() {
+    if (!week.on) return;
+    const day = thisSunday(), row = weekRow(rowsBy["teacher-ss"] || [], day), key = day + ":" + (row ? row.id : "");
+    if (week.key === key) return;   // 폴더를 여닫을 때마다 다시 펴지 않는다
+    week.key = key;
+    if (week.view) { week.view.destroy(); week.view = null; }
+    if (!week.sec) { week.sec = document.createElement("section"); week.sec.id = "teacherWeek"; placeWeek(); window.addEventListener("hashchange", placeWeek); }
+    const when = `${Number(day.slice(4, 6))}월 ${Number(day.slice(6))}일 주일`;
+    week.sec.innerHTML = `<div class="container"><div class="tr-week-head"><div><h3>이번 주 교사용 주보</h3><p>${when} · 유초등부</p></div>
+        ${row ? `<div class="tr-acts"><button type="button" class="btn btn-line tr-week-open">새 창에서 보기</button><button type="button" class="btn btn-line tr-week-dl">내려받기</button></div>` : ""}</div>
+      <div class="tr-week-view">${row ? "" : `<p class="tr-empty">${when} 교사용 주보가 아직 올라오지 않았습니다.</p>${admin ? `<p class="tr-hint">주일학교 칸에 이름에 「교사용」과 ${day} 이 든 PDF 를 올리면 여기에 보입니다.</p>` : ""}`}</div></div>`;
+    if (!row) return;
+    week.sec.querySelector(".tr-week-open").onclick = () => openView(row);
+    const dl = week.sec.querySelector(".tr-week-dl"); dl.onclick = () => download(row, dl);
+    const box = week.sec.querySelector(".tr-week-view");
+    try {
+      const url = await signedOf(row);
+      if (week.key !== key) return;
+      week.view = window.WPCYoram.mount(box, { url, size: Number(row.size) || 0, title: baseName(row.title), what: "주보를" });
+    } catch (e) { if (week.key === key) box.innerHTML = '<p class="tr-empty">주보를 펴지 못했습니다. 「새 창에서 보기」를 눌러 주세요.</p>'; }
+  }
+  async function seesWeek() {
+    if (admin) return true;
+    try { const c = await jfetch(rest("rpc/ss_context"), { method: "POST", headers: hdr({ "Content-Type": "application/json" }), body: "{}" }, 8000); return !!c && c.isTeacher === true && String(c.dept || "").split(",").some((d) => d.trim() === "유초등부"); }
+    catch (e) { return false; }
   }
 
   // 올리는 동안 목록은 1.5초에 한 번만 다시 그린다
@@ -513,12 +566,13 @@
     admin = await isAdminUser(u.id);
     if (!admin && (await isTeacher()) === false) { lock(true); return; }
     try {
-      const rows = await listRows();
+      const [rows, sees] = await Promise.all([listRows(), seesWeek()]);
+      week.on = sees;
       AREAS.forEach((a) => { rowsBy[a.cat] = rows.filter((r) => r.category === a.cat); render(a); });
     } catch (e) {
       AREAS.forEach((a) => (a.el.innerHTML = `<p class="qt-loading">불러오기 오류: ${esc(e.message)}</p>`));
     }
   }
-  window.__teacherRes = { load, areas: AREAS, rows: rowsBy };   // 시험용
+  window.__teacherRes = { load, areas: AREAS, rows: rowsBy, thisSunday, weekRow };   // 시험용
   load();
 })();

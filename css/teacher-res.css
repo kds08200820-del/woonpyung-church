@@ -40,6 +40,12 @@
 .tr-now { margin: 6px 0 0; color: var(--ink-soft); font-size: .8rem; overflow-wrap: anywhere; }
 .tr-bad { color: #A33A2A; }
 .tr-fails { margin: 8px 0 0; padding-left: 18px; color: #A33A2A; font-size: .8rem; }
+/* 이번 주 교사용 주보 */
+.tr-week { margin-bottom: 34px; }
+.tr-week > .container { padding: 0; max-width: none; width: auto; margin: 0; }
+.tr-week-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; margin-bottom: 14px; }
+.tr-week-head h3 { margin: 0; font-size: 1.3rem; }
+.tr-week-head p { margin: 4px 0 0; font-size: .9rem; color: var(--ink-soft); }
 @media (max-width: 640px) {
   .tr-box { padding: 12px 12px 14px; }
   .tr-row { flex-wrap: wrap; gap: 4px 10px; }
