@@ -2,8 +2,8 @@
  * 로그인한 정회원 · 교사단 · 관리자만(서버 ss_game_home 이 막는다). 관리자가 열기 전에는 관리자만 본다.
  * 어린이를 고르면 별 · 카드 · 달란트가 서버에 쌓이고, '그냥 하기'는 이 기기에만 남는다(달란트 없음).
  * 이번 주 미션: 게임마다 2단계 이상을 별 2개 이상 — 한 주에 한 번 지급(supabase/20270102_1300_ss_word_game.sql).
- * 콘솔: [ss-game.js] v20270102cl2 */
-console.log('[ss-game.js] v20270102cl2');
+ * 콘솔: [ss-game.js] v20270102gt1 */
+console.log('[ss-game.js] v20270102gt1');
 (function () {
   'use strict';
   var app = document.getElementById('app'), G = window.SSG, img = G.img, PEOPLE = G.PEOPLE;
@@ -113,7 +113,7 @@ console.log('[ss-game.js] v20270102cl2');
       '<section class="sg-me"><img src="' + img(p.cards.length ? 'p_' + p.cards[p.cards.length - 1] : 'sheep') + '" alt=""><div><b>' + call(p) + '</b><span class="rk">' + rank(n) + '</span>' +
       '<div class="bar"><i style="width:' + n / 75 * 100 + '%"></i></div><small>별 ' + n + ' / 75' + (nx ? ' · 「' + nx[1] + '」까지 ' + (nx[0] - n) + '개' : ' · 모두 모았어요!') + '</small></div>' +
       (H.players.length ? '<button type="button" class="sg-btn mini" id="sgWho">바꾸기</button>' : '') + '</section>' +
-      (p.guest ? '' : !p.gets ? '<section class="sg-week"><h2>이번 주 말씀 미션 <b>' + p.done.length + ' / 5</b></h2><div class="stamps">' + IDS.map(function (g) { var d = p.done.indexOf(g) >= 0; return '<span class="' + (d ? 'on' : '') + '"><img src="' + img(INFO[g].im) + '" alt=""><small>' + (d ? '해냈어요' : '도전!') + '</small></span>'; }).join('') + '</div><p>게임마다 2단계 이상을 별 2개 이상으로 마치면 도장이 찍혀요. 달란트는 주일학교 학생에게만 나가요.</p></section>' : '<section class="sg-week"><h2>이번 주 말씀 미션 <b>' + p.earned + ' / ' + H.week_max + ' 달란트</b></h2><div class="stamps">' + IDS.map(function (g) { var d = p.done.indexOf(g) >= 0; return '<span class="' + (d ? 'on' : '') + '"><img src="' + img(INFO[g].im) + '" alt=""><small>' + (d ? '받았어요' : '+' + gameOf(g).amount) + '</small></span>'; }).join('') + '</div><p>게임마다 2단계 이상을 별 2개 이상으로 마치면 한 주에 한 번 받아요.</p></section>') +
+      (p.guest ? '' : !p.gets ? '<section class="sg-week"><h2>이번 주 말씀 미션 <b>' + p.done.length + ' / 5</b></h2><div class="stamps">' + IDS.map(function (g) { var d = p.done.indexOf(g) >= 0; return '<span class="' + (d ? 'on' : '') + '"><img src="' + img(INFO[g].im) + '" alt=""><small>' + (d ? '해냈어요' : '도전!') + '</small></span>'; }).join('') + '</div><p>게임마다 2단계 이상을 별 2개 이상으로 마치면 도장이 찍혀요. 별 2개 이상이면 「나의 신앙정원」 나무도 자라요.</p></section>' : '<section class="sg-week"><h2>이번 주 말씀 미션 <b>' + p.earned + ' / ' + H.week_max + ' 달란트</b></h2><div class="stamps">' + IDS.map(function (g) { var d = p.done.indexOf(g) >= 0; return '<span class="' + (d ? 'on' : '') + '"><img src="' + img(INFO[g].im) + '" alt=""><small>' + (d ? '받았어요' : '+' + gameOf(g).amount) + '</small></span>'; }).join('') + '</div><p>게임마다 2단계 이상을 별 2개 이상으로 마치면 한 주에 한 번 받아요.</p></section>') +
       (p.guest ? '' : p.clear ? '<button type="button" class="sg-clear on" id="sgCert"><img src="' + img('crown') + '" alt=""><span><b>말씀 게임 완주!</b><small>눌러서 완주 상장을 보세요</small></span><u>상장 보기</u></button>' :
         '<div class="sg-clear"><img src="' + img('crown') + '" alt=""><span><b>다 깨면 완주 상장' + (H.clear_amount && p.gets ? ' + ' + H.clear_amount + '달란트' : '') + '</b><small>' + (left(p) ? '다섯 게임 5단계까지 · 앞으로 ' + left(p) + '단계' : '다 깼어요! 한 판 더 마치면 상장이 나와요') + '</small></span></div>') +
       '<section class="sg-places">' + IDS.map(function (g, i) {
@@ -221,16 +221,32 @@ console.log('[ss-game.js] v20270102cl2');
     var t = function (n) { return rpc('ss_game_finish', { p_play: id, p_stars: st, p_card: cd }).catch(function (e) { if (!e.status && n) return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return t(n - 1); }); throw e; }); };
     return t(2).then(function (r) { keep(p, g, s, st, cd); H.together = (H.together || 0) + st; p.earned = r.earned; if ((r.awarded > 0 || r.why === 'adult') && p.done.indexOf(g) < 0) p.done.push(g); if (r.clear != null) { var n = new Date(Date.now() + 324e5).toISOString().slice(0, 10); p.clear = { at: n, amount: r.clear }; } return r; }, function (e) { return { err: e.message }; });
   }
+  /* 어른이 본인 이름으로 한 판을 마치면 「나의 신앙정원」 나무가 자란다(garden_sync 가 셈한다, 하루 두 게임까지). 정원을 아직 안 만든 분에게는 심으러 가는 길만 보인다 */
+  function grow(d, r, st) {
+    var p = me(), el = d.querySelector('.grow'); if (!el || r.err || r.off || p.guest || !p.self || p.gets) return;
+    var C = { p_church: 'woonpyung' }, put = function (im, h) { el.innerHTML = (im ? '<img src="' + im + '" alt="">' : '') + '<div>' + h + '</div>'; el.hidden = false; };
+    rpc('garden_state', C).then(function (a) {
+      if (!a || !a.ok) return;
+      if (!a.garden || !a.garden.chosen_at) { put('', '<b>말씀 게임을 하면 나무도 자라요</b><a href="garden.html">나의 신앙정원에 나무 심기</a>'); return; }
+      return rpc('garden_sync', C).then(function (b) {
+        var g = b && b.ok && b.state && b.state.garden; if (!g || b.busy) return;
+        var xp = (b.new || []).reduce(function (n, x) { return n + (/^word_game/.test(x.kind) ? +x.xp : 0); }, 0), n = Math.max(0, Math.min(5, g.stage | 0)), names = g.stage_names && g.stage_names.ko || [];
+        var lo = g.stage_xp[n] || 0, hi = n < 5 ? g.stage_xp[n + 1] : g.done_xp, pc = hi > lo ? Math.max(0, Math.min(100, Math.round((g.plant_xp - lo) / (hi - lo) * 100))) : 100;
+        var up = xp && n > (a.garden.stage | 0), nm = esc(g.plant_name || g.species_name && g.species_name.ko || '나의 나무');
+        put('images/garden/default/plants/' + encodeURIComponent(g.species) + '-' + n + '.webp', '<b>' + (up ? nm + ': ' + esc(names[n] || '') + ' 단계가 되었어요!' : xp ? nm + ' +' + xp + ' 자랐어요' : st < 2 ? '별 2개 이상이면 나무가 자라요' : '오늘 게임으로 나무가 자랄 만큼 다 자랐어요') + '</b><i class="gbar"><i style="width:' + pc + '%"></i></i><small>' + (n < 5 ? esc(names[n + 1] || '다음') + '까지 ' : '거두기까지 ') + Math.max(0, hi - g.plant_xp) + ' 남았어요</small><a href="garden.html">나의 신앙정원 보기</a>');
+      });
+    }).catch(function () { });   // 정원이 안 열려도 게임 결과는 그대로
+  }
   function fin(sv, g, s, st) {
     sv.then(function (r) {
       if (r.clear != null && !r.seen) {   // 완주! 축하를 먼저 보여 주고 이어서 이번 판 결과로
-        r.seen = true; snd('win'); var k = sheet('<div class="res clr"><img src="' + img('crown') + '" alt=""><h2>말씀 게임 완주!</h2><p>다섯 게임을 끝까지 모두 마쳤어요.' + (r.clear > 0 ? '<br>완주 선물로 <b>' + r.clear + '달란트</b>를 받았어요!' : '') + '</p><button type="button" class="sg-btn big" id="clOk">상장 받기</button></div>', '', true);
-        confetti(k); k.querySelector('#clOk').onclick = function () { snd('coin'); map(); scrollTo(0, 0); cert(me()); }; return;
+        r.seen = true; snd('win'); var k = sheet('<div class="res clr"><img src="' + img('crown') + '" alt=""><h2>말씀 게임 완주!</h2><p>다섯 게임을 끝까지 모두 마쳤어요.' + (r.clear > 0 ? '<br>완주 선물로 <b>' + r.clear + '달란트</b>를 받았어요!' : '') + '</p><div class="grow" hidden></div><button type="button" class="sg-btn big" id="clOk">상장 받기</button></div>', '', true);
+        confetti(k); grow(k, r, 3); k.querySelector('#clOk').onclick = function () { snd('coin'); map(); scrollTo(0, 0); cert(me()); }; return;
       }
       var give = r.awarded > 0, t = r.err ? '기록을 저장하지 못했어요. ' + esc(r.err) : r.off ? (r.guest ? '그냥 하기는 달란트가 없어요.' : '연습이라 기록이 남지 않았어요.') :
         give ? '이번 주 ' + r.earned + ' / ' + r.week_max + '달란트를 받았어요.' : { mission: '2단계 이상을 별 2개 이상으로 마치면 ' + (me().gets ? '달란트를 받아요.' : '미션 도장을 찍어요.'), done: '이 게임의 이번 주 달란트는 이미 받았어요.', max: '이번 주 달란트를 모두 받았어요!', adult: '이번 주 말씀 미션에 도장을 찍었어요!', closed: '아직 열기 전이라 달란트는 나가지 않았어요.', off: '' }[r.why] || '';
-      var d = sheet('<div class="res">' + (give ? '<div class="coin">+' + r.awarded + '<small>달란트</small></div>' : stars(st, 'mid')) + '<h2>' + (give ? '말씀 미션 성공!' : INFO[g].t + ' ' + s + '단계 완료') + '</h2><p>' + t + '</p>' + (s < 5 ? '<button type="button" class="sg-btn big" id="fNext">다음 단계</button>' : '') + '<button type="button" class="sg-btn line" id="fAgain">한 번 더</button><button type="button" class="sg-btn line" id="fMap">지도로</button></div>', '', true);
-      if (give) { snd('coin'); confetti(d); }
+      var d = sheet('<div class="res">' + (give ? '<div class="coin">+' + r.awarded + '<small>달란트</small></div>' : stars(st, 'mid')) + '<h2>' + (give ? '말씀 미션 성공!' : INFO[g].t + ' ' + s + '단계 완료') + '</h2><p>' + t + '</p><div class="grow" hidden></div>' + (s < 5 ? '<button type="button" class="sg-btn big" id="fNext">다음 단계</button>' : '') + '<button type="button" class="sg-btn line" id="fAgain">한 번 더</button><button type="button" class="sg-btn line" id="fMap">지도로</button></div>', '', true);
+      grow(d, r, st); if (give) { snd('coin'); confetti(d); }
       var on = function (i, fn) { var b = d.querySelector(i); if (b) b.onclick = function () { snd('tap'); close(); fn(); }; }; on('#fNext', function () { if (r.err) { map(); return; } play(g, s + 1); }); on('#fAgain', function () { play(g, s); }); on('#fMap', function () { map(); scrollTo(0, 0); });
     });
   }

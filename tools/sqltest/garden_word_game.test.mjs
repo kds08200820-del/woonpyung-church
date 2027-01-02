@@ -1,0 +1,36 @@
+// 말씀 게임 → 어른의 신앙정원 나무 (가짜 자료만, PGlite)
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+import path from 'path';
+const repo = process.argv[2] || '.', db = new PGlite(); let fail = 0;
+const ok = (c, m, v) => { console.log(c ? '  ok' : '  FAIL', m, c ? '' : JSON.stringify(v)); if (!c) fail++; };
+const sql = (f) => fs.readFileSync(path.join(repo, 'supabase', f), 'utf8');
+const base = fs.readFileSync(path.join(repo, 'tools/sqltest/garden_wallet_shop.test.mjs'), 'utf8');
+const A = '11111111-1111-4111-8111-111111111111', KID = '33333333-3333-4333-8333-333333333333', ak = '테스트_성도|19800101', kk = '테스트_어린이|20150101';
+await db.exec(base.match(/await db\.exec\(`\n([\s\S]*?)`\);/)[1].replace(/\$\{(U1|KID|ADM|OUT)\}/g, (_, n) => base.match(new RegExp(`\\b${n} = '([^']+)'`))[1]));
+await db.exec(`create table if not exists public.schema_log(file text primary key, applied_at timestamptz default now(), note text);
+  create table public.ss_games(id text primary key);  insert into public.ss_games values ('pairs'), ('books'), ('wall'), ('lamps'), ('david');`);
+for (const f of ['20261023_1200_garden_phase1.sql', '20261023_1300_garden_farm.sql', '20261023_1500_garden_wallet_shop.sql', '20261023_1900_garden_hearts.sql']) await db.exec(sql(f));
+const F = sql('20270102_1600_garden_word_game.sql');
+const q = async (s) => (await db.query(s)).rows, CH = `(select id from public.garden_churches where slug = 'woonpyung')`;
+const sync = async (u) => (await q(`select public.garden_sync_user('${u}', ${CH}) r`))[0].r;
+const got = async (u) => (await q(`select kind, ref, xp, talent::float t from public.garden_ledger where user_id = '${u}' and kind like 'word_game%' order by id`));
+await db.exec(F); ok(!(await sync(A)).busy && (await got(A)).length === 0, '게임 표가 없어도 셈이 됨');
+await db.exec(sql('20270102_1300_ss_word_game.sql').match(/create table if not exists public\.ss_game_plays \([\s\S]*?\n\);/)[0] + sql('20270102_1500_ss_game_clear.sql').match(/create table if not exists public\.ss_game_clears \([\s\S]*?\n\);/)[0]);
+await db.exec(F); ok(true, '두 번 실행해도 됨');
+// 날짜 경계에 흔들리지 않게 어제 낮(교회 시간)을 기준으로 적는다
+const at = (d, h) => `(((now() at time zone 'Asia/Seoul')::date - ${d} + time '${h}:00') at time zone 'Asia/Seoul')`;
+const play = (u, k, g, st, d, h, done = true) => db.exec(`insert into public.ss_game_plays(user_id, member_key, game_id, stage, stars, ended_at) values ('${u}', '${k}', '${g}', 1, ${done ? st : 'null'}, ${done ? at(d, h) : 'null'})`);
+const s0 = await sync(A), xp0 = s0.state.garden.xp_total, t0 = +s0.state.garden.talent_balance;
+await play(A, ak, 'pairs', 1, 1, 10); await play(A, ak, 'pairs', 3, 1, 11, false); await play(A, kk, 'pairs', 3, 1, 10); await sync(A);
+ok((await got(A)).length === 0, '별 1개 · 안 끝낸 판 · 자녀 이름으로 한 판은 세지 않음', await got(A));
+await play(A, ak, 'pairs', 2, 1, 12); await play(A, ak, 'pairs', 3, 1, 13); let r = await sync(A);
+ok(r.state.garden.xp_total === xp0 + 5 && r.new.some((n) => n.kind === 'word_game' && n.label === '말씀 게임'), '별 2개 이상: 5 자람, 같은 게임은 하루 한 번', r.new);
+await play(A, ak, 'books', 3, 1, 14); await play(A, ak, 'wall', 3, 1, 15); r = await sync(A); ok(r.state.garden.xp_total === xp0 + 10, '하루 두 게임까지', r.state.garden);
+await play(A, ak, 'pairs', 3, 0, 0); r = await sync(A); ok(r.state.garden.xp_total === xp0 + 15, '다음 날은 다시 자람'); ok((await sync(A)).new_count === 0, '다시 세도 늘지 않음');
+await db.exec(`insert into public.ss_game_clears values ('${ak}', current_date, 0), ('${kk}', current_date, 30)`); r = await sync(A); ok(r.state.garden.xp_total === xp0 + 65, '완주: 50 더 자람'); await sync(A); ok((await got(A)).filter((x) => x.kind === 'word_game_clear').length === 1, '완주는 한 번만');
+ok(+r.state.garden.talent_balance === t0 && (await got(A)).every((x) => x.t === 0), '어른에게 달란트는 나가지 않음', r.state.garden);
+await play(KID, kk, 'pairs', 3, 1, 10); await sync(KID); ok((await got(KID)).length === 0, '주일학교 학생은 달란트로 받으므로 세지 않음');
+ok((await q(`select has_function_privilege('authenticated', 'public.garden_candidates_v2(uuid, uuid)', 'execute') p`))[0].p === false, '안쪽 함수는 밖에서 못 부름');
+await db.exec(`update public.garden_rules set active = false where kind like 'word_game%'`); await play(A, ak, 'david', 3, 0, 0); ok((await sync(A)).state.garden.xp_total === xp0 + 65, '되돌리기: 규칙을 끄면 멈춤');
+console.log(fail ? `실패 ${fail}` : '모두 통과'); process.exit(fail ? 1 : 0);
