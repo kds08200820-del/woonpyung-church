@@ -45,7 +45,7 @@
     ] },
     // 강의실(2026-10-25 담임목사 "위 메뉴로"): 학습·세례(입교) 교육과정 — 장마다 풀이·진행 막대·이수 시험(js/classroom.js)
     { href: "classroom.html", label: "강의실", sub: COURSES },
-    { href: GAMES[0].href, label: "성경 놀이터", playOnly: true, sub: GAMES },
+    { href: GAMES[0].href, label: "성경 놀이터", playOnly: true, sub: GAMES.concat({ href: "talent-market.html", label: "달란트 마켓" }), also: ["talent-market.html"] },
     { href: "story.html", label: "우리 이야기", sub: [
       { href: "story.html#album", label: "우리들 소식" },
       { href: "story.html#notice", label: "공지사항" },

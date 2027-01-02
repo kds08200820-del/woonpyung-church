@@ -135,7 +135,7 @@
         el.innerHTML = (window.WPC_GAMES || []).map(function (g, i) {
           return '<a href="' + esc(g.href) + '">' + (i ? '' : '<span class="pg-cast" aria-hidden="true">' + ['neh', 'd_cheer', 'ez', 'sheep'].map(c).join('') + '</span>') +
             '<span class="pg-row"><i>성경 놀이터</i><b>' + esc(g.label) + '</b><span class="hp-qgo" aria-hidden="true">놀기 →</span></span></a>';
-        }).join('');
+        }).join('') + '<a href="talent-market.html"><span class="pg-row"><i>주일학교</i><b>달란트 마켓</b><span class="hp-qgo" aria-hidden="true">가기 →</span></span></a>';
       }
       el.hidden = false;
     });
