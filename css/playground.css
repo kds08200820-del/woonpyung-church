@@ -20,4 +20,5 @@ ol li{min-height:60px;padding:8px 0}ol i{font-style:normal;font-size:20px;font-w
 .seg button{flex:1 0 auto;border-radius:10px;min-height:42px;color:var(--sub);font-weight:400;background:none}.seg [aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
 #msg,#none,#rknote{color:var(--sub);font-size:15px}#msg.err{color:var(--hot)}#rknote{margin-top:12px}
 select{font:inherit;color:inherit;border:0;background:var(--well);border-radius:12px;min-height:44px;padding:0 12px;flex:1}
-#purse{font-weight:600}
+#purse div{display:flex;align-items:center;justify-content:space-between;min-height:44px}#purse b{font-size:22px;letter-spacing:-.02em}#purse small{color:var(--sub);font-size:14px}
+#purse a,#msg a{color:var(--ink);font-weight:600;text-underline-offset:4px}#msg a{display:inline-block;min-height:44px;line-height:44px;margin-right:18px}

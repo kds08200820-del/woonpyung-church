@@ -5,10 +5,11 @@
  *   room.role 'host'|'guest'|'watch' · opt(고른 것의 번호) · names { host, guest } · round · seed · over(지금 판이 끝났는가)
  *   room.send(상태, 급함)           겨루는 사람의 상태를 통째로(2KB 아래). 0.5초에 한 번으로 묶인다. 쌓인 값으로 보낼 것 — 몇 번 빠져도 어긋나지 않게
  *   room.onState(function(who, 상태)) · onSeats(f) 사람이 들고 남 · onRound(f(판 번호, 씨앗수)) · onSay(f({sid,name,role,text})) · onClosed(f(까닭))
+ *   room.onShort(f)                 내 데나리온(참가비)이 모자라 판이 시작되지 못했다. leave() 하고 달란트 마켓(talent-market.html)과 혼자 하기로 갈 길을 보일 것
  *   room.away('host'|'guest') 소식이 끊겼는가 · online() 나는 이어져 있는가
  *   room.start() 판 시작(연 사람만) · done(판 번호, 'win'|'lose'|'draw') · say(글)→막힌 까닭 또는 '' · sit() 구경하다 빈자리에 앉기 · leave()
- * 콘솔: [play-room.js] v20270103pg1 */
-console.log('[play-room.js] v20270103pg1');
+ * 콘솔: [play-room.js] v20270103pg2 */
+console.log('[play-room.js] v20270103pg2');
 window.PlayRoom = (function () {
   'use strict';
   /* ── 로그인 · 서버 ── (js/ss-game.js 와 같은 방식) */
@@ -66,14 +67,15 @@ window.PlayRoom = (function () {
 
   function Room(code, member, j) {
     var R = { code: code, member: member, role: j.role, sid: j.sid, opt: j.opt, game: j.game, round: j.round, seed: j.seed, over: j.done || !j.round, seats: j.seats, names: {} };
-    var on = { state: [], seats: [], round: [], say: [], closed: [] }, mine = {}, sentAt = 0, seq = 0, waitT = 0, syncT = 0, live = false, shut = false, ch = null, timers = [];
+    var on = { state: [], seats: [], round: [], say: [], closed: [], short: [] }, mine = {}, sentAt = 0, seq = 0, waitT = 0, syncT = 0, live = false, shut = false, ch = null, timers = [];
     var tab = Math.random().toString(36).slice(2, 8), heard = {}, last = R.last = {};
     function tell(k, a, b) { on[k].forEach(function (f) { f(a, b); }); }
-    ['State', 'Seats', 'Round', 'Say', 'Closed'].forEach(function (n) { R['on' + n] = function (f) { on[n.toLowerCase()].push(f); return R; }; });
+    ['State', 'Seats', 'Round', 'Say', 'Closed', 'Short'].forEach(function (n) { R['on' + n] = function (f) { on[n.toLowerCase()].push(f); return R; }; });
     function of(role) { return R.seats.filter(function (s) { return s.role === role; })[0]; }
     function name() { R.names = { host: (of('host') || {}).name || '', guest: (of('guest') || {}).name || '' }; }
     name();
     function setRound(n, seed, over) { if (n > R.round) { R.round = n; R.seed = seed; R.over = !!over; tell('round', n, seed); } else if (n === R.round && over) R.over = true; }
+    function lack(w) { if (!shut && (w || []).indexOf(R.role) >= 0) tell('short'); }
     function take(x) {
       if (shut) return;
       var was = of('host') && of('host').sid + '/' + (of('guest') || {}).sid; R.seats = x.seats; name(); if (x.role) R.role = x.role;
@@ -102,7 +104,7 @@ window.PlayRoom = (function () {
     function eyes() { put(); if (!document.hidden) beat(); }
     R.away = function (w) { var h = heard[w]; return !h || h.hid || Date.now() - h.at > SILENT; };
     R.online = function () { return live && navigator.onLine !== false; };
-    R.start = function () { return rpc('play_round', { p_code: code, p_member: member, p_from: R.round }).then(function (x) { setRound(x.round, x.seed); }); };
+    R.start = function () { return rpc('play_round', { p_code: code, p_member: member, p_from: R.round }).then(function (x) { if (x.short) return lack(x.short); setRound(x.round, x.seed); }); };
     R.done = function (n, res) {
       var at = [4000, 8000, 12000, 16000];   // 이긴 쪽의 말은 상대가 사라진 뒤에야 적히므로 몇 번 더 알린다
       return (function ask() {
@@ -118,7 +120,7 @@ window.PlayRoom = (function () {
       return client().then(function () { return sb.auth.getSession(); }).then(function () { return sb.realtime.setAuth(); }).then(function () {
         ch = sb.channel('play:' + code, { config: { private: true, broadcast: { self: false, ack: false } } });
         ch.on('broadcast', { event: 's' }, function (m) { hear(m.payload); }).on('broadcast', { event: 'seats' }, soon)
-          .on('broadcast', { event: 'round' }, function (m) { setRound(m.payload.round, m.payload.seed); }).on('broadcast', { event: 'say' }, function (m) { tell('say', m.payload); });
+          .on('broadcast', { event: 'round' }, function (m) { setRound(m.payload.round, m.payload.seed); }).on('broadcast', { event: 'short' }, function (m) { lack(m.payload.short); }).on('broadcast', { event: 'say' }, function (m) { tell('say', m.payload); });
         ch.subscribe(function (st) { live = st === 'SUBSCRIBED'; if (live && !shut) beat(true).then(put); });
         timers.push(setInterval(beat, BEAT), setInterval(function () { if (Date.now() - sentAt > IDLE - 200) put(); }, 1000)); document.addEventListener('visibilitychange', eyes); seat({ code: code, member: member });
         return R;

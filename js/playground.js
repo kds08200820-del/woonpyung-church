@@ -1,6 +1,6 @@
 /* playground.js — 놀이터: 누가 할지 · 열린 방 · 방 열기 · 순위 (2027-01-02 담임목사 지시)
- * 방 안의 일은 게임 화면과 js/play-room.js 가 맡는다. 콘솔: [playground.js] v20270103pg1 */
-console.log('[playground.js] v20270103pg1');
+ * 방 안의 일은 게임 화면과 js/play-room.js 가 맡는다. 콘솔: [playground.js] v20270103pg2 */
+console.log('[playground.js] v20270103pg2');
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); }, rpc = PlayRoom.rpc, H = null, busy = false, rankOf = new URLSearchParams(location.search).get('game'), drawn = '';
@@ -15,13 +15,22 @@ console.log('[playground.js] v20270103pg1');
   // 데나리온(게임 머니) 잔액: 서버에 지갑(play_shop_home)이 없으면 자리를 숨긴다
   var purse = null;
   function money() {
-    var p = purse && (purse.players || []).filter(function (x) { return x.key === PlayRoom.me(); })[0], ok = !!(purse && purse.open && p); $('purse').hidden = !ok; if (!ok) return;
-$('purse').textContent = Number(p.money || 0).toLocaleString('ko-KR') + ' 데나리온';
+    var p = purse && (purse.players || []).filter(function (x) { return x.key === PlayRoom.me(); })[0], ok = !!(purse && purse.open && p); if (!p || !p.gets) ok = false; $('purse').hidden = !ok; if (!ok) return;   // 어른은 내지 않으므로 보이지 않는다
+    $('have').textContent = Number(p.money || 0).toLocaleString('ko-KR') + purse.money_name; $('fee').textContent = '겨루기 한 판에 ' + purse.entry_fee + purse.money_name + ', 구경과 혼자 하기는 무료';
+  }
+  function shop() { return rpc('play_shop_home').then(function (x) { purse = x; money(); }).catch(function () { }); }
+  function poor() { var p = purse && purse.open && purse.players.filter(function (x) { return x.key === PlayRoom.me(); })[0]; return !!(p && p.gets && p.money < purse.entry_fee); }
+  // 참가비가 모자라면 방에 들이지 않고 갈 길을 보인다(마지막 판단은 서버 play_round)
+  function fee(g, f) {
+    return (poor() ? shop() : Promise.resolve()).then(function () {
+      if (!poor()) return f(); busy = false; msg(purse.money_name + '이 모자랍니다. ', true);
+      var a = el('a', '달란트 마켓'), b = el('a', '혼자 하기'); a.href = 'talent-market.html'; b.href = g.info.page; $('msg').append(a, b); scrollTo(0, 0);
+    });
   }
   // 한 번 누르면 끝날 때까지 다시 눌리지 않는다
   function act(p) { if (busy) return; busy = true; msg(''); p().catch(function (e) { busy = false; msg(e.message, true); scrollTo(0, 0); load(); }); }
-  function open(g, i) { act(function () { return rpc('play_open', { p_game: g.id, p_opt: i, p_member: PlayRoom.me() }).then(function (code) { PlayRoom.go(g, code); }); }); }
-  function enter(r, want) { act(function () { return rpc('play_enter', { p_code: r.code, p_member: PlayRoom.me(), p_want: want }).then(function () { PlayRoom.go(game(r.game), r.code); }); }); }
+  function open(g, i) { act(function () { return fee(g, function () { return rpc('play_open', { p_game: g.id, p_opt: i, p_member: PlayRoom.me() }).then(function (code) { PlayRoom.go(g, code); }); }); }); }
+  function enter(r, want) { act(function () { var f = function () { return rpc('play_enter', { p_code: r.code, p_member: PlayRoom.me(), p_want: want }).then(function () { PlayRoom.go(game(r.game), r.code); }); }; return want === 'guest' ? fee(game(r.game), f) : f(); }); }
   function rooms() {
     var sig = JSON.stringify(H.rooms); if (sig === drawn) return; drawn = sig;   // 그대로면 다시 그리지 않는다(누르는 중에 단추가 바뀌지 않게)
     var d = $('rooms'), list = H.rooms.filter(function (r) { return game(r.game); }); d.replaceChildren(); $('none').hidden = !!list.length;
@@ -56,7 +65,7 @@ $('purse').textContent = Number(p.money || 0).toLocaleString('ko-KR') + ' 데나
     PlayRoom.gate().then(PlayRoom.quit).then(load).then(function () {
       if (!H.players.length) return msg('교적과 이어진 정회원 계정으로 들어오시면 함께 할 수 있습니다.');
       if (!H.players.some(function (p) { return p.key === PlayRoom.me(); })) PlayRoom.me(H.players[0].key);
-      who(); msg(''); $('all').hidden = false; rpc('play_shop_home').then(function (x) { purse = x; money(); }).catch(function () { });
+      who(); msg(''); $('all').hidden = false; shop();
       setInterval(function () { if (!document.hidden && !busy) load().then(function () { if ($('msg').textContent === LOST) msg(''); }, function () { msg(LOST, true); }); }, 4000);
     }).catch(function (e) { msg(e.title ? e.title + '. ' + e.message : e.message, true); });
   }

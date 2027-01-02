@@ -26,9 +26,14 @@ create table public.t_links(u uuid, k text, self boolean); insert into public.t_
 create function public.ss_game_admin() returns boolean language sql stable security definer as $$ select coalesce(auth.uid() = '${U(9)}', false) $$;
 create function public.ss_growth_viewer() returns boolean language sql stable security definer as $$ select public.ss_game_admin() or exists(select 1 from public.t_links where u = auth.uid()) $$;
 create function public.ss_game_players() returns table(member_key text, name text, self boolean) language sql stable security definer as $$ select k, g.name, l.self from public.t_links l join public.gyojeok g on g.member_key = l.k where l.u = auth.uid() $$;
+create function public.kst_today() returns date language sql stable as $$ select (now() at time zone 'Asia/Seoul')::date $$;
+create table public.ss_talents(id bigserial primary key, member_key text, child_name text, amount int, reason text, talent_date date, created_by text);
+create table public.garden_ledger(user_id uuid, kind text, talent numeric); create table public.member_links(user_id uuid, member_key text);
+create table public.t_gets(k text);
+create function public.ss_game_gets(p text) returns boolean language sql stable security definer as $$ select exists(select 1 from public.t_gets where k = p) $$;
 `);
-const F = '20270103_0010_playground.sql';
-for (const f of [F, F]) await db.exec(sql(f)); ok(true, '두 번 실행해도 됨');
+const F = ['20270103_0010_playground.sql', '20270103_0100_play_wallet.sql', '20270103_0300_play_entry_fee.sql'];
+for (const f of [...F, ...F]) await db.exec(sql(f)); ok(true, '두 번 실행해도 됨');
 const as = async (u, q, role = 'authenticated') => {
   await db.exec(`set t.uid = '${u ? U(u) : ''}'; set role ${role};`);
   try { return { r: Object.values((await db.query(q)).rows[0] || {})[0] }; } catch (e) { return { e: e.message }; } finally { await db.exec('reset role'); }
@@ -100,6 +105,18 @@ for (const t of ['다시 발표해 주세요', '시발점', '출발!', '느헤�
 ok(/40자/.test(await say('가'.repeat(41))), '40자까지'); await say('이겨라'); ok(/천천히/.test((await as(3, `select public.play_say('${code}','C','또')`)).r), '너무 빠르면 막음');
 const p = (await db.query(`select * from public.pings where e='say' order by id desc limit 1`)).rows[0]; ok(p.p.name === '가짜다' && p.p.text === '이겨라' && p.priv === true && !p.p.key, '서버가 이름을 붙여 비공개 채널로', p);
 ok(/들어와 있지/.test((await as(4, `select public.play_say('${code}','D','안녕')`)).e), '방 밖에서는 못 씀');
+// 참가비: 달란트를 쓰는 아이만 한 판에 1, 모자라면 아무도 안 내고 시작도 안 됨
+const money = (k) => raw(`select coalesce((select money from public.play_wallets where member_key='${k}'), 0)`), go = (n) => as(1, `select public.play_round('${code}','A',${n})`);
+ok(await raw('select count(*)::int from public.play_money_log') === 0, '어른끼리는 내지 않음');
+await db.exec(`insert into public.t_gets values ('A'),('B'); update public.play_seats set seen_at = now(); select public.play_money_add('A', 5, 'shop', '')`);
+r = (await go(8)).r; ok(r.short?.[0] === 'guest' && await money('A') === 5 && await raw(`select round from public.play_rooms where code='${code}'`) === 8, '상대가 모자라면 시작 안 되고 내 것도 그대로', r);
+ok((await raw(`select p from public.pings where e='short' order by id desc limit 1`)).short[0] === 'guest', '모자란 쪽을 방에 알림');
+await db.exec(`select public.play_money_add('B', 1, 'shop', '')`); r = (await go(8)).r; await go(8);
+ok(r.round === 9 && await money('A') === 4 && await money('B') === 0, '둘 다 1씩, 두 번 눌려도 한 번', [r, await money('A'), await money('B')]);
+await db.exec(`update public.play_shop_config set is_open = false`); r = (await go(9)).r; ok(r.round === 10 && await money('A') === 4, '마켓이 닫혀 있으면 내지 않음', r);
+await db.exec(`update public.play_shop_config set is_open = true; delete from public.t_gets where k='B'`); r = (await go(10)).r; ok(r.round === 11 && await money('A') === 3 && await money('B') === 0, '아이와 어른이 겨루면 아이만', r);
+await db.exec(`select public.play_money_add('A', -3, 'x', '')`); ok((await go(11)).r.short?.[0] === 'host', '연 사람이 모자라도 시작 안 됨');
+await db.exec('delete from public.t_gets');
 // 나가기 · 자리 잇기
 await ago('B', 50); r = (await as(4, `select public.play_enter('${code}','D','guest')`)).r; ok(r.role === 'guest', '상대가 사라진 자리에 다른 사람이 앉음', r);
 ok(/들어와 있지/.test((await as(2, `select public.play_beat('${code}','B')`)).e), '밀려난 사람은 자리가 없음');

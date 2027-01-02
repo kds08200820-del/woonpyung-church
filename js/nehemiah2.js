@@ -1,6 +1,6 @@
 /* nehemiah2.js — 느헤미야 성벽 쌓기 시즌 2: 화면 · 조작 · 혼자 하기 · 둘이 겨루기 (2027-01-02 담임목사 지시)
- * 게셈 → 도비야 → 산발랏을 차례로 이기면 52일 성벽 완성(느 6:15). 깬 곳은 이 기기에만 남는다. 콘솔: [nehemiah2.js] v20270103pg1 */
-console.log('[nehemiah2.js] v20270103pg1');
+ * 게셈 → 도비야 → 산발랏을 차례로 이기면 52일 성벽 완성(느 6:15). 깬 곳은 이 기기에만 남는다. 콘솔: [nehemiah2.js] v20270103pg2 */
+console.log('[nehemiah2.js] v20270103pg2');
 {
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const PIC={stone:'images/ssgame/b013.webp',neh:'images/ssgame/neh.webp',cheer:'images/ssgame/neh_cheer.webp',bg:'images/ssgame/bg_wall.webp'};
@@ -191,7 +191,7 @@ const GRACE=30000;let N=null;
 const int=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max?v:0,okBoard=s=>s&&typeof s.b==='string'&&s.b.length===SIZE&&CELLS.test(s.b);
 class Duel{
   constructor(room){Object.assign(this,{room,role:room.role,items:room.opt===0,foe:room.role==='host'?'guest':'host',thrown:0,goneAt:0,hidden:new Set(),P:{g:0,b:'',atk:0,ln:0,th:[],dead:0,done:0,won:0,res:'',want:0}});
-    room.onSeats(()=>this.seats()).onState((w,s)=>this.state(w,s)).onRound((n,sd)=>this.round(n,sd)).onSay(m=>this.heard(m)).onClosed(w=>this.closed(w))}
+    room.onSeats(()=>this.seats()).onState((w,s)=>this.state(w,s)).onRound((n,sd)=>this.round(n,sd)).onSay(m=>this.heard(m)).onClosed(w=>this.closed(w)).onShort(()=>this.short())}
   enter(){
     if(this.role==='watch'){show('watch');$('wwhere').textContent=this.items?'아이템전 구경':'실력전 구경';return this.seats()}
     // 겨루다 새로고침하면 쌓던 성벽이 없어지므로 그 판은 진 것으로 한다
@@ -204,6 +204,7 @@ class Duel{
   away(){const a=this.room.away(this.foe);if(!a)this.goneAt=0;else if(!this.goneAt)this.goneAt=Date.now();return a}
   watchdog(){if(!document.hidden&&this.goneAt&&this.online()&&Date.now()-this.goneAt>GRACE){M.gone=true;finish('win','상대가 돌아오지 않았습니다')}}
   start(){if(this.asking||this.role!=='host')return;this.asking=true;this.room.start().catch(()=>{}).then(()=>{this.asking=false})}
+  short(){if(N!==this)return;N=null;M=null;say('');this.room.leave();gate('데나리온이 모자랍니다','달란트 마켓에서 사거나, 혼자 하기로 연습할 수 있습니다.','talent-market.html','달란트 마켓');$('gateb').hidden=false}
   foeSid(){return this.room.seats.find(s=>s.role===this.foe)?.sid}
   seats(){
     if(this.role==='watch'){$('sit').hidden=!!this.room.names.guest;return}
@@ -245,5 +246,6 @@ function goHome(){if(N){const n=N;N=null;M=null;screen='gate';n.room.leave().the
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=goHome);
 
 /* ---------- 들어오기: 정회원만 ---------- */
-PlayRoom.gate().then(()=>PlayRoom.arrive('nehemiah2')).then(r=>{if(r){N=new Duel(r);N.enter()}else show('home');requestAnimationFrame(frame)},e=>{$('gateh').textContent=e.title;$('gatep').textContent=e.message;if(e.room){$('gatea').href='playground.html';$('gatea').textContent='놀이터로'}$('gatea').hidden=false});
+PlayRoom.gate().then(()=>PlayRoom.arrive('nehemiah2')).then(r=>{if(r){N=new Duel(r);N.enter()}else show('home');requestAnimationFrame(frame)},e=>e.room?gate(e.title,e.message,'playground.html','놀이터로'):gate(e.title,e.message));
+function gate(h,p,to,t){show('gate');$('gateh').textContent=h;$('gatep').textContent=p;const a=$('gatea');if(to){a.href=to;a.textContent=t}a.hidden=false}
 }

@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff" />
   <link rel="icon" href="images/favicon-32.png?v=20260906lib13" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=20260906lib13" />
-  <link rel="stylesheet" href="css/playground.css?v=20270103pg1" />
+  <link rel="stylesheet" href="css/playground.css?v=20270103pg2" />
 </head>
 <body>
 <!-- 놀이터 (2027-01-02 담임목사 지시) — 누구나 방을 열고, 열린 방을 보고 들어가 함께 한다. 로그인한 정회원만.
@@ -20,14 +20,14 @@
   <p id="msg" role="status">여는 중입니다</p>
   <div id="all" hidden>
     <div id="who" class="seg" role="group" aria-label="누가 할까요"></div>
-    <div id="purse" hidden></div><!-- 데나리온 잔액(서버에 지갑이 있을 때만) -->
+    <div id="purse" hidden><div><b id="have"></b><a href="talent-market.html">달란트 마켓</a></div><small id="fee"></small></div><!-- 데나리온 잔액과 참가비(달란트를 쓰는 아이만) -->
     <section><h2>열린 방</h2><ul id="rooms"></ul><p id="none">아직 열린 방이 없습니다. 아래에서 방을 열어 보세요.</p></section>
     <section><h2>방 열기</h2><ul id="games"></ul></section>
     <section id="rank"><h2>순위</h2><div id="rkgame" class="seg"></div><ol id="ranks"></ol><p id="rknote"></p></section>
   </div>
 </main>
 <script src="js/config.js?v=20261211jwt1"></script>
-<script src="js/play-room.js?v=20270103pg1"></script>
-<script src="js/playground.js?v=20270103pg1"></script>
+<script src="js/play-room.js?v=20270103pg2"></script>
+<script src="js/playground.js?v=20270103pg2"></script>
 </body>
 </html>
