@@ -16,6 +16,11 @@ const special = { name: '송구영신예배', date: '2026-12-31', title: '시험
 const rec = () => ({ title: '시험 설교', scripture: '미가 6:6-8', preacher: '시험 목사', data: { order: [{ name: '기도', detail: '가 권사' }], news: [{ title: '시험: 소식', detail: '' }], committee: { '다음 주 기도': '나 권사' }, special } });
 const err = (p) => p.then(() => '', (e) => e.message);
 
+const weekSrc = s.slice(s.indexOf('  function weekNoOfYear('), s.indexOf('  // 교회 설립일(설정에서 변경)')), noAt = s.indexOf('  function bulletinNo(');
+const number = new Function('FOUNDED_YEAR', weekSrc + s.slice(noAt, s.indexOf('\n', noAt)) + '\nreturn bulletinNo')(1964);
+ok('호수: 지난 주보와 같고 새해에는 1부터', ['2026-08-02', '2026-10-18', '2026-11-29', '2027-01-03', '2027-01-10'].map(number).join() === '62-31,62-42,62-48,63-1,63-2');
+ok('편집실에 호수 규칙을 넘김', /contentWindow\.bulletinNo=bulletinNo/.test(s) && /bulletinNo\?\.\(/.test(fs.readFileSync(root + '/studio.html', 'utf8')));
+
 ok('주일이 아니면 거절', /주일 날짜/.test(await err(publish('2026-12-31', rec()))));
 ok('설교 제목이 없으면 거절', /설교 제목/.test(await err(publish('2026-12-27', { ...rec(), title: '' }))));
 ok('거절하면 쓰지 않음', db.length === 0, db);
