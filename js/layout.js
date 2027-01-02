@@ -14,6 +14,11 @@
     { key: "baptism", href: "classroom.html#baptism", label: "세례(입교)" },
     { key: "infant", href: "classroom.html#infant", label: "유아세례" },
   ];
+  // 성경 놀이터(2027-01-02 담임목사 "나의 신앙정원 밑에 성경 놀이터", "게임이 앞으로 쭉 여기 리스트업", "정회원만 보이는 걸로")
+  //  새 게임은 여기 한 줄만 더하면 첫 화면 박스(js/home-panels.js)와 위 메뉴에 차례로 이어진다. img 는 네모 그림, color 는 그 바탕색
+  const GAMES = window.WPC_GAMES = [
+    { href: "ss-game.html", label: "말씀 게임", note: "다섯 미션 깨고 달란트 받기", img: "images/ssgame/p_noah.webp", color: "#9AD6F5" },
+  ];
   const NAV = [
     { href: "dashboard.html", label: "대시보드", memberOnly: true },
     // 목회행정(2026-10-23): 교회행정 메뉴 밖으로 빼서 바로 — 관리자(admins)에게만 보인다
@@ -36,6 +41,7 @@
     ] },
     // 강의실(2026-10-25 담임목사 "위 메뉴로"): 학습·세례(입교) 교육과정 — 장마다 풀이·진행 막대·이수 시험(js/classroom.js)
     { href: "classroom.html", label: "강의실", sub: COURSES },
+    { href: GAMES[0].href, label: "성경 놀이터", playOnly: true, sub: GAMES },
     { href: "story.html", label: "우리 이야기", sub: [
       { href: "story.html#album", label: "우리들 소식" },
       { href: "story.html#notice", label: "공지사항" },
@@ -84,7 +90,7 @@
   // ===== 헤더 =====
   const navLinks = NAV.map((n) => {
     const active = (path === n.href.split("#")[0] || (n.also || []).indexOf(path) >= 0) ? ' class="active"' : "";
-    const admAttr = n.adminOnly ? ` id="${n.id || "navAdmin"}" style="display:none"` : (n.memberOnly ? ' id="navMember" style="display:none"' : "");
+    const admAttr = n.adminOnly ? ` id="${n.id || "navAdmin"}" style="display:none"` : (n.memberOnly ? ' id="navMember" style="display:none"' : n.playOnly ? ' id="navPlay" style="display:none"' : "");
     if (!n.sub) return `<div class="nav-item"${admAttr}><a href="${n.href}"${active}>${n.label}</a></div>`;
     const subs = n.sub.map((s) => `<a href="${s.href}"${s.id ? ` id="${s.id}"` : ""}${s.hidden ? ' style="display:none !important"' : ""}>${s.label}</a>`).join("");
     return `<div class="nav-item has-sub"${admAttr}>
@@ -117,7 +123,7 @@
           <span class="logo-kr">운평장로교회</span>
           <span class="logo-en">UNPYEONG PRESBYTERIAN CHURCH · SINCE 1964</span>
         </div>
-        <nav class="footer-nav">${NAV.filter((n) => !n.adminOnly && !n.memberOnly).map((n) => `<a href="${n.href}">${n.label}</a>`).join("")}<a href="forms.html">신청서</a><a href="bylaws.html">정관</a><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="withdraw.html">회원탈퇴</a><a href="wechurch/">We Church</a><a href="./">K-LOGOS</a></nav>
+        <nav class="footer-nav">${NAV.filter((n) => !n.adminOnly && !n.memberOnly && !n.playOnly).map((n) => `<a href="${n.href}">${n.label}</a>`).join("")}<a href="forms.html">신청서</a><a href="bylaws.html">정관</a><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="withdraw.html">회원탈퇴</a><a href="wechurch/">We Church</a><a href="./">K-LOGOS</a></nav>
         <div class="footer-actions">
           <a class="kakao-channel-btn" href="https://pf.kakao.com/_xkdNxfX" target="_blank" rel="noopener">카카오톡 채널 추가</a>
           <a class="give-btn" id="giveOnlineBtn" href="javascript:void(0)">온라인헌금</a>
@@ -490,9 +496,30 @@
     // 로그인한 사용자에게만 헤더 '대시보드' 링크 노출(대시보드는 정회원 전용)
     if (cachedUser) { const hd = document.getElementById("hdrDash"); if (hd) hd.style.display = ""; }
 
+    // 성경 놀이터를 볼 수 있는가 — 서버(ss_game_home)가 정회원인지, 열렸는지 가린다(관리자는 열기 전에도). 첫 화면 박스도 이것을 쓴다.
+    //  볼 수 있다는 답만 이 탭이 30분 기억한다(계정이 바뀌면 다시 묻는다). 게임 화면과 기록은 서버가 따로 지킨다.
+    window.wpcPlay = function () {
+      let s = null;
+      try { const v = JSON.parse(localStorage.getItem(`sb-${new URL(window.SUPABASE_URL).hostname.split(".")[0]}-auth-token`) || "null"); s = v && v.currentSession ? v.currentSession : v; } catch (e) {}
+      const uid = s && s.user && s.user.id;
+      if (!uid || !s.access_token) return Promise.resolve(false);
+      try { const c = JSON.parse(sessionStorage.getItem("wpc_play") || "null"); if (c && c.uid === uid && Date.now() - c.t < 18e5) return Promise.resolve(true); } catch (e) {}
+      if (window.wpcPlay.uid === uid && window.wpcPlay.p) return window.wpcPlay.p;
+      window.wpcPlay.uid = uid;
+      return window.wpcPlay.p = fetch(window.SUPABASE_URL + "/rest/v1/rpc/ss_game_home", { method: "POST", headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: "Bearer " + s.access_token, "Content-Type": "application/json" }, body: "{}" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((g) => {
+          const ok = !!(g && (g.open || g.admin));
+          if (ok && g.open) try { sessionStorage.setItem("wpc_play", JSON.stringify({ uid, t: Date.now() })); } catch (e) {}
+          if (!ok) window.wpcPlay.p = null;
+          return ok;
+        })
+        .catch(() => { window.wpcPlay.p = null; return false; });
+    };
     // 직분(profiles.role)을 읽어 헤더 이름을 "홍길동 담임목사님" 형태로 보강
     function enhanceHeaderWithRole(uid, baseName) {
       if (!uid) return;
+      window.wpcPlay().then((ok) => { const el = document.getElementById("navPlay"); if (el) el.style.display = ok ? "" : "none"; });
       try {
         let token = cachedToken;
         try {

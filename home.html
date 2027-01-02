@@ -64,7 +64,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=20261224ra1" />
-  <link rel="stylesheet" href="css/home-panels.css?v=20261224h8a" />
+  <link rel="stylesheet" href="css/home-panels.css?v=20270102pg1" />
   <link rel="stylesheet" href="css/issues-feed.css?v=20261127bk3" />
   <link rel="stylesheet" href="css/worship.css?v=20261111m18" />
   <!-- 구조화 데이터(교회 정보) — 구글 검색 이해도 향상 -->
@@ -133,6 +133,8 @@
           <!-- 기부금영수증 신청(2026-12-28 담임목사 "기부금영수증 신청하기를 넣어주세요"): 대시보드 「헌금」 칸의 신청서를 바로 연다 -->
           <span role="button" tabindex="0" data-go="tax" class="hp-qbox" id="hpGT"><i>기부금영수증</i><b id="hpGTT">연말정산용 영수증</b><span class="hp-qgo" id="hpGTB">신청하기 →</span></span>
         </div>
+        <!-- 성경 놀이터(2027-01-02 담임목사): 정회원에게만 — js/home-panels.js 가 채우고 보인다 -->
+        <section class="pg" id="hpPlay" aria-label="성경 놀이터" hidden></section>
         <!-- 목회자·방송실에게만: 아래 예배 판에 '설교하기'(관리자)·'전체 보기'(방송실 담당) 단추가 떠 있을 때 여기에도 같은 단추를 보여 준다 -->
         <div class="hp-staff" id="hpStaff" hidden>
           <span role="button" tabindex="0" data-go="preach" class="hp-sbtn" id="hpPreach" hidden>설교하기</span>
@@ -580,7 +582,7 @@
   </div>
 
   <script src="js/config.js?v=20261211jwt1"></script>
-  <script src="js/layout.js?v=20261228back1"></script>
+  <script src="js/layout.js?v=20270102pg1"></script>
   <script src="js/bulletins.js?v=20261227pub1"></script>
   <script src="js/bulletins-live.js?v=20261227pub1"></script>
   <script src="js/gyodok-data.js?v=20260926ws"></script>
@@ -588,7 +590,7 @@
   <script src="modu/ccm-data.js?v=20260928ccm2"></script>
   <script src="js/worship.js?v=20261227w1"></script>
   <script src="js/request-alerts.js?v=20261226meal1"></script>
-  <script src="js/home-panels.js?v=20261228tx1"></script>
+  <script src="js/home-panels.js?v=20270102pg1"></script>
   <script src="js/issues-feed.js?v=20261127bk3"></script>
   <script src="js/counsel.js?v=20261217del1"></script>
   <script src="js/main.js?v=20261228back1"></script>
@@ -598,7 +600,7 @@
   <script src="js/tax-season.js?v=20261228ts2"></script>
   <script src="js/notices.js?v=20261227qt5"></script>
   <script src="js/home-news.js?v=20261227nl1"></script>
-  <script src="js/ss-growth.js?v=20270102wg1"></script>
+  <script src="js/ss-growth.js?v=20270102pg1"></script>
   <script src="js/promo-video.js?v=20261227pv7" defer></script>
 </body>
 </html>
