@@ -5,11 +5,13 @@
 (function () {
   // 강의 목록(2026-12-28 담임목사 "강의실에 강의 목록을 만들어주세요") — 새 강의는 여기 한 줄만 더하면 위 메뉴와 강의실 첫 화면(js/classroom.js)에 함께 나온다
   //  hidden: 양육반은 반에 등록된 분과 관리자에게만. 강의실에서 한 번 확인되면 이 기기가 기억한다(wpc_disc)
-  let disc = false;
-  try { disc = localStorage.getItem("wpc_disc") === "1"; } catch (e) {}
+  //  소그룹 성경공부 모임(2027-01-02)도 같다 — 중등부 · 고등부 학생과 담당 교사에게만(wpc_ssg)
+  let disc = false, ssg = false;
+  try { disc = localStorage.getItem("wpc_disc") === "1"; ssg = localStorage.getItem("wpc_ssg") === "1"; } catch (e) {}
   const COURSES = window.WPC_COURSES = [
     { key: "qt", href: "classroom.html#qt", label: "QT 학교" },
     { key: "disc", href: "classroom.html#disciple", label: "제자훈련 양육반", id: "navDisc", hidden: !disc },
+    { key: "group", href: "classroom.html#group", label: "소그룹 성경공부 모임", id: "navGroup", hidden: !ssg },
     { key: "learn", href: "classroom.html#learn", label: "학습" },
     { key: "baptism", href: "classroom.html#baptism", label: "세례(입교)" },
     { key: "infant", href: "classroom.html#infant", label: "유아세례" },

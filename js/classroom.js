@@ -10,7 +10,7 @@
  *  · 재시험(2026-10-26 담임목사): 70점에 못 미치면 새 문제로 다시 본다. 앞선 응시 기록은 지우지 않고(서버 edu_exam_results 에 한 줄씩)
  *    '응시 기록'으로 보여 주며 회차마다 시험지를 다시 볼 수 있다. 통과한 과정은 다시 보지 않는다(하루 10번까지 — 서버가 센다)
  */
-console.log('[classroom.js] v20261228back1');
+console.log('[classroom.js] v20270102group1');
 
 (function () {
   var C = window.WPC_CATECHISM;
@@ -190,6 +190,7 @@ console.log('[classroom.js] v20261228back1');
     var h = decodeURIComponent((location.hash || '').replace(/^#\/?/, '')), p = h.split('/');
     if (p[0] === 'disciple') return { disc: p.slice(1), cid: null, step: '' };   // 제자훈련 양육반 — js/disciple.js
     if (p[0] === 'qt') return { qt: p.slice(1), cid: null, step: '' };             // QT 학교 — js/qt-school.js
+    if (p[0] === 'group') return { group: p.slice(1), cid: null, step: '' };       // 중고등부 소그룹 성경공부 모임 — js/ss-group.js
     var cid = C.courses[p[0]] ? p[0] : null;
     return { cid: cid, step: cid ? (p[1] || '') : '' };
   }
@@ -202,7 +203,7 @@ console.log('[classroom.js] v20261228back1');
   function toTop() {
     var y = 0, h = document.getElementById('header');
     var rt = route();
-    if (rt.cid || rt.qt || (rt.disc && rt.disc.length)) y = Math.max(0, root.getBoundingClientRect().top + window.pageYOffset - (h ? h.offsetHeight : 0) - 12);
+    if (rt.cid || rt.qt || rt.group || (rt.disc && rt.disc.length)) y = Math.max(0, root.getBoundingClientRect().top + window.pageYOffset - (h ? h.offsetHeight : 0) - 12);
     try { window.scrollTo({ top: y, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y); }
   }
   /* 뒤로 가기(2026-12-28 담임목사 "뒤로 가기 하면 바로 뒤로 가게") — 칸마다 지나온 화면(path)을 적어 두고,
@@ -237,6 +238,7 @@ console.log('[classroom.js] v20261228back1');
     var r = route();
     if (r.disc) { if (window.WPCDisciple) return window.WPCDisciple.render(r.disc, DCTX); return go('#', true); }
     if (r.qt) { if (window.WPCQtSchool) return window.WPCQtSchool.render(r.qt, DCTX); return go('#', true); }
+    if (r.group) { if (window.WPCSsGroup) return window.WPCSsGroup.render(r.group, DCTX); return go('#', true); }
     if (!r.cid) return renderHome();
     if (!S) return renderNeedLogin(r.cid);
     if (!r.step) return go('#' + r.cid + '/' + firstTodo(r.cid), true);
@@ -254,6 +256,7 @@ console.log('[classroom.js] v20261228back1');
      (2026-11-12 담임목사 "양육반 수업을 맨 위로 — 학습·세례 등은 자주 있는 것이 아닙니다") 양육반 칸을 맨 위에 둔다. */
   function renderHome() {
     var html = '<div class="cr-wrap is-home">' + listHTML() +
+      '<section class="cr-sect" id="crGroup" aria-label="소그룹 성경공부 모임" hidden></section>' +
       '<section class="cr-sect is-disc" id="crDisc" aria-label="제자훈련 양육반" hidden></section>' +
       '<section class="cr-sect" id="crQt" aria-label="QT 학교" hidden></section>' +
       '<section class="cr-sect" aria-labelledby="crSecQ"><header class="cr-sect-head"><p class="cr-sect-eye">문답 교육</p>' +
@@ -270,6 +273,7 @@ console.log('[classroom.js] v20261228back1');
     // 양육반: 등록된 분(수강생·인도자)과 관리자에게만 — 서버에서 내 반을 확인한 뒤에 채운다
     if (S && window.WPCDisciple && window.WPCDisciple.mount) window.WPCDisciple.mount(root.querySelector('#crDisc'), DCTX).then(discRow);
     else discRow(false);
+    if (window.WPCSsGroup) window.WPCSsGroup.mount(root.querySelector('#crGroup'), DCTX).then(function (on) { rowOn(on, 'group', 'navGroup', 'wpc_ssg'); });      // 중등부 · 고등부 학생과 교사에게만
     if (window.WPCQtSchool) window.WPCQtSchool.mount(root.querySelector('#crQt'), DCTX).then(function (t) {
       var b = root.querySelector('[data-row="qt"] small'); if (b && t) b.textContent = t;
     });
@@ -278,15 +282,16 @@ console.log('[classroom.js] v20261228back1');
   function listHTML() {
     return '<nav class="cr-list" aria-labelledby="crListT"><h2 id="crListT">강의 목록</h2><ol>' + (window.WPC_COURSES || []).map(function (c) {
       var p = C.courses[c.key] && S ? (passedOf(c.key) ? '이수 완료' : doneOf(c.key).length ? '공부 중 ' + pct(c.key).pct + '%' : '') : '';
-      return '<li data-row="' + c.key + '"' + (c.hidden || (c.key === 'disc' && !S) ? ' hidden' : '') + '><a href="' + esc(c.href.replace(/^classroom\.html/, '')) + '"><b>' + esc(c.label) + '</b><small>' + esc(p) + '</small></a></li>';
+      return '<li data-row="' + c.key + '"' + (c.hidden || ((c.key === 'disc' || c.key === 'group') && !S) ? ' hidden' : '') + '><a href="' + esc(c.href.replace(/^classroom\.html/, '')) + '"><b>' + esc(c.label) + '</b><small>' + esc(p) + '</small></a></li>';
     }).join('') + '</ol></nav>';
   }
-  function discRow(on) {      // on: true 볼 수 있음 · false 아님 · null 확인하지 못함(그대로 둔다)
+  function discRow(on) { rowOn(on, 'disc', 'navDisc', 'wpc_disc'); }
+  function rowOn(on, key, nav, ls) {      // on: true 볼 수 있음 · false 아님 · null 확인하지 못함(그대로 둔다)
     if (on === null) return;
-    var li = root.querySelector('[data-row="disc"]'), a = document.getElementById('navDisc');
+    var li = root.querySelector('[data-row="' + key + '"]'), a = document.getElementById(nav);
     if (li) li.hidden = !on;
     if (a) a.style.setProperty('display', on ? '' : 'none', on ? '' : 'important');      // 휴대폰 메뉴의 !important 를 이긴다
-    try { if (on) localStorage.setItem('wpc_disc', '1'); else localStorage.removeItem('wpc_disc'); } catch (e) { }
+    try { if (on) localStorage.setItem(ls, '1'); else localStorage.removeItem(ls); } catch (e) { }
   }
   function courseCard(cid) {
     var c = C.courses[cid], p = pct(cid), pass = passedOf(cid), started = doneOf(cid).length > 0;
