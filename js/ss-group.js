@@ -5,10 +5,10 @@
  *    #group/in/<코드>   인쇄한 교재의 QR(k-logos.com/g/?<코드> → g/index.html)이 여기로 온다 — 로그인 → 입장과 출석
  *    #group/m/<교재>    모임 — 교사는 진행 화면, 학생은 함께 보는 화면(끝난 뒤에는 다시 보기)
  *    #group/print/<교재> 교사가 인쇄하는 학생용 교재(QR 포함)
- *  · 함께 넘기기: 서버가 '바뀌었다'는 신호(Supabase Realtime)를 보내면 다시 읽는다. 신호가 막히면 3초마다 읽는다
+ *  · 함께 넘기기: 서버가 '바뀌었다'는 신호(Supabase Realtime)를 보내면 다시 읽는다. 신호가 한 번이라도 온 모임은 5초마다, 그 전에는 2초마다 스스로도 읽는다(신호가 막힌 와이파이에서도 넘어가게)
  *  · 장면 종류(t): cover 표지 · choice 고르기 · word 말씀 · talk 풀이 · ask 적는 질문 · name 이름 넣어 읽기 · image 그림 · video 영상
  */
-console.log('[ss-group.js] v20270102g1');
+console.log('[ss-group.js] v20270102g2');
 
 (function () {
   var QRGEN = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
@@ -126,7 +126,7 @@ console.log('[ss-group.js] v20270102g1');
     clearTimeout(TIMER);
     if (seq !== SEQ || !$('.ssg-room')) return stop();
     listen(seq);
-    TIMER = setTimeout(function () { if (document.hidden) loop(seq); else pull(seq); }, V.state === 'live' ? (SUB ? 8000 : 3000) : 6000);
+    TIMER = setTimeout(function () { if (document.hidden) loop(seq); else pull(seq); }, V.state === 'live' ? (SUB ? 5000 : 2000) : 6000);
   }
   var PULL = 0, MOVING = 0;
   function pull(seq) {
@@ -147,11 +147,11 @@ console.log('[ss-group.js] v20270102g1');
     if (CH) { try { window.__sb.removeChannel(CH); } catch (e) { } CH = null; }
     TOPIC = t; SUB = false;
     if (!t) return;
-    function hit() { if (seq === SEQ) pull(seq); }
+    function hit() { if (seq === SEQ) { SUB = true; pull(seq); } }
     try {
       var ch = CH = window.__sb.channel(t).on('broadcast', { event: 'room' }, hit);
       if (V.teacher) ch.on('broadcast', { event: 'staff' }, hit);
-      ch.subscribe(function (s) { if (CH === ch) SUB = s === 'SUBSCRIBED'; });
+      ch.subscribe(function (s) { if (CH === ch && s !== 'SUBSCRIBED') SUB = false; });
     } catch (e) { CH = null; }
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && V && X && $('.ssg-room')) pull(SEQ); });
