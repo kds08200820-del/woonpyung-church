@@ -64,7 +64,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=20261224ra1" />
-  <link rel="stylesheet" href="css/home-panels.css?v=20270102pg1" />
+  <link rel="stylesheet" href="css/home-panels.css?v=20270102up2" />
   <link rel="stylesheet" href="css/issues-feed.css?v=20261127bk3" />
   <link rel="stylesheet" href="css/worship.css?v=20261111m18" />
   <!-- 구조화 데이터(교회 정보) — 구글 검색 이해도 향상 -->
@@ -114,13 +114,14 @@
        위: 이름과 안내 / 아래: 오늘 할 일 · 신앙 나무 · 최근 사진 · 나의 요약 · 목회행정 메뉴 -->
   <div class="h8" id="homePanels">
     <div class="h8-col" id="hpGarden">
-      <a class="h8-top h8-cream" href="garden.html">
+      <!-- 제목 칸은 누르지 않는다. 정원은 옆 칸의 나무를 눌러 들어간다(2027-01-02 담임목사 "나무 누르면 넘어가게") -->
+      <div class="h8-top h8-cream">
         <div class="hp-num"><span class="hp-cap">01</span><span class="hp-cap">My Garden</span></div>
         <div>
           <div class="hp-h"><h2>나의 신앙정원</h2><span class="hp-alert" id="hpAlert" role="button" tabindex="0" hidden></span></div>
           <p class="hp-sub" style="color:#555">내가 가꾸는 믿음의 정원</p>
         </div>
-      </a>
+      </div>
       <div class="h8-bot h8-today">
         <div class="hp-today">
           <span role="button" tabindex="0" data-go="worship" class="hp-wbox" id="hpGWB" hidden><i id="hpGWL">오늘의 예배</i><b id="hpGW">예배 안내</b><em id="hpGC" aria-live="off"></em><small id="hpGL"></small></span>
@@ -194,7 +195,7 @@
   <script>
   /* 첫 화면: 정원 줄의 단추와, 예배 칸의 '지금 · 다음 예배'. 사진 · 요약은 js/home-panels.js */
   (function () {
-    /* 정원 칸의 '오늘' 줄: 누르면 그 자리로 간다(칸 전체는 정원으로 가는 고리라 따로 받는다) */
+    /* 정원 칸의 '오늘' 줄: 누르면 그 자리로 간다 */
     var pg = document.getElementById("hpGarden");
     pg.addEventListener("click", function (e) {
       var go = e.target.closest("[data-go]"); if (!go) return;

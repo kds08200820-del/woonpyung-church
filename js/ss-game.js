@@ -2,8 +2,8 @@
  * 로그인한 정회원 · 교사단 · 관리자만(서버 ss_game_home 이 막는다). 관리자가 열기 전에는 관리자만 본다.
  * 어린이를 고르면 별 · 카드 · 달란트가 서버에 쌓이고, '그냥 하기'는 이 기기에만 남는다(달란트 없음).
  * 이번 주 미션: 게임마다 2단계 이상을 별 2개 이상 — 한 주에 한 번 지급(supabase/20270102_1300_ss_word_game.sql).
- * 콘솔: [ss-game.js] v20270102gt1 */
-console.log('[ss-game.js] v20270102gt1');
+ * 콘솔: [ss-game.js] v20270102bk1 */
+console.log('[ss-game.js] v20270102bk1');
 (function () {
   'use strict';
   var app = document.getElementById('app'), G = window.SSG, img = G.img, PEOPLE = G.PEOPLE;
@@ -80,6 +80,26 @@ console.log('[ss-game.js] v20270102gt1');
   function gameOf(id) { return (H.games || []).filter(function (g) { return g.id === id; })[0] || { amount: 0, active: true }; }
   function stars(n, cls) { var h = ''; for (var i = 1; i <= 3; i++) h += '<i class="sg-star' + (i <= n ? ' on' : '') + '"></i>'; return '<span class="sg-stars ' + (cls || '') + '" role="img" aria-label="별 ' + n + '개">' + h + '</span>'; }
 
+  /* ── 뒤로 가기 ── (2027-01-02 담임목사 "뒤로 가기 버튼이 없어")
+     화면의 '뒤로' 단추와 휴대폰의 뒤로 가기가 똑같이 한 단계만 돌아간다: 게임 · 단계 창 · 결과 · 사람 고르기 → 지도 → 들어온 곳.
+     지도가 아닌 화면에 있는 동안만 방문 기록을 한 칸 쌓아 두고, 지도로 돌아오면 그 칸을 거둔다. */
+  var BACK = '<span aria-hidden="true">‹</span>뒤로';
+  var inner = null, pushed = !!(history.state && history.state.ssg), taking = false;   // inner: 지금 화면에서 뒤로 갈 때 할 일(지도면 null)
+  try { history.scrollRestoration = 'manual'; } catch (e) { }
+  function trail() {
+    if (taking) return; var need = !!(inner || document.querySelector('.sg-over'));
+    if (need && !pushed) { history.pushState({ ssg: 1 }, ''); pushed = true; } else if (!need && pushed) { taking = true; history.back(); }
+  }
+  function step() {
+    var d = document.querySelector('.sg-over');
+    if (d && d._leave) d._leave(); else if (d && d.querySelector('.x')) close(); else if (d) { close(); map(); } else if (inner) inner();
+  }
+  addEventListener('popstate', function (e) { var mine = taking; taking = false; pushed = !!(e.state && e.state.ssg); if (!mine && !pushed) step(); trail(); });
+  function leave(e) {   // 지도에서 뒤로: 홈페이지에서 들어왔으면 보던 자리로, 아니면 첫 화면으로
+    if (pushed || taking || history.length < 2 || document.referrer.indexOf(location.origin + '/') !== 0) return;
+    e.preventDefault(); history.back();
+  }
+
   function message(t, d, btn) {
     app.innerHTML = '<main class="sg-msg"><img src="' + img('ez') + '" alt=""><h1>' + t + '</h1><p>' + d + '</p>' + (btn || '') + '<a class="sg-btn line" href="home.html">홈페이지로</a></main>';
   }
@@ -98,17 +118,20 @@ console.log('[ss-game.js] v20270102gt1');
     });
   }
   function pick(i) { who = i; try { sessionStorage.setItem('ssg_who2', i == null ? 'guest' : i); } catch (e) { } map(); }
-  function choose() {
-    app.innerHTML = '<main class="sg-who"><h1>말씀 게임</h1><p>누가 할까요?</p><div class="who-list">' + H.players.map(function (p, i) {
+  function choose(from) {
+    inner = from ? map : null;
+    app.innerHTML = '<main class="sg-who"><a href="home.html" class="sg-back">' + BACK + '</a><h1>말씀 게임</h1><p>누가 할까요?</p><div class="who-list">' + H.players.map(function (p, i) {
       return '<button type="button" data-i="' + i + '"><img src="' + img(p.title ? 'sheep' : i % 2 ? 'girl_cheer' : 'boy_cheer') + '" alt=""><b>' + call(p) + '</b><small>별 ' + sum(p) + '개 · ' + rank(sum(p)) + '</small></button>';
     }).join('') + '</div><button type="button" class="sg-btn line" data-i="g">기록 없이 해 보기</button></main>';
+    app.querySelector('.sg-back').onclick = function (e) { if (from) { e.preventDefault(); snd('tap'); map(); } else leave(e); };
+    trail();
     app.firstChild.onclick = function (e) { var b = e.target.closest('[data-i]'); if (b) { snd('tap'); pick(b.dataset.i === 'g' ? null : +b.dataset.i); } };
   }
 
   /* ── 지도(첫 화면) ── */
   function map() {
-    playing = null; var p = me(), n = sum(p), nx = nextRank(n), tog = Math.min(GOAL, H.together || 0);
-    app.innerHTML = '<main class="sg-map"><header class="sg-top"><a href="home.html" class="sg-ic" aria-label="홈페이지로">‹</a><h1>말씀 게임</h1><button type="button" class="sg-ic" id="sgMute" aria-label="소리 켜고 끄기">' + (mute ? '🔇' : '🔊') + '</button></header>' +
+    playing = null; inner = null; var p = me(), n = sum(p), nx = nextRank(n), tog = Math.min(GOAL, H.together || 0);
+    app.innerHTML = '<main class="sg-map"><header class="sg-top"><a href="home.html" class="sg-back">' + BACK + '</a><h1>말씀 게임</h1><button type="button" class="sg-ic" id="sgMute" aria-label="소리 켜고 끄기">' + (mute ? '🔇' : '🔊') + '</button></header>' +
       (H.admin && !H.open ? '<div class="sg-admin"><b>지금은 관리자에게만 보입니다.</b> 확인하신 뒤 열어 주세요. 열기 전에는 달란트가 나가지 않습니다.<button type="button" class="sg-btn" id="sgOpen">정회원에게 열기</button></div>' : '') +
       '<section class="sg-me"><img src="' + img(p.cards.length ? 'p_' + p.cards[p.cards.length - 1] : 'sheep') + '" alt=""><div><b>' + call(p) + '</b><span class="rk">' + rank(n) + '</span>' +
       '<div class="bar"><i style="width:' + n / 75 * 100 + '%"></i></div><small>별 ' + n + ' / 75' + (nx ? ' · 「' + nx[1] + '」까지 ' + (nx[0] - n) + '개' : ' · 모두 모았어요!') + '</small></div>' +
@@ -125,9 +148,10 @@ console.log('[ss-game.js] v20270102gt1');
       (H.teacher ? '<details class="sg-teach"><summary>교사 설정</summary><p>게임마다 줄 달란트와 쉬기를 정합니다. 한 어린이가 한 주에 받는 달란트는 모두 더해 ' + H.week_max + '개까지입니다. 잘못 나간 달란트는 대시보드의 어린이 달란트에서 지우면 됩니다.</p>' + H.games.map(function (g) { return '<label data-g="' + g.id + '"><span>' + esc(g.title) + '</span><input type="number" min="0" max="50" value="' + g.amount + '" aria-label="' + esc(g.title) + ' 달란트"><span class="ck"><input type="checkbox"' + (g.active ? ' checked' : '') + '> 켜기</span></label>'; }).join('') + '<button type="button" class="sg-btn mini" id="sgSave">저장</button>' + (H.admin && H.open ? ' <button type="button" class="sg-btn mini line" id="sgClose">정회원에게 닫기</button>' : '') + '</details>' : '') +
       '<footer>운평장로교회 주일학교<br>그림: newlifesong의 말씀 게임을 허락받아 각색했습니다 (newlifejazz.kr)<br>성경 구절: 개역개정</footer></main>';
     var $ = function (i) { return document.getElementById(i); }, m = app.firstChild;
+    m.querySelector('.sg-back').onclick = leave; trail();
     $('sgMute').onclick = function () { mute = !mute; try { localStorage.setItem('ssg_mute', mute ? '1' : '0'); } catch (e) { } this.textContent = mute ? '🔇' : '🔊'; snd('tap'); };
     if ($('sgCert')) $('sgCert').onclick = function () { snd('tap'); cert(p); };
-    if ($('sgWho')) $('sgWho').onclick = function () { snd('tap'); choose(); scrollTo(0, 0); };
+    if ($('sgWho')) $('sgWho').onclick = function () { snd('tap'); choose(true); scrollTo(0, 0); };
     function open(v) { return function () { var b = this; b.disabled = true; rpc('ss_game_open', { p_open: v }).then(function () { H.open = v; map(); toast(v ? '정회원에게 열었습니다' : '닫았습니다. 지금은 관리자만 봅니다'); }).catch(function (e) { b.disabled = false; toast(e.message); }); }; }
     if ($('sgOpen')) $('sgOpen').onclick = open(true); if ($('sgClose')) $('sgClose').onclick = open(false);
     if ($('sgSave')) $('sgSave').onclick = function () {
@@ -141,9 +165,9 @@ console.log('[ss-game.js] v20270102gt1');
   function sheet(html, cls, keep) {
     close(); var d = document.createElement('div'), back = document.activeElement; d.className = 'sg-over'; d.innerHTML = '<div class="sg-sheet ' + (cls || '') + '" role="dialog" aria-modal="true">' + (keep ? '' : '<button type="button" class="x" aria-label="닫기">×</button>') + html + '</div>'; document.body.appendChild(d); document.body.classList.add('lock');
     d._back = back; if (!keep) { d.onclick = function (e) { if (e.target === d || e.target.closest('.x')) close(); }; }
-    var f = d.querySelector('.sg-btn,.x,button'); if (f) f.focus({ preventScroll: true }); return d;
+    var f = d.querySelector('.sg-btn,.x,button'); if (f) f.focus({ preventScroll: true }); trail(); return d;
   }
-  function close() { var d = document.querySelector('.sg-over'); if (d) { d.remove(); document.body.classList.remove('lock'); if (d._back && d._back.isConnected) d._back.focus({ preventScroll: true }); } }
+  function close() { var d = document.querySelector('.sg-over'); if (d) { d.remove(); document.body.classList.remove('lock'); if (d._back && d._back.isConnected) d._back.focus({ preventScroll: true }); trail(); } }
   addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.querySelector('.sg-over .x')) close(); });
   var tt = 0; function toast(t) { var e = document.getElementById('sgToast') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'sgToast' })); e.setAttribute('role', 'status'); e.textContent = t; e.className = 'on'; clearTimeout(tt); tt = setTimeout(function () { e.className = ''; }, 2000); }
   function card(c, isNew) { return sheet('<div class="bigcard">' + (isNew ? '<p class="new">새 말씀 카드!</p>' : '') + '<img src="' + img('p_' + c.id) + '" alt=""><h2>' + c.n + '</h2><p>' + c.fact + '</p><blockquote>' + c.v + '<cite>' + c.r + '</cite></blockquote>' + (isNew ? '<button type="button" class="sg-btn big" id="cOk">좋아요</button>' : '') + '</div>', '', isNew); }
@@ -186,7 +210,7 @@ console.log('[ss-game.js] v20270102gt1');
   }
   function run(g, s, id) {
     var f = INFO[g]; scrollTo(0, 0);
-    app.innerHTML = '<main class="sg-play g-' + g + '"><header><button type="button" class="sg-ic" id="pBack" aria-label="그만하기">‹</button><div class="t"><b>' + f.t + '</b><small>' + s + '단계 · ' + f.s[s - 1] + '</small></div><div class="hud"><span id="hHeart"></span><span id="hCombo"></span><span id="hInfo"></span></div><div class="pb"><i id="hBar"></i></div></header><div class="board"></div><footer id="pHelp"></footer></main>';
+    app.innerHTML = '<main class="sg-play g-' + g + '"><header><button type="button" class="sg-back" id="pBack">' + BACK + '</button><div class="t"><b>' + f.t + '</b><small>' + s + '단계 · ' + f.s[s - 1] + '</small></div><div class="hud"><span id="hHeart"></span><span id="hCombo"></span><span id="hInfo"></span></div><div class="pb"><i id="hBar"></i></div></header><div class="board"></div><footer id="pHelp"></footer></main>';
     var $ = function (i) { return document.getElementById(i); }, game, over = false;
     var ctx = {
       el: app.querySelector('.board'), stage: s, snd: snd, toast: toast, dev: DEV,
@@ -194,8 +218,8 @@ console.log('[ss-game.js] v20270102gt1');
       help: function (l) { $('pHelp').innerHTML = ''; l.forEach(function (x) { var b = document.createElement('button'), n = x.n; b.type = 'button'; b.className = 'sg-btn help'; var t = function () { b.textContent = x.label + ' ' + n; b.disabled = !n; }; t(); b.onclick = function () { if (n && x.fn()) { n--; snd('tap'); t(); } }; $('pHelp').appendChild(b); }); },
       end: function (win, st) { if (over) return; over = true; if (game) game.stop(); result(g, s, id, win, st); }
     };
-    $('pBack').onclick = function () { snd('tap'); over = true; game.stop(); map(); };
-    game = G.games[g](ctx); playing = game;
+    inner = function () { over = true; game.stop(); map(); }; $('pBack').onclick = function () { snd('tap'); inner(); };
+    game = G.games[g](ctx); playing = game; trail();
   }
 
   function confetti(d) { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; for (var i = 0; i < 36; i++) { var e = document.createElement('i'); e.className = 'cf'; e.style.cssText = 'left:' + Math.random() * 100 + '%;background:' + ['#FFD23F', '#FF7A59', '#4FC3F7', '#7ED957', '#C98BFF'][i % 5] + ';animation-delay:' + Math.random() * .8 + 's;animation-duration:' + (2 + Math.random() * 1.5) + 's'; d.appendChild(e); } }
@@ -208,10 +232,11 @@ console.log('[ss-game.js] v20270102gt1');
     snd('win'); var c = G.shuffle(PEOPLE.filter(function (x) { return p.cards.indexOf(x.id) < 0; }))[0] || G.shuffle(PEOPLE)[0];
     var d = sheet('<div class="res"><h2>' + ['', '잘했어요!', '훌륭해요!', '완벽해요!'][st] + '</h2>' + stars(0, 'huge') + '<div class="quiz"><p class="ql">말씀 문제</p><h3>' + c.q + '</h3>' + G.shuffle(c.a).map(function (a) { return '<button type="button" class="qa">' + a + '</button>'; }).join('') + '</div></div>', '', true);
     confetti(d); [].slice.call(d.querySelectorAll('.huge .sg-star'), 0, st).forEach(function (e, i) { setTimeout(function () { e.classList.add('on'); snd('star', i); }, 350 + i * 380); });
-    var asked = false; d.querySelector('.quiz').onclick = function (e) {
+    // 말씀 문제에서 뒤로 가도 받은 별은 저장한다(카드만 없음)
+    var asked = false; d._leave = function () { if (!asked) { asked = true; fin(save(g, s, id, st, null), g, s, st); } }; d.querySelector('.quiz').onclick = function (e) {
       var b = e.target.closest('.qa'); if (!b || asked) return; asked = true; var ok = b.textContent === c.a[0], got = ok && p.cards.indexOf(c.id) < 0;
       [].forEach.call(d.querySelectorAll('.qa'), function (x) { x.classList.add(x.textContent === c.a[0] ? 'ok' : 'dim'); }); if (!ok) b.classList.add('no'); snd(ok ? 'good' : 'bad', 3);
-      var sv = save(g, s, id, st, got ? c.id : null); setTimeout(function () { if (got) { var k = card(c, true); snd('coin'); k.querySelector('#cOk').onclick = function () { snd('tap'); fin(sv, g, s, st); }; } else { toast(ok ? '맞았어요! 이미 가진 카드예요' : '답은 「' + c.a[0] + '」이에요'); setTimeout(function () { fin(sv, g, s, st); }, 900); } }, 1000);
+      var sv = save(g, s, id, st, got ? c.id : null); setTimeout(function () { if (got) { var k = card(c, true); snd('coin'); k._leave = k.querySelector('#cOk').onclick = function () { snd('tap'); fin(sv, g, s, st); }; } else { toast(ok ? '맞았어요! 이미 가진 카드예요' : '답은 「' + c.a[0] + '」이에요'); setTimeout(function () { fin(sv, g, s, st); }, 900); } }, 1000);
     };
   }
   function keep(p, g, s, st, cd) { p.stars[g] = p.stars[g] || {}; p.stars[g][s] = Math.max(p.stars[g][s] || 0, st); if (cd && p.cards.indexOf(cd) < 0) p.cards.push(cd); }
