@@ -11455,11 +11455,16 @@ console.log('[affairs.js] v20270102bowl1');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||date<today())return [];
     const was=(await api('GET','bulletins?select=id,title,scripture,preacher,data,updated_at&published=eq.true&bdate=eq.'+date))?.[0];
     if(!was?.data?.studio)return [];
-    const r=(await readBulletinSermons(date)).rows.find(x=>x.service==='주일 낮 예배'&&x.date===date);
-    if(!r||!r.order.some(x=>/^(말씀|설교)/.test(x)))return [];   // 아직 다 짜지 않은 순서
+    // 편집실 orderLead 와 같은 조건 — 기록이 둘이거나 성탄 · 송구영신 · 성찬예배처럼 정해 둔 순서를 쓰는 날은 손대지 않는다
+    const day=(await readBulletinSermons(date)).rows.filter(x=>x.date===date),sun=day.filter(x=>x.service==='주일 낮 예배'),r=sun[0];
+    if(sun.length!==1||/-(12-25|12-31)$/.test(date)||day.some(x=>/성찬/.test(x.service)||x.order.some(o=>/^성찬/.test(o))))return [];
+    if(!r.order.some(x=>/^(말씀|설교)/.test(x)))return [];   // 아직 다 짜지 않은 순서
     const keyed=L=>{const n={};return L.map(o=>{const k=String(o.name||'').replace(/\s/g,'');n[k]=(n[k]||0)+1;return [k+'#'+n[k],o]})};
+    // 띄어쓰기만 다르거나, 곡과 장 번호가 같은데 주보에 번호를 더 적어 둔 것(「모두 554장 «…»」)은 같은 내용으로 보고 주보 글을 둔다
+    const bare=t=>String(t||'').replace(/\s+/g,''),songs=t=>(bare(t).match(/«[^»]*»/g)||[]).join(),nums=t=>bare(t).match(/\d+장/g)||[];
+    const same=(m,had)=>bare(m)===bare(had)||(!!songs(m)&&!bare(m).replace(/«[^»]*»|\d+장|[,·]/g,'')&&songs(m)===songs(had)&&nums(m).every(x=>nums(had).includes(x)));
     const old=new Map(keyed((was.data.order||[]).filter(o=>o&&!o.spacer)));
-    const order=keyed(r.order.map(x=>{const i=x.indexOf('　');return i<0?{name:x,detail:''}:{name:x.slice(0,i),detail:x.slice(i+1).trim()}})).map(([k,o])=>[k,o.detail?o:{...o,detail:old.get(k)?.detail||''}]);
+    const order=keyed(r.order.map(x=>{const i=x.indexOf('　');return i<0?{name:x,detail:''}:{name:x.slice(0,i),detail:x.slice(i+1).trim()}})).map(([k,o])=>{const had=old.get(k)?.detail||'';return [k,o.detail&&!same(o.detail,had)?o:{...o,detail:had}]});
     const moved=order.filter(([k,o])=>old.get(k)?.detail!==o.detail).map(([,o])=>o.name),head={};
     for(const k of ['title','scripture','preacher'])if(r[k]&&r[k]!==was[k]){head[k]=r[k];moved.push({title:'설교 제목',scripture:'본문',preacher:'설교자'}[k])}
     if([...old.keys()].join()!==order.map(x=>x[0]).join())moved.push('순서');

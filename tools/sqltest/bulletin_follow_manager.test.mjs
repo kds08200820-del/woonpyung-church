@@ -19,5 +19,11 @@ S(['경배와 찬양　옛 곡', '찬송　1장', '말씀강해　새 제목'], 
 S(['찬송　9장']); ok('덜 짠 순서는 쓰지 않는다', (await sync(D)).length === 0 && !patch);
 S(['말씀　제목']); row = B({ studio: false }); ok('편집실에서 반영하지 않은 주보는 그대로', (await sync(D)).length === 0 && !patch);
 row = B(); ok('지난 주보는 그대로', (await sync('2026-12-27')).length === 0 && !patch);
-row = null; ok('반영 전이면 아무것도 안 한다', (await sync(D)).length === 0 && !patch);
+S(['말씀　새 제목']); rows.push({ ...rows[1] }); ok('주일 낮 예배 기록이 둘이면 손대지 않는다', (await sync(D)).length === 0 && !patch);
+S(['말씀　새 제목', '성찬식']); ok('성찬예배 주일은 손대지 않는다', (await sync(D)).length === 0 && !patch);
+const two = (d) => B({ order: [{ name: '경배와 찬양', detail: d }, { name: '성시교독', detail: '1. 시편 1 편' }, { name: '말씀강해', detail: '제목' }] }), M = (d) => S(['경배와 찬양　' + d, '성시교독　1. 시편 1편', '말씀강해　제목']);
+row = two('28장 «가» · 모두 554장 «나»'); M('28장 «가», «나»'); ok('같은 곡이면 주보에 더 적은 번호와 띄어쓰기를 둔다', (await sync(D)).length === 0 && !patch);
+M('28장 «가», «다»'); ok('곡이 다르면 따라간다', (await sync(D)).join() === '경배와 찬양' && patch.b.data.order[0].detail === '28장 «가», «다»' && patch.b.data.order[1].detail === '1. 시편 1 편');
+M('29장 «가», «나»'); ok('장 번호가 다르면 따라간다', (await sync(D)).join() === '경배와 찬양');
+row = null; patch = null; ok('반영 전이면 아무것도 안 한다', (await sync(D)).length === 0 && !patch);
 process.exit(bad ? 1 : 0);
