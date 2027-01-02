@@ -9,17 +9,17 @@
   <meta name="theme-color" content="#ffffff" />
   <link rel="icon" href="images/favicon-32.png?v=20260906lib13" />
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=20260906lib13" />
-  <link rel="stylesheet" href="css/nehemiah2.css?v=20270103nb2" />
+  <link rel="stylesheet" href="css/nehemiah2.css?v=20270103pg1" />
 </head>
 <body>
 <!-- 느헤미야 성벽 쌓기 시즌 2 (2027-01-02 담임목사 지시) — 로그인한 정회원만. 말씀 게임(ss-game.html)과 기록 · 달란트는 이어지지 않는다.
-     규칙: js/nehemiah2-rules.js · 화면과 조작: js/nehemiah2.js · 들어올 수 있는지: js/play-room.js. 소리는 브라우저가 바로 만든다(음원 없음). -->
+     규칙: js/nehemiah2-rules.js · 화면과 조작: js/nehemiah2.js · 정회원 확인과 방: js/play-room.js. 소리는 브라우저가 바로 만든다(음원 없음). -->
 <div class="screen" id="gate"><div class="col" style="justify-content:center;text-align:center"><h1 id="gateh" style="font-size:24px"></h1><p id="gatep" role="status" style="color:var(--sub);margin:10px 0 24px">여는 중입니다</p><a class="soft" id="gatea" href="home.html" hidden>홈페이지로</a></div></div>
 <div class="screen" id="home" hidden><a class="plain" id="out" href="home.html">뒤로</a><div class="col">
   <div id="pic"><img src="images/ssgame/neh.webp" alt="흙손을 든 느헤미야"><canvas id="d1" aria-hidden="true"></canvas></div>
   <h1>느헤미야 성벽 쌓기<span>시즌 2</span></h1>
-  <div class="acts"><button class="main" id="toSolo">시작하기</button></div>
-  <div class="links"><button class="plain" id="toHow">놀이 방법</button><button class="plain" id="mute"></button></div>
+  <div class="acts"><a class="main" href="playground.html?game=nehemiah2">둘이 겨루기</a><button class="soft" id="toSolo">혼자 하기</button></div>
+  <div class="links"><a class="plain" href="playground.html?game=nehemiah2#rank">순위</a><button class="plain" id="toHow">놀이 방법</button><button class="plain" id="mute"></button></div>
 </div></div>
 
 <div class="screen" id="solo" hidden><div class="col">
@@ -32,6 +32,11 @@
   <p style="margin:12px 0 8px">줄을 채우면 성벽이 한 단 올라가고 말씀이 열립니다. 스무 단을 먼저 쌓거나, 상대의 돌이 맨 위까지 차면 이깁니다.</p>
   <p style="margin-bottom:18px">지운 줄은 상대에게 방해 줄이 되어 갑니다. 한 줄은 하나, 두 줄은 둘, 세 줄은 넷, 네 줄은 여섯입니다. 잇달아 지우면 하나씩 더 갑니다.</p>
   <label style="margin:0 0 8px">그림이 있는 돌을 지우면 얻는 아이템</label><ul class="list" id="inv"></ul>
+</div></div>
+
+<div class="screen" id="wait" hidden><div class="col" style="justify-content:center;text-align:center">
+  <h2 id="waith" style="font-size:28px"></h2><p id="waitmsg" role="status" style="color:var(--sub);margin:10px 0 28px"></p>
+  <button class="soft" data-home>그만두기</button>
 </div></div>
 
 <div class="screen" id="game" hidden>
@@ -49,10 +54,18 @@
   <div id="keys">방향키로 옮기고 위 화살표로 돌립니다. 스페이스는 바로 내리기, 숫자 1 2 3은 아이템입니다.</div>
 </div>
 
+<div class="screen" id="watch" hidden>
+  <div id="bar" style="max-width:560px"><span id="wwhere"></span><div><button id="sit" style="color:var(--ink);font-weight:600" hidden>참여하기</button><button class="plain" data-home>나가기</button></div></div>
+  <div id="duo"><div><b id="wn1"></b><small id="wl1"></small><canvas id="w1"></canvas></div><div><b id="wn2"></b><small id="wl2"></small><canvas id="w2"></canvas></div></div>
+  <div id="wsay" role="status"></div>
+  <div id="talk"><div id="log" aria-live="polite"></div><p class="err" id="merr" role="alert"></p>
+    <form id="say2"><input id="msg" maxlength="40" autocomplete="off" placeholder="응원 한마디" aria-label="채팅"><button>보내기</button></form></div>
+</div>
+
 <div class="screen" id="end" hidden><canvas id="ec"></canvas><div><h2 id="eday"></h2><p>성벽 역사가 오십이 일 만인 엘룰월 이십오일에 끝나매 (느헤미야 6:15)</p><button class="main" data-home>처음으로</button></div></div>
 <script src="js/config.js?v=20261211jwt1"></script>
-<script src="js/play-room.js?v=20270102nb1"></script>
+<script src="js/play-room.js?v=20270103pg1"></script>
 <script src="js/nehemiah2-rules.js?v=20270102nb1"></script>
-<script src="js/nehemiah2.js?v=20270103nb2"></script>
+<script src="js/nehemiah2.js?v=20270103pg1"></script>
 </body>
 </html>

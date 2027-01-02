@@ -21,6 +21,7 @@
   const GAMES = window.WPC_GAMES = [
     { href: "ss-game.html", label: "말씀 게임", note: "다섯 미션 깨고 달란트 받기", img: "images/ssgame/p_noah.webp", color: "#9AD6F5" },
     { href: "nehemiah2.html", label: "느헤미야 성벽 쌓기 시즌 2", note: "돌을 맞춰 성벽을 쌓고 산발랏 이기기", img: "images/ssgame/neh_cheer.webp", color: "#E9D2A6" },
+    { href: "playground.html", label: "함께 하는 놀이터", note: "방을 열고 만나서 겨루기", img: "images/ssgame/boy_cheer.webp", color: "#CFE3C4" },   // 늘 맨 끝. 새 게임은 이 위에
   ];
   const NAV = [
     { href: "dashboard.html", label: "대시보드", memberOnly: true },

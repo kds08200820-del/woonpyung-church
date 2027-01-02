@@ -30,5 +30,6 @@ for(let lv=0;lv<3;lv++)console.log(LEVELS[lv],FOES.map((f,i)=>{let w=0,T=0;const
 // 게임 목록: 말씀 게임은 첫째 그대로, 시즌 2가 둘째
 const lay = fs.readFileSync(path.join(repo, 'js/layout.js'), 'utf8'), list = [...lay.match(/WPC_GAMES = \[([\s\S]*?)\];/)[1].matchAll(/href: "([^"]+)"/g)].map((m) => m[1]);
 a.deepEqual(list.slice(0, 2), ['ss-game.html', 'nehemiah2.html']);
-for (const m of fs.readFileSync(path.join(repo, 'nehemiah2.html'), 'utf8').matchAll(/(?:src|href)="((?:js|css|images)\/[^"?]+)/g)) a(fs.existsSync(path.join(repo, m[1])), m[1]);
+a.equal(list.at(-1), 'playground.html');
+for (const page of ['nehemiah2.html', 'playground.html']) for (const m of fs.readFileSync(path.join(repo, page), 'utf8').matchAll(/(?:src|href)="((?:js|css|images)\/[^"?]+)/g)) a(fs.existsSync(path.join(repo, m[1])), m[1]);
 log('규칙과 목록 통과');

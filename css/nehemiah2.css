@@ -86,4 +86,4 @@ label{font-size:14px;color:var(--sub);display:block;margin-top:14px}
 #end h2{font-size:30px;letter-spacing:-.02em}#end p{color:var(--sub);margin:6px auto 16px;max-width:340px}#end button{max-width:320px}
 /* 홈페이지에서 */
 #out{position:absolute;top:8px;left:16px;min-height:44px;line-height:44px;padding:0 8px;text-decoration:none}
-a.soft{display:block;line-height:54px;text-decoration:none;color:inherit}
+a.soft,a.main{display:block;text-align:center;line-height:54px;text-decoration:none}a.soft{color:inherit}.links a{line-height:44px;text-decoration:none}

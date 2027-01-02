@@ -1,6 +1,6 @@
-/* nehemiah2.js — 느헤미야 성벽 쌓기 시즌 2: 화면 · 조작 · 혼자 하기 (2027-01-02 담임목사 지시)
- * 게셈 → 도비야 → 산발랏을 차례로 이기면 52일 성벽 완성(느 6:15). 깬 곳은 이 기기에만 남는다. 콘솔: [nehemiah2.js] v20270103nb2 */
-console.log('[nehemiah2.js] v20270103nb2');
+/* nehemiah2.js — 느헤미야 성벽 쌓기 시즌 2: 화면 · 조작 · 혼자 하기 · 둘이 겨루기 (2027-01-02 담임목사 지시)
+ * 게셈 → 도비야 → 산발랏을 차례로 이기면 52일 성벽 완성(느 6:15). 깬 곳은 이 기기에만 남는다. 콘솔: [nehemiah2.js] v20270103pg1 */
+console.log('[nehemiah2.js] v20270103pg1');
 {
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const PIC={stone:'images/ssgame/b013.webp',neh:'images/ssgame/neh.webp',cheer:'images/ssgame/neh_cheer.webp',bg:'images/ssgame/bg_wall.webp'};
@@ -52,7 +52,7 @@ function nextUp(c,list,s,w){const h=s*2.5,x=fit(c,w,Math.round(h*list.length));x
   list.forEach((k,n)=>{const cs=[];SHAPES[k].forEach((r,i)=>r.forEach((v,j)=>v&&cs.push([j,i])));const lo=Math.min(...cs.map(p=>p[1]));cs.forEach(([j,i])=>stone(x,j*s,n*h+(i-lo)*s,s,String(k+1)))})}
 
 /* ---------- 화면 ---------- */
-const SCREENS=['gate','home','solo','how','game','end'];let screen='gate',deep=false,quietBack=false;
+const SCREENS=['gate','home','solo','how','wait','game','watch','end'];let screen='gate',deep=false,quietBack=false;
 // 휴대폰의 뒤로 가기는 첫 화면으로 한 단계만 돌아간다
 function show(id){screen=id;for(const s of SCREENS)$(s).hidden=s!==id;
   if(id!=='home'&&!deep){deep=true;history.pushState({neh2:1},'')}else if(id==='home'&&deep){deep=false;quietBack=true;history.back()}}
@@ -95,21 +95,21 @@ function useItem(i){if(!live())return;const t=M.me.use(i);if(t==null)return;
 function hurt(t,who){if(M.phase!=='play')return;const ok=M.me.suffer(t);toast(ok?who+': '+ITEMS[t][0]:'방패로 막았습니다');snd(t===3?'horn':'hit')}
 function finish(result,why=''){if(!M||M.phase==='end')return;M.phase='end';M.result=result;M.shown='';snd(result==='win'?'win':'lose');drawVerse();if(M.net)M.net.settle(result);ending(why)}
 function ending(why=''){
-  const win=M.result==='win',home=['처음으로',goHome];
+  const win=M.result==='win',home=[M.net?'놀이터로':'처음으로',goHome];
   if(!M.net){
     const i=M.foe,lv=M.lv,f=FOES[i];
     if(win){const c=store.get('clear',[0,0,0]);if(c[lv]<i+1){c[lv]=i+1;store.set('clear',c)}if(i===2){setTimeout(finale,1100);return say('산발랏을 이겼습니다','',[],{pic:PIC.cheer})}
       return say(f.n+eul(f.n)+' 이겼습니다','다음은 '+FOES[i+1].n+(i===1?', 끝판왕입니다':'입니다'),[['다음 판',()=>begin({foe:i+1,lv,seed:seed()})],home],{pic:PIC.cheer})}
     return say('성벽이 무너졌습니다','느헤미야는 다시 쌓았습니다',[['다시 하기',()=>begin({foe:i,lv,seed:seed()})],home])}
   const t={win:'이겼습니다',lose:'졌습니다',draw:'비겼습니다'}[M.result],o=win?{pic:PIC.cheer}:{};
-  if(M.gone)return say(t,why||'상대가 나갔습니다',[...(M.net.role==='host'?[['새 상대 기다리기',()=>M.net.reopen()]]:[]),home],o);
+  if(M.gone)return say(t,why||'상대가 나갔습니다',[...(M.net.role==='host'&&!M.shut?[['새 상대 기다리기',()=>M.net.reopen()]]:[]),home],o);
   say(t,why,[['한 판 더',q=>{q.textContent='상대를 기다리는 중';q.disabled=true;M.net.again()}],home],o)}
 const eul=n=>(n.charCodeAt(n.length-1)-44032)%28?'을':'를';
 function freeze(){if(document.hidden)return'멈춤';if(M.net&&M.net.away())return M.net.online()?'상대를 기다립니다':'연결이 끊겼습니다';return''}
 let last=0;
 function frame(t){
   requestAnimationFrame(frame);const dt=Math.min(100,t-last||0);last=t;
-  if(screen==='home')return demo(dt);if(screen==='end')return drawEnd(dt);
+  if(screen==='home')return demo(dt);if(screen==='watch')return N.drawWatch();if(screen==='end')return drawEnd(dt);
   if(screen!=='game'||!M)return;
   const g=M.me;
   if(M.phase!=='end'){
@@ -184,10 +184,66 @@ function solo(){const c=store.get('clear',[0,0,0]);seg('lv',LEVELS,lv,i=>{lv=i;s
 $('toSolo').onclick=solo;
 ITEMS.forEach((t,i)=>{const li=el('li'),d=el('div');d.append(el('b',t[0]),el('small',t[1]));li.append(svg(i),d);$('inv').append(li)});$('toHow').onclick=()=>show('how');
 
+/* ---------- 둘이 겨루기 ----------
+   방은 놀이터(playground.html)에서 열고, 여기서는 js/play-room.js 가 이어 준 room 으로 상태만 주고받는다.
+   각자 자기 상태 전체(판, 지금까지 보낸 줄의 합, 쓴 방해 아이템)를 알리므로 소식이 몇 번 빠져도 공격이 사라지거나 겹치지 않는다. */
+const GRACE=30000;let N=null;
+const int=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max?v:0,okBoard=s=>s&&typeof s.b==='string'&&s.b.length===SIZE&&CELLS.test(s.b);
+class Duel{
+  constructor(room){Object.assign(this,{room,role:room.role,items:room.opt===0,foe:room.role==='host'?'guest':'host',thrown:0,goneAt:0,hidden:new Set(),P:{g:0,b:'',atk:0,ln:0,th:[],dead:0,done:0,won:0,res:'',want:0}});
+    room.onSeats(()=>this.seats()).onState((w,s)=>this.state(w,s)).onRound((n,sd)=>this.round(n,sd)).onSay(m=>this.heard(m)).onClosed(w=>this.closed(w))}
+  enter(){
+    if(this.role==='watch'){show('watch');$('wwhere').textContent=this.items?'아이템전 구경':'실력전 구경';return this.seats()}
+    // 겨루다 새로고침하면 쌓던 성벽이 없어지므로 그 판은 진 것으로 한다
+    if(this.room.round&&!this.room.over){const r=this.room.round;Object.assign(this.P,{g:r,dead:r,res:'lose',want:r+1});this.room.done(r,'lose');this.put({},true)}
+    this.waiting();this.seats()}
+  waiting(){M=null;say('');show('wait');$('waith').textContent=this.role==='host'?'방을 열었습니다':'들어왔습니다';$('waitmsg').textContent=this.role==='host'?'누군가 놀이터에서 참여를 누르면 바로 시작합니다':'곧 시작합니다'}
+  put(p,now){Object.assign(this.P,p);this.room.send(this.P,now)}
+  oppName(){return this.room.names[this.foe]||'상대'}
+  online(){return this.room.online()}
+  away(){const a=this.room.away(this.foe);if(!a)this.goneAt=0;else if(!this.goneAt)this.goneAt=Date.now();return a}
+  watchdog(){if(!document.hidden&&this.goneAt&&this.online()&&Date.now()-this.goneAt>GRACE){M.gone=true;finish('win','상대가 돌아오지 않았습니다')}}
+  start(){if(this.asking||this.role!=='host')return;this.asking=true;this.room.start().catch(()=>{}).then(()=>{this.asking=false})}
+  foeSid(){return this.room.seats.find(s=>s.role===this.foe)?.sid}
+  seats(){
+    if(this.role==='watch'){$('sit').hidden=!!this.room.names.guest;return}
+    const sid=this.foeSid();
+    if(M&&M.net&&M.sid!==sid&&!M.gone){M.gone=true;if(M.phase==='end')ending();else finish('win','상대가 나갔습니다')}
+    if(!M&&sid&&!this.room.away(this.foe))this.start()}
+  round(n,sd){if(this.role==='watch')return;this.thrown=0;this.goneAt=0;this.P={g:n,b:'',atk:0,ln:0,th:[],dead:0,done:0,won:0,res:'',want:0};begin({net:this,round:n,seed:sd,items:this.items,sid:this.foeSid()});this.put({},true)}
+  state(w,s){
+    if(this.role==='watch')return;
+    if(!M)return this.seats();
+    if(s.g!==M.round)return;
+    if(okBoard(s))M.view=s.b;
+    const a=int(s.atk,1e4);if(a>M.taken){if(M.phase!=='end')M.me.receive(Math.min(a-M.taken,40));M.taken=a}
+    if(Array.isArray(s.th))for(const h of s.th.slice(-8)){const n=int(h?.[0],1e4),k=int(h?.[1],5);if(n>this.thrown){this.thrown=n;if(k>=3)hurt(k,this.oppName())}}
+    if(M.phase!=='end'){if(s.done===M.round)finish('lose','상대가 성벽을 먼저 완성했습니다');else if(s.dead===M.round)finish('win');else if(s.won===M.round)finish('lose','자리를 오래 비웠습니다')}
+    else if(M.result!=='draw'&&((s.dead===M.round&&this.P.dead===M.round)||(s.done===M.round&&this.P.done===M.round))){M.result='draw';this.put({res:'draw'},true);ending()}
+    if(s.want===M.round+1&&this.P.want===M.round+1)this.start()}
+  throw(t){const n=(this.P.th.at(-1)?.[0]||0)+1;this.put({th:[...this.P.th,[n,t]].slice(-8)},true);toast(used(t))}
+  push(g){if(g.over)return;const b=g.cells();if(b!==this.P.b||g.sent!==this.P.atk||g.lines!==this.P.ln)this.put({b,atk:g.sent,ln:g.lines})}
+  settle(res){const g=M.me,r=M.round,m=M,p={res,b:g.cells(),ln:g.lines,atk:g.sent};if(g.dead)p.dead=r;if(g.done)p.done=r;if(res==='win')p.won=r;this.put(p,true);
+    setTimeout(()=>this.room.done(r,m.result),res==='win'?300:1500)} // 진 쪽은 잠깐 기다려 비긴 것인지 본다
+  again(){this.put({want:M.round+1},true);const s=this.room.last[this.foe];if(s&&s.want===M.round+1)this.start()}
+  reopen(){this.waiting();this.seats()}
+  closed(why){if(M&&M.net){if(!M.gone){M.gone=true;M.shut=true;if(M.phase==='end')ending(why);else finish('win','상대가 나갔습니다')}return}
+    if(screen==='watch'){$('wsay').textContent=why;this.over=true;return}show('wait');$('waith').textContent=why;$('waitmsg').textContent=''}
+  drawWatch(){
+    const L=this.room.last,a=L.host,b=L.guest,n=this.room.names,empty=!n.guest,wide=innerWidth>=560,s=Math.floor(Math.min((Math.min(innerWidth,620)-46)/(2*W),(innerHeight*(wide?.58:.5)-60)/H));
+    const one=(p,nm,i)=>{$('wn'+i).textContent=nm||'빈자리';$('wn'+i).style.width=s*W+'px';$('wl'+i).textContent='성벽 '+int(p?.ln,99)+'단';board($('w'+i),s,okBoard(p)?p.b:EMPTY)};
+    one(a,n.host,1);one(empty?null:b,n.guest,2);if(this.over)return;
+    $('wsay').textContent=empty?'새 상대를 기다리고 있습니다':a?.res==='draw'||b?.res==='draw'?'비겼습니다':a?.res==='win'||b?.res==='lose'?n.host+' 승리':b?.res==='win'||a?.res==='lose'?n.guest+' 승리':''}
+  heard(m){if(this.hidden.has(m.sid))return;if(screen==='watch')this.line(m);else if(screen==='game'&&M&&m.sid!==this.room.sid)toast(m.name+': '+m.text)}
+  line(m){const L=$('log'),p=el('p'),b=el('button',m.name);p.dataset.p=m.sid;if(m.sid===this.room.sid)b.disabled=true;else{b.title='이 사람 글 가리기';b.onclick=()=>{this.hidden.add(m.sid);L.querySelectorAll('p').forEach(q=>q.dataset.p===m.sid&&q.remove())}}p.append(b,m.text);L.append(p);while(L.children.length>80)L.firstChild.remove();L.scrollTop=L.scrollHeight}
+}
+$('sit').onclick=()=>{$('sit').disabled=true;N.room.sit().catch(e=>{$('sit').disabled=false;$('merr').textContent=e.message})};
+$('say2').onsubmit=async e=>{e.preventDefault();const t=$('msg').value.trim();if(!t||!N)return;$('msg').value='';const bad=await N.room.say(t);$('merr').textContent=bad;if(bad&&!$('msg').value)$('msg').value=t};
+
 document.addEventListener('visibilitychange',()=>{held=null});
-function goHome(){M=null;E=null;say('');show('home')}
+function goHome(){if(N){const n=N;N=null;M=null;screen='gate';n.room.leave().then(()=>location.replace('playground.html'));return}M=null;E=null;say('');show('home')}
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=goHome);
 
 /* ---------- 들어오기: 정회원만 ---------- */
-PlayRoom.gate().then(()=>{show('home');requestAnimationFrame(frame)},e=>{$('gateh').textContent=e.title;$('gatep').textContent=e.message;$('gatea').hidden=false});
+PlayRoom.gate().then(()=>PlayRoom.arrive('nehemiah2')).then(r=>{if(r){N=new Duel(r);N.enter()}else show('home');requestAnimationFrame(frame)},e=>{$('gateh').textContent=e.title;$('gatep').textContent=e.message;if(e.room){$('gatea').href='playground.html';$('gatea').textContent='놀이터로'}$('gatea').hidden=false});
 }

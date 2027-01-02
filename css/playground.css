@@ -1,0 +1,23 @@
+/* 놀이터 — playground.html 에서만 쓴다 (2027-01-03) */
+:root{color-scheme:light;--ink:#1d1d1f;--sub:#6e6e73;--hot:#c8431f;--well:#f5f5f7;--line:#e3e3e6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:520px;margin:0 auto;padding:8px 24px 64px}
+h1,h2,p,ul,ol{margin:0;padding:0;list-style:none}
+h1{font-size:40px;line-height:1.2;letter-spacing:-.03em;margin:12px 0 20px}
+h2{font-size:22px;letter-spacing:-.02em;margin-bottom:10px}
+section{margin-top:40px}
+#out{display:inline-block;min-height:44px;line-height:44px;color:var(--sub);text-decoration:none}
+button{font:inherit;color:inherit;border:0;background:var(--well);border-radius:12px;min-height:44px;padding:0 16px;font-weight:600;cursor:pointer;touch-action:manipulation;flex:none}
+button:active{opacity:.6}button:disabled{opacity:.35}button.main{background:var(--ink);color:#fff}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+ul,ol{border-top:1px solid var(--line)}ul:empty,ol:empty{display:none}
+li{display:flex;align-items:center;gap:10px;min-height:76px;padding:12px 0;border-bottom:1px solid var(--line)}
+li div{flex:1}li b{display:block;line-height:1.35}li small{display:block;font-size:14px;color:var(--sub);line-height:1.45}
+#games li{flex-wrap:wrap}#games img{width:56px;height:56px;object-fit:contain;flex:none}#games span{display:flex;gap:8px;width:100%}#games span button{flex:1}
+ol li{min-height:60px;padding:8px 0}ol i{font-style:normal;font-size:20px;font-weight:600;width:34px;text-align:center;flex:none}ol u{text-decoration:none;font-weight:600}ol .me{color:var(--hot)}
+.seg{display:flex;background:var(--well);border-radius:12px;padding:3px;overflow-x:auto;margin-bottom:12px}
+.seg button{flex:1 0 auto;border-radius:10px;min-height:42px;color:var(--sub);font-weight:400;background:none}.seg [aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
+#msg,#none,#rknote{color:var(--sub);font-size:15px}#msg.err{color:var(--hot)}#rknote{margin-top:12px}
+select{font:inherit;color:inherit;border:0;background:var(--well);border-radius:12px;min-height:44px;padding:0 12px;flex:1}
+#purse{font-weight:600}
