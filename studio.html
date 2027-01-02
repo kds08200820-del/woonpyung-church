@@ -1327,10 +1327,18 @@ function dawnTimes(text,resting){
  }
  return L.join('\n')
 }
-function putDawnTimes(d){
- const b=d&&doc.pages.flat().find(x=>(x.role||x.key)==='info');if(!b||b.pic)return false
- const t=dawnTimes(b.text,!!d.mode);if(t===b.text)return false
- b.text=t;keepWords(b);return true
+// 2027년부터 주일학교 시간과 장소 (2027-01-02 목사님). 지난 주보에서 이어받은 옛 세 줄이 그대로일 때만 새 세 줄로 바꾼다 — 그 뒤에 손으로 고친 것은 건드리지 않는다
+const SCHOOL={from:'2027-01-03',
+ old:['Ⅰ　오전 11시 교육관 2층　Bible study','Ⅱ　오후 1시 본당　Worship','중등부　오후 1시 교육관 2층　Bible study'],
+ now:['유초등부　오전 11시 교육관 2층　Bible study','중등부　오후 1시 교육관 1층　Bible study','고등부　오후 1시 교육관 2층　Bible study']}
+const schoolTimes=(text,date)=>date>=SCHOOL.from?text.replace(SCHOOL.old.join('\n'),SCHOOL.now.join('\n')):text
+const infoNow=(text,d,date)=>schoolTimes(d?dawnTimes(text,!!d.mode):text,date)
+// 예배 및 교육 안내 칸을 지금 시간으로 맞추고, 바꾼 것의 이름을 돌려준다
+function putInfoTimes(d,date){
+ const b=doc.pages.flat().find(x=>(x.role||x.key)==='info');if(!b||b.pic)return ''
+ const s=schoolTimes(b.text,date),t=infoNow(b.text,d,date);if(t===b.text)return ''
+ const said=[s!==b.text?'주일학교 시간과 장소':'',t!==s?'새벽기도회 시간(「'+(d.mode?'자율':'5:00')+'」)':''].filter(Boolean).join(', ')
+ b.text=t;keepWords(b);return said
 }
 // 예배 순서에서 이름만 있고 내용이 빈 줄을 새 자료로 채운 글 (2027-01-02 — 저장한 뒤 설교 매니저에 곡을 넣었는데 주보에는 비어 있던 일)
 function fillOrderBlanks(cur,src,only){
@@ -1403,8 +1411,8 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
   try{
    const r=await read(date);if(doc!==mine||id!==seq)return
    serviceRows=r.rows;specialSet=r.special||null;dawnPanel(r.dawn)
-   // 새벽기도회 시간은 저장본을 열 때도 지금 기간에 맞춘다
-   if(r.dawn){const was=JSON.stringify(doc);closeWord();if(putDawnTimes(r.dawn)){const now=doc;doc=JSON.parse(was);remember();doc=now;render();status.textContent=said+' · 새벽기도회 시간을 「'+(r.dawn.mode?'자율':'5:00')+'」로 맞췄습니다'}}
+   // 새벽기도회와 주일학교 시간은 저장본을 열 때도 지금 것으로 맞춘다
+   {closeWord();const was=JSON.stringify(doc),did=putInfoTimes(r.dawn,date);if(did){const now=doc;doc=JSON.parse(was);remember();doc=now;render();status.textContent=said+' · '+did+'을 지금 것으로 맞췄습니다'}}
    const newer=doc.special===date&&specialSet?.orders?.[specialSet.week]?.at>doc.specialAt&&!writing
    if(newer){remember();const moved=takeSpecial();render();if(moved)status.textContent=said+' · '+moved}
    if(doc.special===date&&specialSet?.week)doc.specialBase??=specialState(specialBox(specialSet.week))
@@ -1426,7 +1434,7 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
  function putDawn(old,now){
   const texts=[old,now].flatMap(d=>Object.values(d.texts)),b=doc.pages.flat().find(x=>x.role==='dawn')
   if(b&&!b.pic){const gone=new Set(texts.flatMap(t=>t.lines));b.text=[...now.lines,...b.text.split('\n').filter(l=>l.trim()&&!gone.has(l))].join('\n');keepWords(b)}
-  putDawnTimes(now)
+  putInfoTimes(now,$('date').value)
   const n=doc.pages[0].find(x=>x.role==='news');if(!n||n.pic)return
   const bare=l=>l.replace(/^\d+　/,''),was=new Set(texts.map(t=>t.news).filter(Boolean)),L=n.text.split('\n').filter(l=>l.trim()),at=L.findIndex(l=>was.has(bare(l)))
   if(at>=0)L.splice(at,1,...(now.news?['00　'+now.news]:[]))
@@ -1494,7 +1502,7 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
    else if(!week&&moved&&isSpecial(bk))bookMode(bk,'믿음과 책')
    const took=week?takeSpecial():''
    doc.date=date
-   putDawnTimes(result.dawn)
+   putInfoTimes(result.dawn,date)
    // 이번에 받은 자료를 적어 둔다 — 저장한 뒤 다시 자동생성할 때 무엇이 바뀌었는지 견준다
    if(moved||!doc.auto)doc.auto={v:2}
    for(const b of doc.pages.flat()){const k=b.role||b.key;if(src[k]&&!b.pic&&(b.text===src[k]||k==='offering'&&orderedGifts(b.text)===src[k]||fillAll))doc.auto[k]=src[k]}
@@ -1509,13 +1517,13 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
  function sources(result,values,count){
   const st=result.status||'',ok=!/설교 조회 실패/.test(st),news=result.news?.lines||[]
   return {order:ok&&count?values.order:'',wed:ok?values.wed:'',dawn:ok&&result.dawn?values.dawn:'',offering:orderedGifts(values.offering||''),service:values.service||'',
-   news:/식탁교제 날짜 조회 실패/.test(st)?'':news.map((t,i)=>nn(i+1)+'　'+t).join('\n'),info:result.dawn?dawnTimes(result.info||'',!!result.dawn.mode):result.info||'',team:result.directory?.team||'',partners:result.directory?.partners||''}
+   news:/식탁교제 날짜 조회 실패/.test(st)?'':news.map((t,i)=>nn(i+1)+'　'+t).join('\n'),info:infoNow(result.info||'',result.dawn,$('date').value),team:result.directory?.team||'',partners:result.directory?.partners||''}
  }
  function continueSaved(date,result,src,wedNote){
   const put=[],mine=[],differ=[],live=b=>Object.values(b.words||{}).filter(w=>w.date===date).length
   doc.auto=doc.auto||{}
-  if(putDawnTimes(result.dawn))put.push('새벽기도회 시간')
-  if(result.dawn&&doc.auto.info)doc.auto.info=dawnTimes(doc.auto.info,!!result.dawn.mode)
+  const timed=putInfoTimes(result.dawn,date);if(timed)put.push(timed)
+  if(doc.auto.info)doc.auto.info=infoNow(doc.auto.info,result.dawn,date)
   for(const k of Object.keys(ROLE_NAMES)){
    const b=doc.pages.flat().find(x=>(x.role||x.key)===k);if(!b||b.pic)continue
    if(k==='offering'){   // 주일헌금은 주보에 싣지 않는다 (2027-01-02 목사님)

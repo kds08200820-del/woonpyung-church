@@ -6,7 +6,7 @@ let pass = 0, fail = 0;
 const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('FAIL', n, JSON.stringify(x)); } };
 const cut = (a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)));
 const order = s.match(/^const giftOrder=.*$/m)[0];
-const { merge, times } = new Function(order + '\n' + cut('function orderedGifts(', '\nfunction orderBulletinGifts') + '\n' + cut('function splitItems(', '\n// 주중 모임 표') + '\n' + cut('function dawnTimes(', '\nfunction putDawnTimes') + '\nreturn {merge:mergeItems,times:dawnTimes}')();
+const { merge, times } = new Function(order + '\n' + cut('function orderedGifts(', '\nfunction orderBulletinGifts') + '\n' + cut('function splitItems(', '\n// 주중 모임 표') + '\n' + cut('function dawnTimes(', '\n// 2027년부터 주일학교') + '\nreturn {merge:mergeItems,times:dawnTimes}')();
 
 const was = '십일조 (2명)\n가 나\n감사헌금 (1명)\n다', now = '십일조 (3명)\n가 나 라\n감사헌금 (1명)\n다\n선교헌금 (1명)\n마';
 ok('고치지 않은 칸은 새 자료로', merge('offering', was, was, now).text === now);
@@ -32,5 +32,8 @@ ok('지난 주에 쓴 글 · 지운 글 · 빈 칸은 빈 칸', blank(w('2026-12
 const fill = new Function(order + '\n' + cut('function orderedGifts(', '\nfunction orderBulletinGifts') + '\n' + cut('function splitItems(', '\nfunction mergeItems') + '\n' + cut('function fillOrderBlanks(', '\nconst ROLE_NAMES') + '\nreturn fillOrderBlanks')();
 const got = fill('제목\n \n01　송영\n02　찬송　손찬송\n03　목회 기도\n04　찬송', '제목\n \n01　송영　1장\n02　찬송　90장\n03　목회 기도\n04　찬송　53장');
 ok('빈 곡 이름만 채움', got.endsWith('01　송영　1장\n02　찬송　손찬송\n03　목회 기도\n04　찬송　53장'), got);
+const school = new Function(cut('const SCHOOL=', '\nconst infoNow') + '\nreturn [SCHOOL,schoolTimes]')(), olds = (x) => '주일학교 · SUNDAY SCHOOL\n' + x.join('\n') + '\n주중 모임 · WEEKDAYS';
+ok('주일학교: 2027-01-03 주보부터 새 시간', school[1](olds(school[0].old), '2027-01-03') === olds(school[0].now) && school[1](olds(school[0].old), '2026-12-27') === olds(school[0].old));
+ok('주일학교: 새 시간을 손으로 고친 것은 그대로', school[1](olds(['유초등부　오전 10시']), '2027-01-10') === olds(['유초등부　오전 10시']));
 console.log(`통과 ${pass} · 실패 ${fail}`);
 process.exit(fail ? 1 : 0);
