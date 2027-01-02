@@ -1,0 +1,23 @@
+// 설교 매니저를 저장하면 반영된 주보가 따라가는지 (js/affairs.js syncPublishedOrder, 2027-01-02). 가짜 자료만
+import fs from 'fs';
+const root = process.argv[2] || '.', s = fs.readFileSync(root + '/js/affairs.js', 'utf8').replace(/\r\n/g, '\n');
+const a = s.indexOf('  async function syncPublishedOrder('), code = s.slice(a, s.indexOf('  function bulletinSpecialAt(', a));
+let bad = 0; const ok = (n, c, x) => { console.log((c ? 'ok  ' : 'FAIL ') + n, c ? '' : JSON.stringify(x)); if (!c) bad++; };
+let row, rows, patch, race = false;
+const api = async (m, p, b) => { if (m === 'GET') return row ? [row] : []; patch = { p, b }; return race ? [] : [{}]; };
+const sync = new Function('api', 'readBulletinSermons', 'today', code + 'return syncPublishedOrder')(api, async () => ({ rows }), () => '2027-01-02');
+const D = '2027-01-03', S = (order, x) => { patch = null; rows = [{ service: '매일 QT', date: D, order: [] }, { service: '주일 낮 예배', date: D, title: '제목', scripture: '시편 1편', preacher: '목사', order, ...x }]; };
+const B = (x) => ({ id: 'b', updated_at: '2027-01-02T11:06:42.989+00:00', title: '제목', scripture: '시편 1편', preacher: '목사', data: { studio: true, offering: { 감사: '가' }, notices: '광고', order: [{ name: '경배와 찬양', detail: '옛 곡' }, { name: '찬송', detail: '1장' }, { name: '성가대 찬양', detail: '곡' }, { name: '말씀강해', detail: '제목' }, { name: '찬송', detail: '2장' }], ...x } });
+row = B(); S(['경배와 찬양　새 곡', '찬송　1장', '성가대 찬양', '말씀강해　제목', '찬송　3장']);
+let r = await sync(D), o = patch.b.data.order.map((x) => x.detail).join();
+ok('바뀐 곡만 따라간다(같은 이름은 차례로)', o === '새 곡,1장,곡,제목,3장' && r.join() === '경배와 찬양,찬송', [o, r]);
+ok('비어 있는 칸은 주보 글을 지킨다 · 다른 칸은 그대로', patch.b.data.offering.감사 === '가' && patch.b.data.notices === '광고');
+ok('그사이 새로 반영한 것을 덮지 않게 시각을 견준다', patch.p.includes('updated_at=eq.2027-01-02T11%3A06%3A42.989%2B00%3A00'), patch.p);
+race = true; ok('이미 달라졌으면 바꿨다고 하지 않는다', (await sync(D)).length === 0); race = false;
+S(['경배와 찬양　옛 곡', '찬송　1장', '성가대 찬양　곡', '말씀강해　제목', '찬송　2장']); ok('같으면 쓰지 않는다', (await sync(D)).length === 0 && !patch);
+S(['경배와 찬양　옛 곡', '찬송　1장', '말씀강해　새 제목'], { title: '새 제목' }); r = await sync(D); ok('제목과 순서', patch.b.title === '새 제목' && patch.b.data.order.length === 3 && r.includes('설교 제목') && r.includes('순서'), r);
+S(['찬송　9장']); ok('덜 짠 순서는 쓰지 않는다', (await sync(D)).length === 0 && !patch);
+S(['말씀　제목']); row = B({ studio: false }); ok('편집실에서 반영하지 않은 주보는 그대로', (await sync(D)).length === 0 && !patch);
+row = B(); ok('지난 주보는 그대로', (await sync('2026-12-27')).length === 0 && !patch);
+row = null; ok('반영 전이면 아무것도 안 한다', (await sync(D)).length === 0 && !patch);
+process.exit(bad ? 1 : 0);

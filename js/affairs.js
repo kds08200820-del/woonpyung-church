@@ -7499,7 +7499,12 @@ console.log('[affairs.js] v20270102bowl1');
       // 수동 저장(save)과 자동 저장(quietSave)이 동시에 나가면 새 설교가 두 번 POST 되어 중복 레코드가 생겼다.
       // → 모든 저장 요청은 persist() 하나를 거쳐 직렬로 나간다(앞 요청이 끝나 rec.id 가 정해진 뒤 다음 요청은 PATCH).
       // dirty: 마지막 저장 이후 수정 여부(자동저장·닫기 확인용). editSeq: 요청 도중 또 고쳤는지 판별용 일련번호.
-      var dirty = false, editSeq = 0, persistP = null;
+      var dirty = false, editSeq = 0, persistP = null, pubKey = '', pubP = Promise.resolve();
+      function seNote(t, bad) {   // 저장 알림 아래 한 줄
+        var m = ov.querySelector('#se_msg'); if (!m || !m.parentNode) return;
+        var n = ov.querySelector('#se_pubnote'); if (!n) { n = document.createElement('div'); n.id = 'se_pubnote'; n.style.cssText = 'flex-basis:100%;text-align:right;font-size:.82rem;margin-top:3px'; m.parentNode.insertBefore(n, m.nextSibling); }
+        n.style.color = bad ? '#A33A2A' : '#555451'; n.textContent = t;
+      }
       ov.addEventListener('input', function () { dirty = true; editSeq++; });
       function persist(data) {
         var seq0 = editSeq;
@@ -7515,6 +7520,16 @@ console.log('[affairs.js] v20270102bowl1');
               var ri = repItemIdx(), rw = repWho(data.sermon_date, ri >= 0 ? order[ri] : null);
               repSync(data.sermon_date, rw.person, data.title || '', data.scripture || '', rw.key)
                 .then(function (ch) { if (ch && document.body.contains(ov)) renderOrder(); });
+            }
+            // 이미 홈페이지에 반영한 그 주일 주보도 설교 매니저를 따라간다 (2027-01-02) — 실패해도 설교 저장은 그대로
+            if (data.service === REP_SVC && data.sermon_date && 'worship_order' in data) {
+              var pk = JSON.stringify([data.sermon_date, data.title, data.scripture, data.preacher, data.worship_order]);
+              if (pk !== pubKey) {
+                pubKey = pk;
+                pubP = pubP.then(function () { return syncPublishedOrder(data.sermon_date); }).then(function (ch) {
+                  if (ch.length) seNote('홈페이지 주보도 맞췄습니다: ' + ch.join(', ') + '. 자료실 PDF는 주보 편집실에서 다시 반영해야 바뀝니다.');
+                }).catch(function (e) { pubKey = ''; console.warn('[affairs] 반영된 주보 맞추기', e); seNote('설교는 저장했지만 홈페이지 주보는 맞추지 못했습니다. 다시 저장해 주세요.', true); });
+              }
             }
             return rows;
           });
@@ -11431,6 +11446,26 @@ console.log('[affairs.js] v20270102bowl1');
     const now=(await api('GET','bulletins_public?select=updated_at&bdate=eq.'+date))?.[0];
     if(!now||Date.parse(now.updated_at)!==Date.parse(at))throw Error('홈페이지에 올라갔는지 확인하지 못했습니다. 다시 눌러 주세요.');
     return '홈페이지에 올렸습니다'+(rec.data.special?.title?' · '+rec.data.special.name+' 포함':'');
+  }
+  // 설교 매니저에서 주일 낮 예배를 저장하면, 이미 홈페이지에 반영한 그 주일 주보의 순서 · 제목 · 본문 · 설교자도 따라간다
+  // (2027-01-02 담임목사: "무조건 설교 매니저를 따라야 합니다"). 편집실에서 반영한 오늘 이후 주보만 — 지난 주보 기록은 그대로 둔다.
+  // 설교 매니저에서 비어 있는 칸은 주보에 있던 글을 지우지 않는다. 돌려주는 값: 바꾼 줄 이름들(없으면 빈 배열)
+  async function syncPublishedOrder(date){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||date<today())return [];
+    const was=(await api('GET','bulletins?select=id,title,scripture,preacher,data,updated_at&published=eq.true&bdate=eq.'+date))?.[0];
+    if(!was?.data?.studio)return [];
+    const r=(await readBulletinSermons(date)).rows.find(x=>x.service==='주일 낮 예배'&&x.date===date);
+    if(!r||!r.order.some(x=>/^(말씀|설교)/.test(x)))return [];   // 아직 다 짜지 않은 순서
+    const keyed=L=>{const n={};return L.map(o=>{const k=String(o.name||'').replace(/\s/g,'');n[k]=(n[k]||0)+1;return [k+'#'+n[k],o]})};
+    const old=new Map(keyed((was.data.order||[]).filter(o=>o&&!o.spacer)));
+    const order=keyed(r.order.map(x=>{const i=x.indexOf('　');return i<0?{name:x,detail:''}:{name:x.slice(0,i),detail:x.slice(i+1).trim()}})).map(([k,o])=>[k,o.detail?o:{...o,detail:old.get(k)?.detail||''}]);
+    const moved=order.filter(([k,o])=>old.get(k)?.detail!==o.detail).map(([,o])=>o.name),head={};
+    for(const k of ['title','scripture','preacher'])if(r[k]&&r[k]!==was[k]){head[k]=r[k];moved.push({title:'설교 제목',scripture:'본문',preacher:'설교자'}[k])}
+    if([...old.keys()].join()!==order.map(x=>x[0]).join())moved.push('순서');
+    if(!moved.length)return [];
+    // 읽은 뒤 편집실에서 새로 반영했으면(updated_at 이 다르면) 덮지 않는다
+    const done=await api('PATCH','bulletins?id=eq.'+was.id+'&updated_at=eq.'+encodeURIComponent(was.updated_at),{...head,data:{...was.data,order:order.map(x=>x[1])},updated_at:new Date().toISOString()},'return=representation');
+    return done?.length?[...new Set(moved)]:[];
   }
   function bulletinSpecialAt(raw,date,rows){   // 이 주에 드는 특별예배와, 고를 수 있는 순서들
     if(!raw||typeof BulletinSpecial==='undefined')return null;
