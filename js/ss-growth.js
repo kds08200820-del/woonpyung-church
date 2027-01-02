@@ -12,9 +12,9 @@
  *     게시 직전에도 서버에서 게시 여부를 다시 확인하고, 확인 자체가 실패하면 게시하지 않는다(안전 우선).
  * 지난 기록: '성장 기록 더 보기'를 누르면 rpc/ss_growth_feed(p_limit,p_offset)로 60건씩 이어 받아온다
  *   (예전에는 최신 60건만 받아 와서, 그보다 오래된 인증 사진은 눌러도 볼 수 없었다 — 2026-09-04)
- * 콘솔: [ss-growth.js] v20261228ms1
+ * 콘솔: [ss-growth.js] v20270102wg1
  */
-console.log('[ss-growth.js] v20261228ms1');
+console.log('[ss-growth.js] v20270102wg1');
 
 (function () {
   var body = document.getElementById('ssGrowthBody');
@@ -26,6 +26,7 @@ console.log('[ss-growth.js] v20261228ms1');
   var STEP = 24;                      // '더 보기' 한 번에 늘려 보여줄 카드 수
   var PAGE = 60;                      // 서버에서 한 번에 받아오는 기록 수
   var rows = [], filterName = '', shownCount = SHOW, mission = null;
+  var game = null;                    // 말씀 게임(정회원에게 열렸거나 관리자일 때만 단추를 보인다)
   var streak = null;                  // 진행 중인 연속 QT 미션(없으면 null)
   var hasMore = true;                 // 서버에 아직 더 지난 기록이 남아 있는지
   var loadingMore = false;            // 이어 불러오는 중(버튼 중복 클릭 방지)
@@ -69,6 +70,15 @@ console.log('[ss-growth.js] v20261228ms1');
         : '주중 언제든 한 번, 대시보드에서 인증샷' + (cnt > 1 ? ' ' + cnt + '장' : '') + '을 올리면 달란트가 지급돼요') + '</div></div>';
   }
   // 연속 QT 미션 안내 — 기간 동안 매일 QT 인증을 올리면 추가 달란트(SQL 20261115_1800)
+  // 말씀 게임 — 정회원에게 열렸을 때(관리자는 열기 전에도) 들어가는 단추 (SQL 20270102_1300_ss_word_game)
+  function gameBanner() {
+    if (!game) return '';
+    return '<a href="ss-game.html" style="display:flex;align-items:center;gap:14px;max-width:620px;box-sizing:border-box;margin:0 auto 16px;padding:10px 16px;border:1px solid #D1D0CD;border-radius:2px;background:#FFF6DC;text-decoration:none;color:#333230;">' +
+      '<img src="images/ssgame/d_cheer.webp?v=1" alt="" style="width:54px;height:54px;object-fit:contain;flex:none;">' +
+      '<span style="flex:1;min-width:0;"><b style="display:block;font-size:1rem;">말씀 게임</b><span style="font-size:.84rem;color:#6C6B68;">' +
+      (game.open ? '게임 다섯 개로 말씀을 배우고 달란트도 받아요' : '아직 관리자에게만 보입니다') + '</span></span>' +
+      '<b style="flex:none;font-size:.9rem;">하러 가기 ›</b></a>';
+  }
   function streakBanner() {
     if (!streak || !streak.start_date || !streak.end_date) return '';
     function md(x) { var d = new Date(x + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + '일월화수목금토'.charAt(d.getDay()) + ')'; }
@@ -293,7 +303,7 @@ console.log('[ss-growth.js] v20261228ms1');
 
   function render() {
     if (!rows.length) {
-      body.innerHTML = missionBanner() + streakBanner() +
+      body.innerHTML = missionBanner() + streakBanner() + gameBanner() +
         '<div style="max-width:560px;margin:0 auto;text-align:center;border:1px dashed #D9D8D5;border-radius:2px;padding:34px 20px;background:#fafbfd;">' +
         '<div style="font-size:2rem;">🌱</div>' +
         '<p style="margin:10px 0 4px;font-weight:700;color:var(--accent,#111111);">아직 올라온 성장 기록이 없어요</p>' +
@@ -309,7 +319,7 @@ console.log('[ss-growth.js] v20261228ms1');
     names.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
     var list = filterName ? rows.filter(function (r) { return r.name === filterName; }) : rows;
     var shown = list.slice(0, shownCount);
-    body.innerHTML = missionBanner() + streakBanner() +
+    body.innerHTML = missionBanner() + streakBanner() + gameBanner() +
       '<p style="text-align:center;color:var(--ink-soft,#898885);font-size:.86rem;margin:0 0 14px;">함께 자라는 어린이 <b style="color:var(--accent,#111111);">' + names.length + '명</b> · 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b>' + (mMs ? ' · 미션 <b>' + mMs + '회</b>' : '') + '</p>' +
       (names.length > 1 ?
         '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:14px;">' +
@@ -400,13 +410,14 @@ console.log('[ss-growth.js] v20261228ms1');
   var retries = 0;
   function load() {
     if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) { body.innerHTML = ''; return; }
-    Promise.all([fetchPage(0), rpc('ss_current_mission'), rpc('ss_qt_streak_current')])
+    Promise.all([fetchPage(0), rpc('ss_current_mission'), rpc('ss_qt_streak_current'), token() ? rpc('ss_game_home') : null])
       .then(function (res) {
         if (denied) { rows = []; body.innerHTML = ''; showSection(false); return; }
         showSection(true);
         // 네트워크가 잠깐 막힌 경우 — 빈 화면으로 확정하지 말고 잠시 뒤 다시 시도
         if (res[0] === null && retries < 2) { retries++; setTimeout(load, 2000 * retries); return; }
         rows = res[0] || []; mission = res[1] || null; streak = res[2] || null;
+        game = res[3] && (res[3].open || res[3].admin) ? res[3] : null;
         shownCount = SHOW;
         hasMore = pagingOk && rows.length >= PAGE;   // 첫 장이 덜 찼으면 그게 전부
         render();

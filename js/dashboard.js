@@ -2,7 +2,7 @@
  * 오늘의 큐티(아멘 체크)·이번주 설교·주보·진행중인 교육·헌금·가계도·QT 진행표
  * 콘솔: [dashboard.js] v20260701da
  */
-console.log('[dashboard.js] v20261228ms1 (나의 봉사 · 재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
+console.log('[dashboard.js] v20270102wg1 (나의 봉사 · 재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
 
 (function () {
   var root = document.getElementById('dashRoot');
@@ -3004,6 +3004,7 @@ console.log('[dashboard.js] v20261228ms1 (나의 봉사 · 재정부장 송금 �
   }
   /* 한 아이의 묶음 — 인증(달력·미션·올리기) → 출석 그래프 → 달란트 그래프 → 상세 보기(인증 목록·출석 숫자·달란트 표·헌금)
    * opts.self: 학생 본인 계정(헌금은 위 '헌금' 카드에 있으므로 뺀다) */
+  var ssGameP = null;   // 말씀 게임이 열렸는지 — 화면에서 한 번만 묻는다
   function renderKidBlock(el, kid, opts) {
     opts = opts || {};
     var sec = function (title, note) {
@@ -3012,6 +3013,7 @@ console.log('[dashboard.js] v20261228ms1 (나의 봉사 · 재정부장 송금 �
     };
     var sub = function (t) { return '<b style="font-size:.86rem;color:var(--accent,#111111);display:block;margin:14px 0 4px">' + t + '</b>'; };
     el.innerHTML =
+      '<div id="kbGame"></div>' +
       '<div id="kbCerts"></div>' +
       '<div id="kbPil"></div>' +
       '<div id="kbAtt">' + sec('올해 출석', '1월부터') + '</div><p class="qt-loading" style="margin:6px 0">불러오는 중…</p></div>' +
@@ -3024,6 +3026,14 @@ console.log('[dashboard.js] v20261228ms1 (나의 봉사 · 재정부장 송금 �
       sub('달란트 기록') + '<div id="kbTalTable"></div>' +
       (opts.self ? '' : sub('헌금') + '<div id="kbOff"></div>') +
       '</div></details>';
+    // 말씀 게임 — 정회원에게 열렸을 때만(관리자는 열기 전에도)
+    ssGameP = ssGameP || brFetch('rpc/ss_game_home', { method: 'POST', body: '{}' }).catch(function () { return null; });
+    ssGameP.then(function (g) {
+      var gb = el.querySelector('#kbGame');
+      if (gb && g && (g.open || g.admin)) gb.innerHTML = '<a href="ss-game.html" style="display:flex;align-items:center;gap:12px;margin:10px 0 12px;padding:8px 14px;border:1px solid #E0D9C4;background:#FFF6DC;color:#333230;text-decoration:none">' +
+        '<img src="images/ssgame/d_cheer.webp?v=1" alt="" style="width:44px;height:44px;object-fit:contain;flex:none"><span style="flex:1;min-width:0"><b style="display:block;font-size:.95rem">말씀 게임</b><span style="font-size:.78rem;color:#6C6B68">' +
+        (g.open ? '한 주에 ' + (Number(g.week_max) || 10) + '달란트까지 받을 수 있어요' : '아직 관리자에게만 보입니다') + '</span></span><b style="font-size:.86rem;white-space:nowrap">하러 가기 ›</b></a>';
+    });
     var yr = todayStr().slice(0, 4);
     function loadKidTalents() {
       brFetch('ss_talents?select=amount,reason,talent_date,created_by&member_key=eq.' + encodeURIComponent(kid.member_key) + '&order=talent_date.desc,id.desc&limit=500').then(function (rows) {
