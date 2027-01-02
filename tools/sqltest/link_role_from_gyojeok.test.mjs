@@ -1,0 +1,31 @@
+// 교적에 계정이 이어질 때 직분도 따라오는지 (supabase/20270102_1530_link_role_from_gyojeok.sql) — 가짜 자료로만
+import fs from "node:fs";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+const REPO = process.argv[2] || process.cwd();
+const sql = fs.readFileSync(path.join(REPO, "supabase/20270102_1530_link_role_from_gyojeok.sql"), "utf8");
+let bad = 0;
+const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) bad++; };
+const db = new PGlite();
+await db.exec(`
+create role anon; create role authenticated;
+create table gyojeok(id serial, member_key text, role text);
+create table profiles(id int primary key, role text);
+create table member_links(user_id int primary key, member_key text, member_status text);
+create table schema_log(file text primary key, applied_at timestamptz default now());
+insert into gyojeok(member_key, role) values ('집','집사'),('권','권사'),('목','담임목사'),('빈',null),('구','구역장');
+insert into profiles values (1,null),(2,'성도'),(3,'장로'),(4,null),(5,null),(6,null),(7,null);
+insert into member_links values (7,'집','정회원');`);
+await db.exec(sql); await db.exec(sql);
+const role = async (i) => (await db.query("select role from profiles where id=$1", [i])).rows[0].role;
+ok(await role(7) === null, "전부터 있던 연결은 그대로");
+await db.exec("insert into member_links values (1,'집','정회원'),(2,'권','정회원'),(3,'집','정회원'),(4,'목','정회원'),(5,'빈','정회원'),(6,null,'준회원')");
+ok(await role(1) === "집사", "빈 직분은 교적의 집사로");
+ok(await role(2) === "권사", "성도는 교적의 권사로");
+ok(await role(3) === "장로", "이미 다른 직분이면 그대로");
+ok(await role(4) === null && await role(5) === null, "목사 · 빈 교적은 채우지 않음");
+await db.exec("insert into member_links values (6,'집','정회원') on conflict (user_id) do update set member_key=excluded.member_key");
+ok(await role(6) === "집사", "나중에 이어져도 채움(관리자 승인 길)");
+await db.exec("alter table profiles rename to profiles_x; update member_links set member_key='권' where user_id=6");
+ok((await db.query("select member_key k from member_links where user_id=6")).rows[0].k === "권", "직분을 못 채워도 연결은 됨");
+process.exit(bad ? 1 : 0);
