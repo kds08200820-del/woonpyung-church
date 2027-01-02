@@ -110,7 +110,8 @@ async function page(e, url) {
   const reload = e.request.isReloadNavigation || /^(?:reload|no-cache|no-store)$/.test(e.request.cache) || url.searchParams.has("fresh");
   if (reload && id) freshClients.add(id);
 
-  if (hit && !reload && ageOf(hit) < PAGE_OLD) {
+  const desk = /\/(?:affairs|studio)\.html$/.test(url.pathname);   // 목회행정과 주보 편집실은 옛 판으로 저장하면 안 되므로 서버부터 확인한다 (2027-01-02)
+  if (hit && !reload && !desk && ageOf(hit) < PAGE_OLD) {
     e.waitUntil(wait(300).then(() => refreshPage(key)).then((ch) => (ch ? tellNew(id) : null)).catch(() => {}));
     return hit;
   }
@@ -126,7 +127,7 @@ async function page(e, url) {
     return r;
   });
   if (!hit) return net;
-  return Promise.race([net.catch(() => hit), wait(reload ? 6000 : 1500).then(() => hit)]);
+  return Promise.race([net.catch(() => hit), wait(reload ? 6000 : desk ? 3000 : 1500).then(() => hit)]);
 }
 
 /* ── js·css·그림 ── */

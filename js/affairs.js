@@ -11270,6 +11270,7 @@ console.log('[affairs.js] v20270102bowl1');
         if(hdL&&hdR){hdL.append(exitBtn);hdR.prepend.apply(hdR,more);}
         else nav.prepend.apply(nav,[exitBtn].concat(more,[fd.createTextNode('　')]));
       }
+      frame.contentWindow.serverApi=api;   // 편집본을 서버에 저장(studio_editions, 관리자만)
       frame.contentWindow.bulletinNo=bulletinNo;   // 표지의 호수
       if(frame.contentWindow.connectClips)frame.contentWindow.connectClips(function(apply){
         if(document.fullscreenElement===frame)document.exitFullscreen();
@@ -11279,7 +11280,7 @@ console.log('[affairs.js] v20270102bowl1');
       });
       if(frame.contentWindow.connectSermons) frame.contentWindow.connectSermons(readBulletinSermons,annualDirectory,saveBulletinDawn,saveBulletinSpecial,readBulletinSpecial,publishStudioBulletin);
     };
-    frame.src='studio.html?v=20270102tool1';
+    frame.src='studio.html?fresh=1&v=20270102srv1';   // fresh: 저장본 먼저(sw.js)를 건너뛰고 늘 새 편집실을 연다
   }
   // 홈페이지 주보(js/bulletins.js) 한 주의 fixed — 에이전트가 주보 hwpx 를 올릴 때 함께 적는다(2026-12-20)
   // fixed: {team 섬기는 사람, partners 후원 선교지, info 예배 및 교육 안내} — 편집실 글 형식(항목　내용, 한 줄에 하나)

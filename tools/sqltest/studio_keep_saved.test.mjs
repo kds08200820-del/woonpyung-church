@@ -32,6 +32,14 @@ ok('지난 주에 쓴 글 · 지운 글 · 빈 칸은 빈 칸', blank(w('2026-12
 const fill = new Function(order + '\n' + cut('function orderedGifts(', '\nfunction orderBulletinGifts') + '\n' + cut('function splitItems(', '\nfunction mergeItems') + '\n' + cut('function fillOrderBlanks(', '\n// 이번에 읽은 자료') + '\nreturn fillOrderBlanks')();
 const got = fill('제목\n \n01　송영\n02　찬송　손찬송\n03　목회 기도\n04　찬송', '제목\n \n01　송영　1장\n02　찬송　90장\n03　목회 기도\n04　찬송　53장');
 ok('빈 곡 이름만 채움', got.endsWith('01　송영　1장\n02　찬송　손찬송\n03　목회 기도\n04　찬송　53장'), got);
+// 예배 순서는 설교 매니저를 따르고, 비어 있는 것만 적어 둔 글을 남긴다
+const follow = new Function('doc', 'keepWords', order + '\n' + cut('function orderedGifts(', '\nfunction orderBulletinGifts') + '\n' + cut('function splitItems(', '\nfunction mergeItems') + '\n' + cut('function followOrder(', '\nfunction fitOrder') + '\nreturn followOrder')({ date: '2027-01-03' }, () => {});
+const ob = { text: '제목\n사 43:1 · 목사\n \n01　찬양　28장, 79장\n02　목회 기도　손글\n03　광고　손으로 더함', words: { a: { date: '2027-01-03', orig: '28장', runs: [{ t: '손' }] }, b: { date: '2027-01-03', orig: '목회 기도', runs: [{ t: '목회 기도' }] } } };
+const lead = { title: '제목', scripture: '사 43:1-7', preacher: '', lines: ['01　찬양　28장, «힘들고 지쳐»', '02　송영　1장', '03　목회 기도'] }, told = follow(ob, lead);
+ok('예배 순서는 설교 매니저대로', ob.text === '제목\n사 43:1-7 · 목사\n \n01　찬양　28장, «힘들고 지쳐»\n02　송영　1장\n03　목회 기도　손글', ob.text);
+ok('무엇이 바뀌었는지 알림', ['본문과 설교자', '찬양', '송영 더함', '광고 뺌'].every((x) => told.includes(x)) && !told.includes('차례'), told);
+ok('바로 고친 글자만 거둠', !ob.words.a && !!ob.words.b, ob.words);
+ok('거듭하면 바뀌는 것 없음', !follow(ob, lead).length);
 const school = new Function(cut('const SCHOOL=', '\nconst infoNow') + '\nreturn [SCHOOL,schoolTimes]')(), olds = (x) => '주일학교 · SUNDAY SCHOOL\n' + x.join('\n') + '\n주중 모임 · WEEKDAYS';
 ok('주일학교: 2027-01-03 주보부터 새 시간', school[1](olds(school[0].old), '2027-01-03') === olds(school[0].now) && school[1](olds(school[0].old), '2026-12-27') === olds(school[0].old));
 ok('주일학교: 새 시간을 손으로 고친 것은 그대로', school[1](olds(['유초등부　오전 10시']), '2027-01-10') === olds(['유초등부　오전 10시']));
