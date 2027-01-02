@@ -285,13 +285,19 @@
       if (!T.teacher) { T.ok = false; T.err = 'teacher'; return; }
       return Promise.all([
         api('rpc/ss_students', { method: 'POST', body: '{}' }),
-        api('ss_talents?select=member_key,amount&talent_date=gte.' + wr.from + '&talent_date=lte.' + wr.to + '&limit=5000'),
-        api('ss_submissions?select=member_key,stype&sub_date=gte.' + wr.from + '&sub_date=lte.' + wr.to + '&limit=5000')
+        api('ss_talents?select=member_key,amount,mission_id,qt_streak_id,submission_id&talent_date=gte.' + wr.from + '&talent_date=lte.' + wr.to + '&limit=5000'),
+        api('ss_submissions?select=id,member_key,stype&sub_date=gte.' + wr.from + '&sub_date=lte.' + wr.to + '&limit=5000')
       ]).then(function (rs) {
         var wk = {};
         function w(k) { return wk[k] || (wk[k] = { amt: 0, qt: 0, pilsa: 0, mission: 0 }); }
-        (rs[1] || []).forEach(function (r) { w(r.member_key).amt += +r.amount || 0; });
-        (rs[2] || []).forEach(function (r) { var o = w(r.member_key); if (r.stype === 'QT') o.qt++; else if (r.stype === '필사') o.pilsa++; else if (r.stype === '미션') o.mission++; });
+        // 미션 성공은 지급 기록으로 센다 — 필사 · QT 로 세는 미션은 '미션' 인증이 없다. 취소된 것은 amount 0
+        var msSub = {};
+        (rs[2] || []).forEach(function (r) { if (r.stype === '미션') msSub[r.id] = 1; });
+        (rs[1] || []).forEach(function (r) {
+          var o = w(r.member_key), a = +r.amount || 0; o.amt += a;
+          if (a > 0 && (r.mission_id || r.qt_streak_id || msSub[r.submission_id])) o.mission++;
+        });
+        (rs[2] || []).forEach(function (r) { var o = w(r.member_key); if (r.stype === 'QT') o.qt++; else if (r.stype === '필사') o.pilsa++; });
         T.students = rs[0] || []; T.week = wk; T.ok = true; T.err = ''; T.loadedFor = key;
       });
     }).catch(function (e) { T.ok = false; T.err = 'net'; console.warn('[ss-bulletin]', e); })
@@ -353,12 +359,12 @@
     var lines12 = new Array(13).join('<div style="height:12px;border-bottom:1px solid #e3dcf0"></div>');
     if (S.talMode === 'blank' || !T.ok) return '<div style="margin-bottom:5px">이번 주 달란트는 선생님이 적어 주세요.</div>' + lines12;
     var rows = talentRows();
-    var sum = rows.reduce(function (a, r) { a.qt += r.qt; a.wk += r.wk; a.pilsa += r.pilsa; a.mission += r.mission; return a; }, { qt: 0, wk: 0, pilsa: 0, mission: 0 });
-    var top = '<div style="margin-bottom:5px">' + esc(head) + ' · QT 인증 ' + sum.qt + '회 · 필사 ' + sum.pilsa + '회 · 미션 ' + sum.mission + '회 · 받은 달란트 ' + sum.wk + '</div>';
+    var sum = rows.reduce(function (a, r) { a.qt += r.qt; a.wk += r.wk; a.pilsa += r.pilsa; a.mission += r.mission ? 1 : 0; return a; }, { qt: 0, wk: 0, pilsa: 0, mission: 0 });
+    var top = '<div style="margin-bottom:5px">' + esc(head) + ' · QT 인증 ' + sum.qt + '회 · 필사 ' + sum.pilsa + '회 · 미션 성공 ' + sum.mission + '명 · 받은 달란트 ' + sum.wk + '</div>';
     if (S.talMode === 'sum') {
       return top + '<div style="font-size:10px;line-height:2.1;color:#3d3a36;margin-top:6px">' +
         '<div>📖 QT 인증한 친구 <b>' + rows.filter(function (r) { return r.qt; }).length + '명</b> (모두 ' + sum.qt + '회)</div>' +
-        '<div>✍️ 필사 ' + sum.pilsa + '회 · 🎯 미션 ' + sum.mission + '회</div>' +
+        '<div>✍️ 필사 ' + sum.pilsa + '회 · 🎯 미션 성공 ' + sum.mission + '명</div>' +
         '<div>🪙 이번 주 받은 달란트 모두 <b>' + sum.wk + '</b></div></div>' + new Array(6).join('<div style="height:12px;border-bottom:1px solid #e3dcf0"></div>');
     }
     if (!rows.length) return top + '<div style="color:#8b7b6c">어린이 명단이 없습니다(교적부의 주일학교 직분 ‘어린이’).</div>';
@@ -368,8 +374,8 @@
     var parts = [];
     for (var c = 0; c < cols; c++) {
       var sl = rows.slice(c * per, (c + 1) * per); if (!sl.length) break;
-      parts.push('<table class="tal" style="font-size:' + fs + 'px"><thead><tr><th>이름</th><th class="n">QT</th><th class="n">이번 주</th><th class="n">누적</th></tr></thead><tbody>' +
-        sl.map(function (r) { return '<tr><td style="max-width:4.5em">' + esc(r.name) + '</td><td class="n">' + (r.qt || '') + '</td><td class="n">' + (r.wk ? (r.wk > 0 ? '+' : '') + r.wk : '') + '</td><td class="n">' + r.total + '</td></tr>'; }).join('') + '</tbody></table>');
+      parts.push('<table class="tal" style="font-size:' + fs + 'px"><thead><tr><th>이름</th><th class="n">QT</th><th class="n">미션</th><th class="n">이번 주</th><th class="n">누적</th></tr></thead><tbody>' +
+        sl.map(function (r) { return '<tr><td style="max-width:4.5em">' + esc(r.name) + '</td><td class="n">' + (r.qt || '') + '</td><td class="n">' + (r.mission ? '성공' : '') + '</td><td class="n">' + (r.wk ? (r.wk > 0 ? '+' : '') + r.wk : '') + '</td><td class="n">' + r.total + '</td></tr>'; }).join('') + '</tbody></table>');
     }
     return top + '<div style="display:flex;gap:8px;align-items:flex-start">' + parts.map(function (p) { return '<div style="flex:1;min-width:0">' + p + '</div>'; }).join('') + '</div>' +
       (cut > 0 ? '<div style="margin-top:3px;color:#8b7b6c">외 ' + cut + '명</div>' : '');
@@ -448,7 +454,7 @@
       '<h3 class="ed-h">5. 교회 소식 · 달란트</h3>' +
       fld('news', '교회 소식 (한 줄에 하나 · ‘제목 — 설명’)', { rows: 5 }) +
       '<div class="ed-acts"><button type="button" class="b-btn" id="b_forms">지금 받는 신청서 넣기</button></div>' +
-      '<label class="ed-f"><span>달란트 현황</span><select data-k="talMode"><option value="table">어린이별 표 (이름 · QT · 이번 주 · 누적)</option><option value="sum">합계만 (이름 없이)</option><option value="blank">선생님이 적는 빈칸</option></select></label>' +
+      '<label class="ed-f"><span>달란트 현황</span><select data-k="talMode"><option value="table">어린이별 표 (이름 · QT · 미션 · 이번 주 · 누적)</option><option value="sum">합계만 (이름 없이)</option><option value="blank">선생님이 적는 빈칸</option></select></label>' +
       (Object.keys(grpOpts).length > 1 ? '<label class="ed-f"><span>누구를 넣을까요</span><select data-k="talGroup"><option value="">모두</option>' + Object.keys(grpOpts).sort().map(function (g) { return '<option value="' + esc(g) + '">' + esc(g) + '</option>'; }).join('') + '</select></label>' : '') +
       (talNote ? '<p class="ed-note">' + esc(talNote) + '</p>' : '') +
       '<p class="ed-note" style="margin-top:14px">고친 내용은 이 기기에 저장됩니다. 다 되면 위의 <b>인쇄 · PDF로 저장</b>을 누르고, 대상을 ‘PDF로 저장’, 용지를 A4 가로로 고르세요.</p>' +
