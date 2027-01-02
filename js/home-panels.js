@@ -124,19 +124,18 @@
     put(false);
     if (uid) api('tax_requests?select=id&user_id=eq.' + uid + '&fy=eq.' + fy + '&limit=1').then(function (r) { if (r && r.length) put(true); }).catch(function () { });
   }
-  /* ── 성경 놀이터 ── 정회원에게만. 게임 목록은 js/layout.js 의 WPC_GAMES 한 곳에 (2027-01-02 담임목사, 가안 「무지개 동산」) */
+  /* ── 성경 놀이터 ── 정회원에게만. 게임 목록은 js/layout.js 의 WPC_GAMES 한 곳에 (2027-01-02 담임목사: 게임 속 인물을 주인공으로, 둘레와 같은 모양) */
   function play() {
     var el = $('hpPlay'); if (!el) return;
     if (!window.wpcPlay || !sess()) { el.hidden = true; return; }
     window.wpcPlay().then(function (ok) {
       if (!ok || !sess()) { el.hidden = true; return; }
       if (!el.firstChild) {
-        var f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Jua&display=swap'; document.head.appendChild(f);
-        el.innerHTML = '<div class="pg-hd"><h3 aria-label="성경 놀이터">' + ['성', '경', '놀', '이', '터'].map(function (c) { return '<span aria-hidden="true">' + c + '</span>'; }).join('') + '</h3><p lang="en">Bible Playground</p>' +
-          '<img src="images/ssgame/boy_cheer.webp" alt=""><img src="images/ssgame/girl_cheer.webp" alt=""></div><div class="pg-ls">' +
-          (window.WPC_GAMES || []).map(function (g) {
-            return '<a href="' + esc(g.href) + '"><span class="pg-ic" style="background:' + esc(g.color) + '"><img src="' + esc(g.img) + '" alt=""></span><span class="pg-tx"><b>' + esc(g.label) + '</b><small>' + esc(g.note) + '</small></span><span class="pg-go">놀기</span></a>';
-          }).join('') + '<div class="pg-soon"><i aria-hidden="true">?</i>다음 게임도 곧 와요</div></div>';
+        var c = function (n) { return '<img class="c-' + n + '" src="images/ssgame/' + n + '.webp" alt="">'; };
+        el.innerHTML = (window.WPC_GAMES || []).map(function (g, i) {
+          return '<a href="' + esc(g.href) + '">' + (i ? '' : '<span class="pg-cast" aria-hidden="true">' + ['neh', 'd_cheer', 'ez', 'sheep'].map(c).join('') + '</span>') +
+            '<span class="pg-row"><i>성경 놀이터</i><b>' + esc(g.label) + '</b><span class="hp-qgo" aria-hidden="true">놀기 →</span></span></a>';
+        }).join('');
       }
       el.hidden = false;
     });
