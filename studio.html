@@ -319,7 +319,7 @@ function chooseBox(i){
  $('fields').hidden=!b||b.role==='banner'
  $('editing').hidden=!!b.pic;$('replace').hidden=!b.pic;$('ai').hidden=!!b.pic
  for(let k of ['title','text','align',...Object.keys(nums)])$(k).value=typeof b[k]==='number'?Math.round(b[k]*100)/100:b[k]
- if(b){const moved=form?.b!==b;fieldForm();if(moved){const a=document.querySelector('aside');a.scrollTop+=$('list').getBoundingClientRect().top-a.getBoundingClientRect().top-10}}   // 누른 상자의 입력 칸이 바로 보이게
+ if(b)fieldForm()
 }
 function directText(el,b,i,edit){
  if(el.classList.contains('whitespace')||el.classList.contains('art'))return
@@ -2464,5 +2464,158 @@ if(official&&location.hash==='#archive-receive'&&window.opener){
   }
   d.showModal();by('publish').focus()
  }))
+}
+</script><style>/* 오른쪽 도구 상자(2027-01-02): 첫 화면은 날짜 · 자동생성 · 칸 목록, 칸을 누르면 그 칸의 도구만 */@media screen{
+aside{display:flex;flex-direction:column;overflow:hidden!important;background:#fff}
+#pSay{flex:none;margin:0;padding:10px 24px;font-size:13px;line-height:1.5;color:#5d5c58;border-bottom:1px solid #ecebe7;max-height:84px;overflow:auto}#pSay p{margin:0;white-space:pre-line}#pSay p:empty,#pSay p[hidden]{display:none}#pSay:not(:has(p:not(:empty):not([hidden]))){display:none}
+#pBody{flex:1;min-height:0;overflow:auto;padding:22px 24px 32px;scrollbar-width:thin}
+#pBody>section{padding:0;overflow:visible}#pBody>section[hidden]{display:none}
+#pBody h2{font-size:20px;line-height:1.3;margin:0 0 18px;font-weight:700;letter-spacing:-.02em;color:#161512}
+#pBody h3{font-size:13px;font-weight:600;color:#77756f;margin:28px 0 8px}
+#pBody input:not([type=checkbox]):not([type=range]):not([type=color]),#pBody select,#pBody textarea{border-color:#d2d0ca;border-radius:6px;font-size:14px;color:#161512}
+#pBody button{min-height:38px}
+#pBody .fTools button{min-height:0}
+#pBody small{color:#77756f;line-height:1.55}
+#pBody .pBack{border:0;background:none;padding:0;margin:0 0 10px;min-height:28px;font-size:14px;color:#77756f}
+#pBody .pBack:hover{background:none;color:#161512}
+#pHome #dateControl{display:block;border:0;padding:0;font-size:13px;color:#77756f;font-weight:600}
+#pHome #dateControl input{display:block;width:100%;margin:6px 0 12px;padding:9px 11px;font-size:17px;font-weight:600;color:#161512}
+#pHome #autoMake{display:block;width:100%;min-height:48px;font-size:16px;font-weight:600;background:#161512;color:#fff;border-color:#161512;border-radius:8px}
+#pHome #autoMake:hover{background:#2a2926;color:#fff}
+#pHome #pull{display:block;width:100%;border:0;background:none;color:#5d5c58;font-size:13px;margin:4px 0 0;text-align:center}
+#pHome #pull:hover{text-decoration:underline;background:none}
+#pCols{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;border-top:1px solid #ecebe7;margin-top:24px;padding-top:20px}
+#pCols h3{margin:0 0 4px}
+#pBody .pGo{display:block;width:100%;text-align:left;border:0;border-radius:6px;background:none;padding:7px 8px;margin:0 -8px;width:calc(100% + 16px);min-height:36px;font-size:14.5px;color:#161512}
+#pBody .pGo:hover{background:#f4f3f0}
+#pMore{border-top:1px solid #ecebe7;margin-top:18px;padding-top:12px}
+#pBody details>summary{cursor:pointer}
+#pBody details.pFlat>summary{display:none}#pBody #themeLabel{display:block;list-style:none;pointer-events:none;font-size:13px;font-weight:600;color:#77756f;margin:28px 0 8px}#pBody .pFold>summary span{color:#77756f;margin-left:auto;padding-right:10px}
+#pBody .pTool{border-top:1px solid #ecebe7;margin-top:24px;padding-top:4px}
+#pBody .pTool[hidden]{display:none}
+#pBody details.pFold{border-top:1px solid #ecebe7;padding:12px 0;margin:0}
+#pBody details.pFold>summary,#pBody #ai>summary,#pBody #rawBox>summary{font-weight:500;font-size:14px;color:#161512;list-style:none;display:flex;justify-content:space-between}
+#pBody details.pFold>summary::after,#pBody #ai>summary::after{content:'＋';color:#9a9892;font-weight:400}
+#pBody details.pFold[open]>summary::after,#pBody #ai[open]>summary::after{content:'−'}
+#pBody details::marker,#pBody summary::-webkit-details-marker{display:none}
+#pBody #ai{border-top:1px solid #ecebe7;padding:12px 0;margin:0}
+#pBody .pNote{display:block;margin:6px 0 14px}#pFolds{margin-top:24px}
+#pBody #rawBox{margin:10px 0 0}#pBody #rawBox>summary{color:#77756f;font-size:13px}
+
+main{grid-template-columns:minmax(0,1fr) 372px!important}main>aside{padding:0!important}aside>p#pSay{margin:0}
+#pBody{padding:20px 22px 28px;accent-color:#161512}#pBody a{color:#161512}
+#pBody input[type=checkbox]{vertical-align:-2px;margin-right:4px}
+#pCols{margin-top:16px;padding-top:16px}#pBody .pGo{padding:5px 8px;min-height:33px}
+#pMore{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:12px;padding-top:10px}
+#pBody details.pTool{margin:0;padding:12px 0}#pBody details.pTool[open]{padding-bottom:18px}
+#pBody details.pTool[open]>summary{margin-bottom:12px}
+#pBody #pTools{margin:-4px 0 18px;border-bottom:1px solid #ecebe7}#pBody #pTools:not(:has(>details:not([hidden]))){display:none}
+#pFolds{border-bottom:1px solid #ecebe7;margin-top:18px}
+#pBody #boxFresh{margin-bottom:12px}#pBody #flip,#pBody #remove{margin:4px 6px 0 0}
+#pBody .fRow.card{border:0;background:none;padding:0;margin:0 0 14px}
+#pBody .fRow.card.mark{border-left:0}
+#pBody .pKind-news #formRows .fRow.card,#pBody .pKind-order #formRows .fRow.card:has(.fNo){display:grid;grid-template-columns:24px minmax(0,1fr) 62px;gap:4px 6px;align-items:start;margin:0 0 12px}
+#pBody .pKind-news .fTop,#pBody .pKind-order .fRow:has(.fNo) .fTop{display:contents}
+#pBody .pKind-news .fNo,#pBody .pKind-order .fNo{grid-column:1;grid-row:1;font-family:inherit;font-weight:500;font-size:13px;line-height:32px;color:#77756f}
+#pBody .pKind-news .fTools,#pBody .pKind-order .fRow:has(.fNo) .fTools{grid-column:3;grid-row:1;margin:0}
+#pBody .pKind-news .fTools button,#pBody .pKind-order .fTools button{width:20px}
+#pBody .pKind-news .fRow label,#pBody .pKind-order .fRow:has(.fNo) label{font-size:0;margin:0}
+#pBody .pKind-news .fRow label:nth-of-type(1){grid-column:2;grid-row:1}#pBody .pKind-news .fRow label:nth-of-type(1) input{font-weight:600}
+#pBody .pKind-news .fRow label:nth-of-type(2){grid-column:2/4;grid-row:2}#pBody .pKind-news .fRow label textarea{min-height:32px;margin:0}
+#pBody .pKind-news .fRow label input,#pBody .pKind-order .fRow:has(.fNo) label :is(input,textarea){margin:0}
+#pBody .pKind-order #formRows .fRow.card:has(.fNo){grid-template-columns:22px 84px minmax(0,1fr) 62px;margin:0 0 6px}
+#pBody .pKind-order .fRow:has(.fNo) label:nth-of-type(1){grid-column:2;grid-row:1}#pBody .pKind-order .fRow:has(.fNo) label:nth-of-type(2){grid-column:3;grid-row:1}
+#pBody .pKind-order .fRow:has(.fNo) .fTools{grid-column:4}
+#pBody .fRow .fTools{opacity:.35}#pBody .fRow:is(:hover,:focus-within) .fTools{opacity:1}
+#pBody .pKind-offering .fRow.card{display:grid;grid-template-columns:minmax(0,1fr) 52px 24px;gap:4px 6px;align-items:end;margin:0 0 14px}
+#pBody .pKind-offering .fTop{display:contents}#pBody .pKind-offering .fTop>span:empty{display:none}
+#pBody .pKind-offering .fTools{grid-column:3;grid-row:1;margin:0}#pBody .pKind-offering .fRow label{margin:0}
+#pBody .pKind-offering .fRow label:nth-of-type(1){grid-column:1;grid-row:1}#pBody .pKind-offering .fRow label:nth-of-type(2){grid-column:2;grid-row:1}
+#pBody .pKind-offering .fRow label:nth-of-type(3){grid-column:1/4;grid-row:2;font-size:0}#pBody .pKind-offering .fRow label textarea{min-height:32px;margin:0}
+}</style>
+<script>
+// 오른쪽 도구 상자 (2027-01-02 목사님: "정신 없게 생겼고, 직관적이지 못합니다")
+// 있던 칸과 단추를 그대로 옮겨 담는다(id 는 그대로라 위의 코드는 바뀌지 않는다). 새 도구는 아래 TOOL 에 그 칸의 이름으로 더한다
+{
+const mk=(t,c,x)=>{const v=document.createElement(t);if(c)v.className=c;if(x!==undefined)v.textContent=x;return v}
+const aside=document.querySelector('aside'),say=mk('div'),body=mk('div'),views={}
+say.id='pSay';body.id='pBody'
+const panel=id=>{let v=$(id);while(v.parentElement!==aside)v=v.parentElement;return v}
+const old={archive:$('archivePanel'),book:panel('booksLoad'),news:panel('agenda'),theme:panel('art'),reach:panel('reach'),season:panel('seasonPick'),layout:$('layoutPanel'),dawn:$('dawnRest')}
+const rest=[...aside.children];aside.prepend(say,body)
+const flat=d=>{d.classList.add('pFlat');d.open=true;return d}
+let shown=''
+const go=n=>{shown=n;for(const k in views)views[k].hidden=k!==n;body.scrollTop=0;if(n==='archive')$('archivePanel').ontoggle?.()}
+const link=(t,fn)=>{const b=mk('button','pGo',t);b.type='button';b.onclick=fn;return b}
+const view=(n,title)=>{
+ const s=mk('section');s.hidden=true;views[n]=s;body.append(s)
+ if(n!=='home'){const b=mk('button','pBack','‹ 전체');b.type='button';b.onclick=()=>go('home');s.head=mk('h2','',title);s.append(b,s.head)}
+ return s
+}
+// 첫 화면
+const home=view('home'),cols=mk('div'),more=mk('div'),autoGroup=$('autoMake').closest('.grp')
+home.id='pHome';cols.id='pCols';more.id='pMore'
+home.append($('dateControl'),$('autoMake'),$('sync'),cols,more);autoGroup.remove()
+$('pull').textContent='설교 · 헌금 · 봉사자 · 명단만 다시 받기'
+for(const [n,t] of [['archive','지난 주보 열기'],['look','색과 절기'],['layout','여백과 단'],['reach','새가족용 주보']])more.append(link(t,()=>go(n)))
+// 가끔 쓰는 것
+const saveNote=mk('p','pNote',$('archiveState').textContent);$('archiveState').textContent=''
+const posted=mk('div','pTool');posted.append(mk('h3','','홈페이지에 올린 주보'),$('fetchBtn'),$('url'))
+view('archive','지난 주보 열기').append(flat(old.archive),saveNote,posted)
+const seasonHead=mk('h3','','절기 · ');seasonHead.append($('seasonName'))
+view('look','색과 절기').append(seasonHead,flat(old.season),flat(old.theme))
+view('layout','여백과 단').append(flat(old.layout))
+view('reach','새가족용 주보').append(flat(old.reach))
+// 고른 칸 — 그 칸에만 쓰는 도구, 글, 글자 크기와 자리
+const one=view('box',''),toolBox=mk('div'),folds=mk('div'),pos=mk('details','pFold'),tools={},titleRow=$('title').closest('label')
+toolBox.id='pTools';folds.id='pFolds';one.append(toolBox,$('fields'),folds)
+const tool=(k,t,...els)=>{const d=mk('details','pFold pTool'),s=mk('summary','',t);d.append(s,...els);tools[k]=d;toolBox.append(d);return s}
+tool('order','예배 종류 바꾸기',$('serviceMode'),$('applyService'),mk('small','pNote','2025년 특별예배 순서를 바탕으로 만듭니다. 세례식 진행 여부, 찬송과 담당자를 확인하세요.'))
+tool('news','일정을 안내 문장으로 넣기',flat(old.news))
+tool('book','책 고르기',$('clip'),flat(old.book))
+tool('dawn','쉬는 기간',flat(old.dawn)).append($('dawnNow'))
+tool('cover','표지 위쪽',$('topMode').closest('label'),$('weekly'),$('weeklyFile'),mk('small','pNote','PNG · JPG · WebP, 권장 비율 5.5:1. 전체를 맞추고 녹색은 자동으로 보정합니다.'),$('message').closest('label'))
+pos.append(mk('summary','','글자 크기와 자리'),$('numbers'),$('align'),$('flip'),$('remove'));folds.append($('ai'),pos)
+// 상태 글 둘 가운데 나중에 바뀐 것만 맨 위에 보인다
+const notes=[$('result'),$('archiveState')];say.append(...notes)
+for(const n of notes)new MutationObserver(()=>{if(n.textContent)for(const o of notes)o.hidden=o!==n}).observe(n,{childList:true,characterData:true,subtree:true})
+const spare=mk('div');spare.hidden=true;spare.append($('list'));aside.append(spare)
+for(const el of rest)if(el.parentElement===aside)el.remove()
+
+const TOOL={order:'order',news:'news',book:'book',dawn:'dawn',cover:'cover',banner:'cover',logo:'cover'}
+const toolOf=b=>isSpecial(b)?'order':TOOL[b.role]
+const NAMES={cover:'표지 여백',banner:'표지 말씀',logo:'교회 로고',issue:'날짜와 호수',foot:'교회 안내',dawn:'새벽기도회',info:'예배와 교육 안내'}
+const typedName=b=>{const w=Object.entries(b.words||{}).find(([k,w])=>/\|running/.test(k)&&w.date===doc.date)?.[1];return w?w.runs.map(r=>r.t||'').join('').split('/')[0].trim():''}   // 머리 제목을 고쳐 쓴 칸은 그 이름으로
+const nameOf=b=>isSpecial(b)?b.title:b.role==='order'&&b.title==='주일 낮 예배'?'예배 순서':b.role==='book'?typedName(b)||bookKind(b):NAMES[b.role]||b.title||'글상자'
+function drawBox(){
+ const b=current();if(!b)return go('home')
+ const k=toolOf(b),plain=b.role!=='banner'&&b.role!=='cover'
+ one.head.textContent=nameOf(b);one.className='pKind-'+(k||b.role||'custom')
+ for(const t in tools)tools[t].hidden=t!==k||t==='dawn'&&old.dawn.hidden
+ if(!plain)tools.cover.open=true
+ folds.hidden=!plain
+ const free=!b.role||b.role==='custom',spot=free?$('editing'):pos
+ if(titleRow.parentElement!==spot)free?spot.prepend(titleRow):pos.querySelector('summary').after(titleRow)
+}
+const openBox=()=>{go('box');drawBox()}
+function drawList(){
+ cols.replaceChildren(...['겉면','안쪽면'].map((t,n)=>{
+  const d=mk('div');d.append(mk('h3','',t))
+  doc.pages[n].forEach((b,i)=>{if(b.role!=='cover')d.append(link(nameOf(b),()=>{side=n;index=i;render();openBox()}))})
+  return d
+ }))
+ if(shown==='box')drawBox()
+}
+new MutationObserver(drawList).observe($('list'),{childList:true})   // 다시 그릴 때마다 #list 가 새로 채워진다
+// 주보에서 칸을 누르면 그 칸을 연다(아래쪽 다른 면도)
+$('space').addEventListener('pointerdown',e=>{
+ if(e.button||!e.target.closest('.box'))return
+ addEventListener('pointerup',()=>setTimeout(openBox,60),{once:true,capture:true})
+},true)
+$('layoutBtn').onclick=()=>go('layout')
+$('add').addEventListener('click',openBox)
+$('remove').addEventListener('click',()=>go('home'))
+for(const id of ['outer','inner'])$(id).addEventListener('click',()=>go('home'))
+drawList();go('home')
 }
 </script></html>
