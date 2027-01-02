@@ -12,9 +12,9 @@
  *     게시 직전에도 서버에서 게시 여부를 다시 확인하고, 확인 자체가 실패하면 게시하지 않는다(안전 우선).
  * 지난 기록: '성장 기록 더 보기'를 누르면 rpc/ss_growth_feed(p_limit,p_offset)로 60건씩 이어 받아온다
  *   (예전에는 최신 60건만 받아 와서, 그보다 오래된 인증 사진은 눌러도 볼 수 없었다 — 2026-09-04)
- * 콘솔: [ss-growth.js] v20270102pg1
+ * 콘솔: [ss-growth.js] v20270102yt1
  */
-console.log('[ss-growth.js] v20270102pg1');
+console.log('[ss-growth.js] v20270102yt1');
 
 (function () {
   var body = document.getElementById('ssGrowthBody');
@@ -25,7 +25,7 @@ console.log('[ss-growth.js] v20270102pg1');
   var SHOW = 8;                       // 처음에 보여줄 카드 수(더 보기로 확장)
   var STEP = 24;                      // '더 보기' 한 번에 늘려 보여줄 카드 수
   var PAGE = 60;                      // 서버에서 한 번에 받아오는 기록 수
-  var rows = [], filterName = '', shownCount = SHOW, mission = null;
+  var rows = [], students = [], filterName = '', shownCount = SHOW, mission = null;
   var streak = null;                  // 진행 중인 연속 QT 미션(없으면 null)
   var hasMore = true;                 // 서버에 아직 더 지난 기록이 남아 있는지
   var loadingMore = false;            // 이어 불러오는 중(버튼 중복 클릭 방지)
@@ -89,7 +89,7 @@ console.log('[ss-growth.js] v20270102pg1');
   // 누른 뒤 그 버튼만 고쳐 그린다 — 목록을 다시 그리면 스크롤이 맨 위로 튄다(휴대폰에서 특히)
   function paintLike(btn, likes, mine) {
     btn.setAttribute('style', likeStyle(mine));
-    btn.title = mine ? '좋아요 취소' : '어린이를 응원해 주세요';
+    btn.title = mine ? '좋아요 취소' : '학생을 응원해 주세요';
     btn.textContent = (mine ? '❤' : '♡') + ' ' + (likes || 0);
   }
 
@@ -118,11 +118,11 @@ console.log('[ss-growth.js] v20270102pg1');
     return '<div style="border:1px solid var(--line,#F5F4F1);border-radius:2px;overflow:hidden;background:#fff;box-shadow:0 3px 14px rgba(17,17,17,.06);">' +
       photoArea(r) +
       '<div style="padding:10px 12px;">' +
-      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><b style="font-size:.9rem;color:var(--accent,#111111);">' + esc(r.name || '어린이') + '</b>' + pill(r.stype) + '</div>' +
+      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><b style="font-size:.9rem;color:var(--accent,#111111);">' + esc(r.name || '학생') + '</b>' + pill(r.stype) + '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:.76rem;color:#898885;">' +
       '<span>' + esc(String(r.date || '').slice(0, 10)) + '</span>' +
       '<span style="display:flex;align-items:center;gap:6px;">' +
-      '<button type="button" class="ssg-like" data-id="' + esc(r.id) + '" title="' + (mine ? '좋아요 취소' : '어린이를 응원해 주세요') + '" ' +
+      '<button type="button" class="ssg-like" data-id="' + esc(r.id) + '" title="' + (mine ? '좋아요 취소' : '학생을 응원해 주세요') + '" ' +
       'style="' + likeStyle(mine) + '">' + (mine ? '❤' : '♡') + ' ' + (r.likes || 0) + '</button>' +
       (r.confirmed ? '<span style="color:#111111;font-weight:700;">✓ 확인</span>' : '') +
       '</span></div>' +
@@ -219,10 +219,10 @@ console.log('[ss-growth.js] v20270102pg1');
     if (!me) { alert('로그인이 필요합니다.'); openLogin(); return; }
     var photos = rowPhotos(r);
     if (!photos.length) { alert('사진 주소를 찾지 못했습니다.'); return; }
-    if (!confirm(r.name + ' 어린이의 ' + r.stype + ' 인증샷 ' + photos.length + '장을\n홈 \'우리들 소식\' 갤러리에 올릴까요?')) return;
+    if (!confirm(r.name + ' 학생의 ' + r.stype + ' 인증샷 ' + photos.length + '장을\n홈 \'우리들 소식\' 갤러리에 올릴까요?')) return;
     btn.disabled = true; btn.textContent = '올리는 중…';
     var authorName = (me.user_metadata && (me.user_metadata.name || me.user_metadata.full_name)) || (me.email ? me.email.split('@')[0] : '교사');
-    var title = '주일학교 · ' + (r.name || '어린이') + ' ' + r.stype + ' 인증';
+    var title = '주일학교 · ' + (r.name || '학생') + ' ' + r.stype + ' 인증';
     var date = String(r.date || '').slice(0, 10) || null;
     var posted = 0, dup = 0;
     function reset() { btn.disabled = false; btn.textContent = '📣 우리들 소식으로 올리기'; }
@@ -291,13 +291,18 @@ console.log('[ss-growth.js] v20270102pg1');
       .catch(function () {});
   }
 
+  // 고른 학생의 기록이 받아 둔 장에 없으면 지난 장을 이어 받아 찾는다
+  function seekName() {
+    if (filterName && hasMore && !loadingMore && !rows.some(function (r) { return r.name === filterName; })) loadMore();
+  }
+
   function render() {
     if (!rows.length) {
       body.innerHTML = missionBanner() + streakBanner() +
         '<div style="max-width:560px;margin:0 auto;text-align:center;border:1px dashed #D9D8D5;border-radius:2px;padding:34px 20px;background:#fafbfd;">' +
         '<div style="font-size:2rem;">🌱</div>' +
         '<p style="margin:10px 0 4px;font-weight:700;color:var(--accent,#111111);">아직 올라온 성장 기록이 없어요</p>' +
-        '<p style="margin:0;color:var(--ink-soft,#898885);font-size:.88rem;">어린이들이 대시보드에서 QT·필사 인증샷을 올리면<br>이곳에 한 장 한 장 차곡차곡 쌓입니다.</p></div>';
+        '<p style="margin:0;color:var(--ink-soft,#898885);font-size:.88rem;">학생들이 대시보드에서 QT·필사 인증샷을 올리면<br>이곳에 한 장 한 장 차곡차곡 쌓입니다.</p></div>';
       return;
     }
     var ym = monthKey(new Date().toISOString());
@@ -306,11 +311,12 @@ console.log('[ss-growth.js] v20270102pg1');
     var mMs = rows.filter(function (r) { return r.stype === '미션' && monthKey(r.date) === ym; }).length;
     var names = [];
     rows.forEach(function (r) { if (r.name && names.indexOf(r.name) < 0) names.push(r.name); });
+    students.forEach(function (n) { if (n && names.indexOf(n) < 0) names.push(n); });   // 아직 올린 기록이 없는 학생(중등부 · 고등부 포함)도 이름은 보인다
     names.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
     var list = filterName ? rows.filter(function (r) { return r.name === filterName; }) : rows;
     var shown = list.slice(0, shownCount);
     body.innerHTML = missionBanner() + streakBanner() +
-      '<p style="text-align:center;color:var(--ink-soft,#898885);font-size:.86rem;margin:0 0 14px;">함께 자라는 어린이 <b style="color:var(--accent,#111111);">' + names.length + '명</b> · 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b>' + (mMs ? ' · 미션 <b>' + mMs + '회</b>' : '') + '</p>' +
+      '<p style="text-align:center;color:var(--ink-soft,#898885);font-size:.86rem;margin:0 0 14px;">함께 자라는 학생 <b style="color:var(--accent,#111111);">' + names.length + '명</b> · 이번 달 QT <b>' + mQt + '회</b> · 필사 <b>' + mPil + '회</b>' + (mMs ? ' · 미션 <b>' + mMs + '회</b>' : '') + '</p>' +
       (names.length > 1 ?
         '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:14px;">' +
         '<button type="button" class="ssg-chip" data-n="" style="border:1px solid ' + (!filterName ? 'var(--accent,#111111)' : '#D9D8D5') + ';background:' + (!filterName ? 'var(--accent,#111111)' : '#fff') + ';color:' + (!filterName ? '#fff' : 'var(--accent,#111111)') + ';border-radius:0;padding:5px 14px;font:inherit;font-size:.82rem;cursor:pointer;">전체</button>' +
@@ -319,6 +325,7 @@ console.log('[ss-growth.js] v20270102pg1');
           return '<button type="button" class="ssg-chip" data-n="' + esc(n) + '" style="border:1px solid ' + (on ? 'var(--accent,#111111)' : '#D9D8D5') + ';background:' + (on ? 'var(--accent,#111111)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--accent,#111111)') + ';border-radius:0;padding:5px 14px;font:inherit;font-size:.82rem;cursor:pointer;">' + esc(n) + '</button>';
         }).join('') + '</div>' : '') +
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;">' + shown.map(card).join('') + '</div>' +
+      (filterName && !list.length ? '<p style="text-align:center;color:var(--ink-soft,#898885);font-size:.88rem;margin:10px 0;">' + (hasMore ? '지난 기록을 찾는 중…' : esc(filterName) + ' 학생이 올린 기록이 아직 없습니다.') + '</p>' : '') +
       // '더 보기'와 '접기'는 함께 보인다 — 지난 기록이 아직 남아 있어도 펼친 걸 되접을 수 있게
       (function () {
         var canMore = (list.length > shown.length || hasMore);
@@ -332,7 +339,7 @@ console.log('[ss-growth.js] v20270102pg1');
           '</div>';
       })();
     Array.prototype.forEach.call(body.querySelectorAll('.ssg-chip'), function (b) {
-      b.onclick = function () { filterName = b.dataset.n; shownCount = SHOW; render(); };
+      b.onclick = function () { filterName = b.dataset.n; shownCount = SHOW; render(); seekName(); };
     });
     var more = body.querySelector('#ssgMore');
     if (more) more.onclick = function () {
@@ -394,19 +401,19 @@ console.log('[ss-growth.js] v20270102pg1');
       if (!more || !more.length) { hasMore = false; render(); return; }
       rows = rows.concat(more);
       if (more.length < PAGE) hasMore = false;   // 마지막 장
-      render();
+      render(); seekName();
     });
   }
   var retries = 0;
   function load() {
     if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) { body.innerHTML = ''; return; }
-    Promise.all([fetchPage(0), rpc('ss_current_mission'), rpc('ss_qt_streak_current')])
+    Promise.all([fetchPage(0), rpc('ss_current_mission'), rpc('ss_qt_streak_current'), token() ? callRpc('ss_growth_names', token()).catch(function () { return null; }) : null])
       .then(function (res) {
         if (denied) { rows = []; body.innerHTML = ''; showSection(false); return; }
         showSection(true);
         // 네트워크가 잠깐 막힌 경우 — 빈 화면으로 확정하지 말고 잠시 뒤 다시 시도
         if (res[0] === null && retries < 2) { retries++; setTimeout(load, 2000 * retries); return; }
-        rows = res[0] || []; mission = res[1] || null; streak = res[2] || null;
+        rows = res[0] || []; mission = res[1] || null; streak = res[2] || null; students = Array.isArray(res[3]) ? res[3] : [];
         shownCount = SHOW;
         hasMore = pagingOk && rows.length >= PAGE;   // 첫 장이 덜 찼으면 그게 전부
         render();

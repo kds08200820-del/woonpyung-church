@@ -4,14 +4,14 @@ const SRC = fs.readFileSync((process.argv[2] || '.') + '/js/ss-growth.js', 'utf8
 let fail = 0; const ok = (c, m, v) => { console.log(c ? '  ok' : '  FAIL', m, c ? '' : JSON.stringify(v)); if (!c) fail++; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROW = [{ id: 1, name: '가짜아이', stype: 'QT', date: '2026-12-20', photo: 'https://x.test/f/ss-cert/1.jpg', likes: 0 }];
-function open({ token, feed }) {
+function open({ token, feed, names }) {
   const dom = new JSDOM('<section id="ssGrowth"><div id="ssGrowthBody">불러오는 중</div></section>', { url: 'https://home.test/', runScripts: 'outside-only' });
-  const w = dom.window, S = { calls: [], feed, w, auth: null };
+  const w = dom.window, S = { calls: [], feed, names, w, auth: null };
   S.login = (t) => w.localStorage.setItem('sb-proj-auth-token', JSON.stringify({ access_token: t, user: { id: 'u' } }));
   if (token) S.login(token);
   w.SUPABASE_URL = 'https://proj.supabase.co'; w.SUPABASE_ANON_KEY = 'ANON';
   const res = (status, b) => ({ ok: status < 300, status, json: async () => b, text: async () => JSON.stringify(b) });
-  w.fetch = async (u, i = {}) => { const n = String(u).replace(/.*\/rpc\//, ''); S.calls.push([n, i.headers?.Authorization]); return n === 'ss_growth_feed' ? res(...S.feed) : res(200, null); };
+  w.fetch = async (u, i = {}) => { const n = String(u).replace(/.*\/rpc\//, ''); S.calls.push([n, i.headers?.Authorization]); return n === 'ss_growth_feed' ? res(...(Array.isArray(S.feed[0]) ? S.feed[JSON.parse(i.body).p_offset ? 1 : 0] : S.feed)) : n === 'ss_growth_names' ? res(200, S.names || null) : res(200, null); };
   S.shown = () => w.document.getElementById('ssGrowth').style.display !== 'none';
   S.text = () => w.document.getElementById('ssGrowthBody').textContent;
   S.ready = () => w.dispatchEvent(new w.CustomEvent('sb-ready', { detail: { sb: { auth: { onAuthStateChange: (f) => { S.auth = f; } } } } }));
@@ -30,5 +30,14 @@ stale.feed = [200, ROW]; stale.auth(); await wait(40);
 ok(stale.shown() && /가짜아이/.test(stale.text()), '로그인이 갱신되면 다시 나타남');
 guest.feed = [200, ROW]; guest.login('T'); guest.auth(); await wait(40);
 ok(guest.shown() && /가짜아이/.test(guest.text()), '막 로그인하면 나타남');
+const many = Array.from({ length: 60 }, (_, i) => ({ ...ROW[0], id: 100 + i }));
+const youth = open({ token: 'T', feed: [[200, many], [200, [{ ...ROW[0], id: 7, name: '가짜중등' }]]], names: ['가짜아이', '가짜고등', '가짜중등'] });
+await wait(80);
+const chip = (n) => [...youth.w.document.querySelectorAll('.ssg-chip')].find((b) => b.dataset.n === n);
+ok(chip('가짜고등') && chip('가짜중등') && /학생 3명/.test(youth.text()), '기록이 없는 중등부 · 고등부 학생도 이름이 보임', youth.text().slice(0, 80));
+chip('가짜중등').onclick(); await wait(40);
+ok(youth.w.document.querySelectorAll('.ssg-like').length === 1, '지난 장에 있는 기록을 찾아 보임');
+chip('가짜고등').onclick(); await wait(40);
+ok(/가짜고등 학생이 올린 기록이 아직 없습니다/.test(youth.text()), '기록 없는 학생을 고르면 안내');
 console.log(fail ? `실패 ${fail}` : '모두 통과');
 process.exit(fail ? 1 : 0);

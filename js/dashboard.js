@@ -2,7 +2,7 @@
  * 오늘의 큐티(아멘 체크)·이번주 설교·주보·진행중인 교육·헌금·가계도·QT 진행표
  * 콘솔: [dashboard.js] v20260701da
  */
-console.log('[dashboard.js] v20270102wg1 (나의 봉사 · 재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
+console.log('[dashboard.js] v20270102sd1 (교사 담당 부서별 학생 명단 · 나의 봉사 · 재정부장 송금 안내 카드 · 진행중인 교육: 양육반 진도·출결·모임 메모)');
 
 (function () {
   var root = document.getElementById('dashRoot');
@@ -1785,6 +1785,7 @@ console.log('[dashboard.js] v20270102wg1 (나의 봉사 · 재정부장 송금 �
   var SS_LEVELS = ['어린이', '중학생', '고등학생'];
   // isStudent 는 20260817_2345_ss_school_levels.sql 이후에 내려온다. 아직 안 돌렸으면 role 로 판단.
   function isSsStudent(ctx) { return !!(ctx && (ctx.isStudent || SS_LEVELS.indexOf(ctx.role) >= 0)); }
+  var SS_DEPT_LEVEL = { '유초등부': '어린이', '중등부': '중학생', '고등부': '고등학생' };   // 담당 부서(교적 ss_dept) → 학년
   function ssLevelOrder(r) { var i = SS_LEVELS.indexOf(r || '어린이'); return i < 0 ? 99 : i; }
 
   function loadSundaySchool(me) {
@@ -1886,7 +1887,7 @@ console.log('[dashboard.js] v20270102wg1 (나의 봉사 · 재정부장 송금 �
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
       '<h3 style="margin:0;font-size:1rem;color:var(--accent,#111111);">주일학교 현황</h3>' +
       '<span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a href="ss-bulletin.html" target="_blank" rel="noopener" style="font-size:.8rem;font-weight:700;color:#6C6B68;text-decoration:none;border:1px solid #D1D0CD;border-radius:999px;padding:3px 11px;background:#fff">🧒 주보 만들기</a>' +
-      '<span style="font-size:.78rem;background:#F9F8F5;color:#62615E;border-radius:999px;padding:3px 11px;">내 직분: ' + esc(roleLabel) + '</span></span></div>' +
+      '<span style="font-size:.78rem;background:#F9F8F5;color:#62615E;border-radius:999px;padding:3px 11px;">내 직분: ' + esc(roleLabel + (ctx.dept ? ' · ' + String(ctx.dept).split(',').join('·') + ' 담당' : '')) + '</span></span></div>' +
       '<div id="ssStats" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;"></div>' +
       '<div id="ssMissionBox" style="margin-bottom:14px;"></div>' +
       '<div id="ssBoardBox" style="margin-bottom:14px;"></div>' +
@@ -2124,11 +2125,16 @@ console.log('[dashboard.js] v20270102wg1 (나의 봉사 · 재정부장 송금 �
     if (!box) return;
     box.innerHTML = '<p class="qt-loading">불러오는 중…</p>';
     brFetch('rpc/ss_students', { method: 'POST', body: '{}' }).then(function (students) {
-      students = students || [];
+      var all = students || [];
+      // 부서별로 보기 — 담당 부서가 정해진 교사는 그 부서부터, 「전체」를 누르면 모두(2027-01-02)
+      var mine = String(ctx.dept || '').split(',').map(function (d) { return SS_DEPT_LEVEL[d.trim()]; }).filter(Boolean);
+      if (el._ssLv == null) el._ssLv = mine.length > 1 ? 'mine' : (mine[0] || '');
+      var lvOf = function (s) { return s.ss_role || '어린이'; };
+      students = el._ssLv ? all.filter(function (s) { return el._ssLv === 'mine' ? mine.indexOf(lvOf(s)) >= 0 : lvOf(s) === el._ssLv; }) : all;
       var totalT = students.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0);
       // 학년별 인원(어린이·중학생·고등학생) — 교적의 '주일학교' 항목에서 온다.
       var byLevel = SS_LEVELS.map(function (lv) {
-        return { lv: lv, n: students.filter(function (s) { return (s.ss_role || '어린이') === lv; }).length };
+        return { lv: lv, n: all.filter(function (s) { return lvOf(s) === lv; }).length };
       }).filter(function (x) { return x.n; });
       if (stats) stats.innerHTML =
         statCard('학생', students.length + '명', '#111111') +
@@ -2142,12 +2148,18 @@ console.log('[dashboard.js] v20270102wg1 (나의 봉사 · 재정부장 송금 �
         '<button type="button" class="btn btn-line" id="ssItemsBtn" style="padding:3px 11px;font-size:.76rem;">항목 관리</button>' +
         (students.length ? '<button type="button" class="btn btn-solid" id="ssBulkBtn" style="padding:3px 11px;font-size:.76rem;">일괄 지급</button>' : '') +
         '</span></div>' +
+        (all.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' + (mine.length > 1 ? ['mine'] : []).concat([''], SS_LEVELS).map(function (lv) {
+          var on = el._ssLv === lv, dept = Object.keys(SS_DEPT_LEVEL).filter(function (d) { return SS_DEPT_LEVEL[d] === lv; })[0] || (lv ? '내 담당' : '전체');
+          return '<button type="button" class="btn ss-lv-tab" data-lv="' + lv + '" aria-pressed="' + on + '" style="padding:3px 12px;font-size:.76rem;border:1px solid ' + (on ? 'var(--accent,#111111)' : '#D9D8D5') + ';background:' + (on ? 'var(--accent,#111111)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--accent,#111111)') + ';">' + dept + '</button>';
+        }).join('') + '</div>' : '') +
         (students.length ?
           '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
           '<button type="button" class="btn ss-view-tab" data-v="table" style="padding:3px 14px;font-size:.76rem;">표</button>' +
           '<button type="button" class="btn ss-view-tab" data-v="chart" style="padding:3px 14px;font-size:.76rem;">그래프</button>' +
           '</div><div id="ssStudentsView"></div>' :
+          all.length ? '<p style="color:#A7A6A3;font-size:.84rem;">이 부서에는 아직 학생이 없습니다.</p>' :
           '<p style="color:#A7A6A3;font-size:.84rem;">교적에서 <b>주일학교</b>가 <b>어린이·중학생·고등학생</b>으로 지정된 교인이 아직 없습니다.<br>교적관리 → 교적 명단에서 학생의 이름을 클릭 → <b>수정</b> → ‘주일학교’ 항목을 지정해 주세요.</p>');
+      Array.prototype.forEach.call(box.querySelectorAll('.ss-lv-tab'), function (b) { b.onclick = function () { el._ssLv = b.dataset.lv; loadSsStudents(el, ctx, me); }; });
       var itemsBtn = box.querySelector('#ssItemsBtn');
       if (itemsBtn) itemsBtn.onclick = function () { ssItemManager(); };
       var bulkBtn = box.querySelector('#ssBulkBtn');
