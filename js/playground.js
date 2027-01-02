@@ -23,9 +23,11 @@ console.log('[playground.js] v20270103pg2');
   // 참가비가 모자라면 방에 들이지 않고 갈 길을 보인다(마지막 판단은 서버 play_round)
   function fee(g, f) {
     return (poor() ? shop() : Promise.resolve()).then(function () {
-      if (!poor()) return f(); busy = false; msg(purse.money_name + '이 모자랍니다. ', true);
-      var a = el('a', '달란트 마켓'), b = el('a', '혼자 하기'); a.href = 'talent-market.html'; b.href = g.info.page; $('msg').append(a, b); scrollTo(0, 0);
+      if (!poor()) return f(); busy = false; lack(g);
     });
+  }
+  function lack(g) {
+    msg(purse.money_name + '이 모자랍니다. ', true); var a = el('a', '달란트 마켓'), b = el('a', '혼자 하기'); a.href = 'talent-market.html'; b.href = g ? g.info.page : ''; $('msg').append(a); if (g) $('msg').append(b); scrollTo(0, 0);
   }
   // 한 번 누르면 끝날 때까지 다시 눌리지 않는다
   function act(p) { if (busy) return; busy = true; msg(''); p().catch(function (e) { busy = false; msg(e.message, true); scrollTo(0, 0); load(); }); }
@@ -65,7 +67,7 @@ console.log('[playground.js] v20270103pg2');
     PlayRoom.gate().then(PlayRoom.quit).then(load).then(function () {
       if (!H.players.length) return msg('교적과 이어진 정회원 계정으로 들어오시면 함께 할 수 있습니다.');
       if (!H.players.some(function (p) { return p.key === PlayRoom.me(); })) PlayRoom.me(H.players[0].key);
-      who(); msg(''); $('all').hidden = false; shop();
+      who(); msg(''); $('all').hidden = false; shop().then(function () { if (location.hash === '#short') { history.replaceState(null, '', location.pathname); if (poor()) lack(); } });
       setInterval(function () { if (!document.hidden && !busy) load().then(function () { if ($('msg').textContent === LOST) msg(''); }, function () { msg(LOST, true); }); }, 4000);
     }).catch(function (e) { msg(e.title ? e.title + '. ' + e.message : e.message, true); });
   }

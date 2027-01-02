@@ -5,7 +5,7 @@
  *   room.role 'host'|'guest'|'watch' · opt(고른 것의 번호) · names { host, guest } · round · seed · over(지금 판이 끝났는가)
  *   room.send(상태, 급함)           겨루는 사람의 상태를 통째로(2KB 아래). 0.5초에 한 번으로 묶인다. 쌓인 값으로 보낼 것 — 몇 번 빠져도 어긋나지 않게
  *   room.onState(function(who, 상태)) · onSeats(f) 사람이 들고 남 · onRound(f(판 번호, 씨앗수)) · onSay(f({sid,name,role,text})) · onClosed(f(까닭))
- *   room.onShort(f)                 내 데나리온(참가비)이 모자라 판이 시작되지 못했다. leave() 하고 달란트 마켓(talent-market.html)과 혼자 하기로 갈 길을 보일 것
+ *   room.onShort(f)                 내 데나리온(참가비)이 모자라 판이 시작되지 못했다. leave() 하고 달란트 마켓(talent-market.html)과 혼자 하기로 갈 길을 보일 것. 받지 않으면 놀이터로 돌려보내 거기서 알린다
  *   room.away('host'|'guest') 소식이 끊겼는가 · online() 나는 이어져 있는가
  *   room.start() 판 시작(연 사람만) · done(판 번호, 'win'|'lose'|'draw') · say(글)→막힌 까닭 또는 '' · sit() 구경하다 빈자리에 앉기 · leave()
  * 콘솔: [play-room.js] v20270103pg2 */
@@ -75,7 +75,7 @@ window.PlayRoom = (function () {
     function name() { R.names = { host: (of('host') || {}).name || '', guest: (of('guest') || {}).name || '' }; }
     name();
     function setRound(n, seed, over) { if (n > R.round) { R.round = n; R.seed = seed; R.over = !!over; tell('round', n, seed); } else if (n === R.round && over) R.over = true; }
-    function lack(w) { if (!shut && (w || []).indexOf(R.role) >= 0) tell('short'); }
+    function lack(w) { if (!shut && (w || []).indexOf(R.role) < 0) return; if (on.short.length) return tell('short'); R.leave().then(function () { location.replace('playground.html#short'); }); }
     function take(x) {
       if (shut) return;
       var was = of('host') && of('host').sid + '/' + (of('guest') || {}).sid; R.seats = x.seats; name(); if (x.role) R.role = x.role;

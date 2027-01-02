@@ -1,6 +1,6 @@
 /* david-duel.js — 다윗의 돌 던지기 대결: 화면 · 조작 · 무기고 · 혼자 하기 · 둘이 하기.
  * 놀이터의 방으로 들어오면(PlayRoom.arrive) 두 기기가 던지기 목록을 주고받고, 각자 같은 규칙으로 계산한다. */
-console.log('[david-duel.js] v20270103dv1');
+console.log('[david-duel.js] v20270103dv3');
 (function () {
   'use strict';
   var D = window.DUEL, E = window.DuelEngine, A = window.DuelArt, by = E.by, app = document.getElementById('app'), $ = function (i) { return document.getElementById(i); };
@@ -42,8 +42,8 @@ console.log('[david-duel.js] v20270103dv1');
   function on(sel, f) { app.querySelectorAll(sel).forEach(function (b) { b.addEventListener('click', function () { snd('tap'); f(b); }); }); }
 
   function home() {
-    page('<h1>다윗의 돌 던지기</h1><p class="lead">각도와 힘을 맞춰 번갈아 던져요</p><canvas class="hero" id="hero"></canvas><button class="main" id="solo">혼자 하기</button><button class="main alt" id="duo">한 기기로 둘이 하기</button><div class="two"><button class="main alt" id="arm">무기고</button><button class="main alt" id="gm">달란트 마켓</button></div>' + '', null);
-    hero(); $('solo').onclick = function () { snd('tap'); ladder(); }; $('duo').onclick = function () { snd('tap'); duo(); }; $('arm').onclick = function () { snd('tap'); armory('w'); }; $('gm').onclick = function () { snd('tap'); money(home); }; if (SV) market(); if (SV && SV.players.length > 1) { var wh = document.createElement('p'); wh.className = 'note'; wh.innerHTML = esc(SV.players.filter(function (p) { return p.key === SV.key; })[0].name) + ' <button type="button" id="who">바꾸기</button>'; app.firstChild.appendChild(wh); $('who').onclick = function () { snd('tap'); who(home); }; }
+    page('<h1>다윗의 돌 던지기</h1><p class="lead">각도와 힘을 맞춰 번갈아 던져요</p><canvas class="hero" id="hero"></canvas><button class="main" id="solo">혼자 하기</button>' + (SV ? '<button class="main alt" id="net">다른 기기와 겨루기</button>' : '') + '<button class="main alt" id="duo">한 기기로 둘이 하기</button><div class="two"><button class="main alt" id="arm">무기고</button><button class="main alt" id="gm">달란트 마켓</button></div>' + '', null);
+    if ($('net')) $('net').onclick = function () { location.href = 'playground.html'; }; hero(); $('solo').onclick = function () { snd('tap'); ladder(); }; $('duo').onclick = function () { snd('tap'); duo(); }; $('arm').onclick = function () { snd('tap'); armory('w'); }; $('gm').onclick = function () { snd('tap'); money(home); }; if (SV) market(); if (SV && SV.players.length > 1) { var wh = document.createElement('p'); wh.className = 'note'; wh.innerHTML = esc(SV.players.filter(function (p) { return p.key === SV.key; })[0].name) + ' <button type="button" id="who">바꾸기</button>'; app.firstChild.appendChild(wh); $('who').onclick = function () { snd('tap'); who(home); }; }
   }
   /* 마켓 화면이 아직 없으면 그리로 가는 단추를 감춘다 */
   var mk = null; function market() { mk = mk || fetch('talent-market.html', { method: 'HEAD' }).then(function (r) { return r.ok; }, function () { return false; }); ['gm', 'more'].forEach(function (i) { var b = $(i); if (!b) return; b.hidden = true; mk.then(function (ok) { b.hidden = !ok; if (i === 'gm' && !ok && b.parentNode) b.parentNode.style.gridTemplateColumns = '1fr'; }); }); }
@@ -215,29 +215,56 @@ console.log('[david-duel.js] v20270103dv1');
   }
   function mini(g) { var n = $('mini').getContext('2d'), m = g.m, w = g.mw, h = g.mh, s = w / E.W, t = h / 900, y = function (v) { return (v - 200) * t; }; n.clearRect(0, 0, w, h); n.drawImage(g.land, 0, 200, E.W, 900, 0, 0, w, h); m.objs.forEach(function (o) { n.fillStyle = '#5b5348'; n.fillRect((o.x - o.w / 2) * s, y(o.y - o.h), o.w * s, o.h * t); }); m.P.forEach(function (p, i) { n.fillStyle = i ? '#C8372D' : '#1F5E92'; n.beginPath(); n.arc(p.x * s, y(p.y - 40), 4.5 * g.d, 0, 7); n.fill(); n.strokeStyle = '#fff'; n.lineWidth = 1.5 * g.d; n.stroke(); }); n.fillStyle = '#16181b'; m.projs.forEach(function (q) { n.beginPath(); n.arc(q.x * s, Math.max(3, y(q.y)), 2.5 * g.d, 0, 7); n.fill(); }); var vw = g.vw / g.cam.z; n.strokeStyle = '#16181b'; n.lineWidth = 1.5 * g.d; n.strokeRect(clamp((g.cam.x - vw / 2) * s, 1, w), 1, Math.min(vw * s, w - 2), h - 2); }
 
-  /* ── 놀이터의 방 ── 상태 = { ld 차림, ok 준비, rd 판, seed, map, sh 내가 던진 목록 } */
+  /* ── 놀이터의 방 ── 상태 = { ld 차림, want 할 준비가 된 판, g 지금 판, sh 내가 던진 목록, lost 새로고침으로 진 판, won 상대가 사라져 이긴 판 }
+   *  판 번호와 씨앗수는 서버가 정해 세 사람에게 똑같이 보낸다. 맵은 방을 열 때 고른 것(0 = 아무 데나) */
   function clean(l, name, im) { l = l || {}; var w = by(D.WEAPONS, l.w) || D.WEAPONS[0], n = function (v, m) { return clamp(Math.floor(+v) || 0, 0, m); }, st = (Array.isArray(l.st) ? l.st : []).filter(function (s, i, a) { return typeof s === 'string' && by(D.STONES, s) && a.indexOf(s) === i; }).slice(0, 6), sl = {}, gr = {}; if (st.indexOf('pebble') < 0) st = ['pebble'].concat(st.slice(0, 5)); st.forEach(function (s) { sl[s] = n((l.sl || {})[s], 4); }); D.GEAR.forEach(function (x) { gr[x.id] = n((l.gear || {})[x.id], 5); }); return { name: name, im: im, w: w.id, wl: n(l.wl, 4), st: st, sl: sl, gear: gr }; }
+  var rnd = 0;
   function netplay(r) {
-    room = r; var role = r.role, mineS = { ld: null, ok: 0, rd: 0, sh: [] }, ST = { host: null, guest: null }, now = 0, mapPick = r.opts && r.opts.map != null ? +r.opts.map : -1, asked = false, W8 = function (t) { page('<h2>' + esc(t) + '</h2><p class="lead">' + esc((r.names.host || '') + (r.names.guest ? ' 대 ' + r.names.guest : '')) + '</p><canvas class="hero" id="hero"></canvas><button class="main alt" id="lv">놀이터로</button>', out); hero(); $('lv').onclick = out; };
-    function out() { try { r.leave(); } catch (e) { } location.href = 'playground.html'; }
-    function push() { r.send(mineS); } function st(w) { return w === role ? mineS : ST[w]; }
+    room = r; var role = r.role, foe = role === 'host' ? 'guest' : 'host', me = { ld: null, want: 0, g: 0, sh: [] }, now = 0, due = null, asking = false, foeSid = '', log = [], shutWhy = '';
+    function out() { if (G) G.dead = true; r.leave().then(go, go); function go() { location.replace('playground.html'); } }
+    function st(w) { return w === role ? me : r.last[w]; } function put(p) { for (var k in p) me[k] = p[k]; r.send(me, true); }
+    function sid(w) { var x = r.seats.filter(function (q) { return q.role === w; })[0]; return x && x.sid; }
+    function wait(t, m) { page('<h2>' + esc(t) + '</h2><p class="lead" role="status">' + esc(m || '') + '</p><canvas class="hero" id="hero"></canvas>' + (role === 'watch' && !shutWhy ? chat() : '') + '<button class="main alt" id="lv">놀이터로</button>', out); hero(); $('lv').onclick = out; if (role === 'watch' && !shutWhy) talk(); }
     function shot(a, n) { if (!Array.isArray(a) || a.length < 7 || a[0] !== n || !a.every(function (v) { return typeof v === 'number' && isFinite(v); })) return null; return [n, clamp(Math.round(a[1]), 0, 90), clamp(Math.round(a[2]), 0, 100), clamp(a[3] | 0, 0, D.STONES.length - 1), clamp(a[4], 24, E.W - 24), clamp(a[5], 0, E.H), a[6] < 0 ? -1 : 1]; }
+    function next(n, cur) { var q = st(cur ? 'guest' : 'host'); if (!q || q.g !== now || !Array.isArray(q.sh)) return null; for (var i = 0; i < q.sh.length; i++) if (q.sh[i] && q.sh[i][0] === n) return shot(q.sh[i], n); return null; }
+    function start() { if (asking || role !== 'host') return; asking = true; r.start().catch(function (e) { if (!G || G.over) wait('아직 시작하지 못했어요', e && /[가-힣]/.test(e.message || '') ? e.message : '곧 다시 해 볼게요.'); }).then(function () { setTimeout(function () { asking = false; look(); }, 1500); }); }
+    /* 두 사람이 다음 판을 하겠다고 하면 연 사람이 시작을 부르고, 번호가 오면 두 사람의 차림이 다 온 뒤에 시작한다 */
     function look() {
-      var h = st('host'), g = st('guest'); if (role === 'host' && h.ok && g && g.ok && g.ok === h.ok && !asked && h.rd !== h.ok * 1e6 && (!G || G.over)) { asked = true; Promise.resolve(r.start()).then(function (n) { mineS.rd = +n || Date.now() % 1e6; mineS.ok = 0; mineS.seed = Math.random() * 1e9 | 0; mineS.map = mapPick >= 0 && mapPick < 12 ? mapPick : Math.random() * 12 | 0; mineS.sh = []; asked = false; push(); look(); }, function () { asked = false; }); return; }
-      if (h && g && h.ld && g.ld && h.rd && h.rd !== now) { now = h.rd; if (role === 'guest') { mineS.rd = now; mineS.ok = 0; mineS.sh = []; push(); } begin({ map: clamp(h.map | 0, 0, 11), seed: h.seed | 0, first: now % 2, players: [clean(h.ld, r.names.host || '방장', 'david'), clean(g.ld, r.names.guest || '손님', 'red')] }, { net: role, next: function (n, cur) { var s = st(cur ? 'guest' : 'host'); if (!s || s.rd !== now || !Array.isArray(s.sh)) return null; for (var i = 0; i < s.sh.length; i++) if (s.sh[i] && s.sh[i][0] === n) return shot(s.sh[i], n); return null; }, onShot: function (s) { mineS.sh.push(s); push(); }, onEnd: function (w, won) { if (role !== 'watch') r.done(now, w < 0 ? 'draw' : won ? 'win' : 'lose'); }, onAgain: function (b) { b.disabled = true; b.textContent = '상대를 기다려요'; mineS.ok = now + 1; push(); look(); }, onQuit: out }); }
+      if (shutWhy) return; var f = st(foe), n = r.round + 1;
+      if (role === 'host' && me.want === n && f && f.want === n && !r.away(foe) && (!G || G.over)) start();
+      if (due) { var h = st('host'), g = st('guest'); if (h && g && h.g === due[0] && g.g === due[0] && h.ld && g.ld) { var d = due; due = null; play(d[0], d[1], h.ld, g.ld); } }
     }
-    r.onState(function (who, s) { if (who !== role && s && typeof s === 'object') { ST[who] = s; look(); } }); if (r.onSay) r.onSay(function (a, b) { var t = typeof a === 'string' ? a : a && a.text; if (G && t) say((a && a.name ? a.name + ': ' : '') + String(t).slice(0, 40), 2); });
-    r.onSeats(function () { if (G && !G.over && role !== 'watch' && !r.names[role === 'host' ? 'guest' : 'host']) finish(G, role === 'host' ? 0 : 1, '상대가 나갔어요'); });
-    var gone = 0; setInterval(function () { if (!G || G.over || role === 'watch') { gone = 0; return; } if (r.away(role === 'host' ? 'guest' : 'host')) { if (++gone === 5) say('상대의 연결을 기다려요', 3); if (gone > 40) finish(G, role === 'host' ? 0 : 1, '상대가 돌아오지 않았어요'); } else gone = 0; }, 1000);
-    if (role === 'watch') { W8('구경하러 왔어요'); look(); return; }
-    loadout('준비 끝', function () { var m = mine(''); delete m.name; delete m.im; mineS.ld = m; mineS.ok = 1; push(); W8('상대를 기다려요'); look(); }, out, '키운 무기와 돌을 그대로 들고 겨뤄요.');
+    function play(n, seed, a, b) {
+      rnd = now = n; foeSid = sid(foe); gone = 0; var o = r.opt | 0, map = o >= 1 && o <= 12 ? o - 1 : Math.abs(seed | 0) % 12;
+      var g = begin({ map: map, seed: seed | 0, first: n % 2, players: [clean(a, r.names.host || '방장', 'david'), clean(b, r.names.guest || '손님', 'red')] }, { net: role, next: next, onShot: function (q) { me.sh.push(q); put(); }, onEnd: function (w, won) { if (role === 'watch') return; var res = w < 0 ? 'draw' : won ? 'win' : 'lose'; setTimeout(function () { r.done(n, res); }, res === 'win' ? 300 : 0); }, onAgain: again, onQuit: out });
+      if (role === 'watch') { var c = $('ctl'); c.className = 'ctl talk'; c.innerHTML = chat(); talk(); fast(g); }
+    }
+    /* 늦게 들어온 구경꾼은 지나간 차례를 바로 따라잡는다 */
+    function fast(g) { var m = g.m, set = function () { for (var i = 0; m.busy && i < 6000; i++) m.step(); }, q; if (!next(m.turn + 1, 1 - m.cur)) return; set(); while (!m.over && (q = next(m.turn, m.cur)) && next(m.turn + 1, 1 - m.cur)) { m.P[m.cur].x = q[4]; m.P[m.cur].y = q[5]; m.fire(q); set(); m.endTurn(); set(); } m.ev = m.ev.filter(function (e) { return e.k === 'over'; }); g.land = A.land(m); if (m.ev.length) events(g); if (!g.over) turnUI(g); }
+    function again() { if (!sid(foe)) { G && (G.dead = true); ready(); return; } var b = $('again'); if (b) { b.disabled = true; b.textContent = '상대를 기다려요'; } put({ want: r.round + 1 }); look(); }
+    function ready() { put({ want: r.round + 1 }); wait(sid(foe) ? '상대를 기다려요' : '방을 열었어요', sid(foe) ? '상대가 준비하면 바로 시작해요.' : '누군가 놀이터에서 참여를 누르고 준비하면 시작해요.'); look(); }
+    function left(why) { if (!G || G.over || role === 'watch') return; put({ won: now }); finish(G, role === 'host' ? 0 : 1, why); }
+    /* 구경: 글과 빈자리에 앉기 */
+    function chat() { return '<div id="log"></div><form id="tk"><input id="msg" maxlength="60" autocomplete="off" placeholder="할 말" aria-label="할 말"><button type="submit">보내기</button></form><p class="note" id="merr" role="status"></p><button type="button" class="main alt" id="sit" hidden>빈자리에 앉기</button>'; }
+    function line(m) { var L = $('log'); if (!L) return; var p = document.createElement('p'), b = document.createElement('b'); b.textContent = m.name; p.append(b, ' ' + m.text); L.append(p); L.scrollTop = L.scrollHeight; }
+    function talk() { log.forEach(line); $('tk').onsubmit = function (e) { e.preventDefault(); var t = $('msg').value.trim(); if (!t) return; $('msg').value = ''; r.say(t).then(function (bad) { if ($('merr')) $('merr').textContent = bad || ''; if (bad && $('msg') && !$('msg').value) $('msg').value = t; }); }; $('sit').hidden = !!r.names.guest; $('sit').onclick = function () { var b = this; b.disabled = true; r.sit().catch(function (e) { b.disabled = false; $('merr').textContent = e.message; }); }; }
+    r.onSay(function (m) { if (role === 'watch') { log = log.concat([m]).slice(-40); line(m); } else if (G && m.sid !== r.sid) say(m.name + ': ' + String(m.text).slice(0, 40), 2.4); });
+    r.onRound(function (n, seed) { due = [n, seed]; if (role !== 'watch') put({ g: n, sh: [], want: 0 }); look(); });
+    r.onState(function (w, q) { if (role !== 'watch' && w === foe && G && !G.over && q.g === now) { if (q.lost === now) { left('상대가 판을 떠났어요'); return; } if (q.won === now) { finish(G, role === 'host' ? 1 : 0, '자리를 오래 비웠어요'); return; } } look(); });
+    r.onSeats(function () { if (role === 'watch') { if ($('sit')) $('sit').hidden = !!r.names.guest; return; } if (G && !G.over && sid(foe) !== foeSid) left('상대가 나갔어요'); else if (me.want && (!G || G.over && !sid(foe))) ready(); });
+    r.onClosed(function (w) { shutWhy = w; if (G && !G.over && role !== 'watch') { left('상대가 나갔어요'); } else if (!G || role === 'watch') wait(w, ''); if ($('again')) $('again').hidden = true; });
+    var gone = 0; setInterval(function () { look(); if (!G || G.over || role === 'watch' || document.hidden || !r.online()) { gone = 0; return; } if (r.away(foe)) { if (++gone === 3) say('상대의 연결을 기다려요', 3); if (gone > 30) left('상대가 돌아오지 않았어요'); } else gone = 0; }, 1000);
+    if (role === 'watch') { wait('구경하러 왔어요', r.names.guest ? '던진 것을 받고 있어요.' : '새 상대를 기다리고 있어요.'); if (r.round && !r.over) due = [r.round, r.seed]; look(); return; }
+    /* 겨루다 새로고침하면 던진 목록이 없어지므로 그 판은 진 것으로 한다 */
+    if (r.round && !r.over) { put({ g: r.round, lost: r.round }); r.done(r.round, 'lose'); }
+    loadout('준비 끝', function () { var m = mine(''); delete m.name; delete m.im; me.ld = m; ready(); }, out, '키운 무기와 돌을 그대로 들고 겨뤄요.');
   }
 
   function enter() { var go = window.PlayRoom && PlayRoom.arrive ? PlayRoom.arrive('david') : Promise.resolve(null); return go.then(function (r) { if (r) netplay(r); else home(); }); }
-  function shut(t, m) { app.innerHTML = '<div class="pg"><h2>' + esc(t) + '</h2><p class="lead" role="status">' + esc(m) + '</p><a class="main alt" style="display:grid;place-items:center;text-decoration:none" href="home.html">홈페이지로</a></div>'; }
+  function shut(t, m, room) { app.innerHTML = '<div class="pg"><h2>' + esc(t) + '</h2><p class="lead" role="status">' + esc(m) + '</p><a class="main alt" style="display:grid;place-items:center;text-decoration:none" href="' + (room ? 'playground.html">놀이터로' : 'home.html">홈페이지로') + '</a></div>'; }
   app.innerHTML = ''; A.load().then(function () {
     if (!window.PlayRoom || !PlayRoom.rpc) return enter();
-    return PlayRoom.gate().then(function () { return PlayRoom.rpc('duel_home'); }).then(function (h) { var l = h.players; MN = h.money_name || MN; if (!l.length) { shut('정회원만 할 수 있습니다', '교적과 이어진 정회원 계정으로 로그인해 주세요.'); return; } SV = { players: l, key: '' }; if (l.length === 1) { pickPlayer(l[0]); return enter(); } who(enter); });
-  }).catch(function (e) { console.warn('[david-duel]', e); shut(e.title || '연결이 잘 되지 않습니다', e.title ? e.message : '잠시 뒤에 다시 열어 주세요.'); });
-  window.__duel = { get g() { return G; }, S: S, tick: function (s) { for (var i = 0; G && i < s * 30; i++) tick(G, 1 / 30); if (G) draw(G); } };
+    return PlayRoom.gate().then(function () { return PlayRoom.rpc('duel_home'); }).then(function (h) { var l = h.players; MN = h.money_name || MN; if (!l.length) { shut('정회원만 할 수 있습니다', '교적과 이어진 정회원 계정으로 로그인해 주세요.'); return; } SV = { players: l, key: '' }; var rm = /[?&]room=/.test(location.search) && l.filter(function (p) { return p.key === PlayRoom.me(); })[0]; if (rm) { pickPlayer(rm); return enter(); } if (l.length === 1) { pickPlayer(l[0]); return enter(); } who(enter); });
+  }).catch(function (e) { console.warn('[david-duel]', e); shut(e.title || '연결이 잘 되지 않습니다', e.title ? e.message : '잠시 뒤에 다시 열어 주세요.', e.room); });
+  window.__duel = { get g() { return G; }, S: S, round: function () { return rnd; }, shoot: function (p) { shoot(G, p); }, tick: function (s) { for (var i = 0; G && i < s * 30; i++) tick(G, 1 / 30); if (G) draw(G); } };
 })();
