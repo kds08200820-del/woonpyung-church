@@ -8,12 +8,26 @@
  *  · 함께 넘기기: 서버가 '바뀌었다'는 신호(Supabase Realtime)를 보내면 다시 읽는다. 신호가 한 번이라도 온 모임은 5초마다, 그 전에는 2초마다 스스로도 읽는다(신호가 막힌 와이파이에서도 넘어가게)
  *  · 장면 종류(t): cover 표지 · choice 고르기 · word 말씀 · talk 풀이 · ask 적는 질문 · name 이름 넣어 읽기 · image 그림 · video 영상
  */
-console.log('[ss-group.js] v20270102g2');
+console.log('[ss-group.js] v20270102g3');
 
 (function () {
   var QRGEN = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
   var SITE = 'https://k-logos.com/g/?';
   var KIND = { cover: '첫 화면', choice: '여는 질문', word: '말씀', talk: '풀이', ask: '나눔', name: '한 주 살기', image: '그림', video: '영상' };
+  // 둥근 선 아이콘(직접 그림) — 장면 종류마다 하나
+  var ICON = {
+    cover: '<path d="M12 6.8c-1.9-1.5-4.4-2.1-7.3-2.1A1.2 1.2 0 0 0 3.5 5.9v11a1.2 1.2 0 0 0 1.2 1.2c2.9 0 5.4.6 7.3 2.1 1.9-1.5 4.4-2.1 7.3-2.1a1.2 1.2 0 0 0 1.2-1.2v-11a1.2 1.2 0 0 0-1.2-1.2c-2.9 0-5.4.6-7.3 2.1z"/><path d="M12 6.8v13.4"/>',
+    choice: '<path d="M12 4c-5 0-8.5 3.2-8.5 7.3 0 2.3 1.1 4.3 2.9 5.6L6 20.2l3.6-1.8c.8.2 1.6.2 2.4.2 5 0 8.5-3.2 8.5-7.3S17 4 12 4z"/><path d="M8.5 11.4h.01M12 11.4h.01M15.5 11.4h.01" stroke-width="2.4"/>',
+    talk: '<path d="M8.8 16.2c0-1.3-.7-2-1.4-2.9a6 6 0 1 1 9.2 0c-.7.9-1.4 1.6-1.4 2.9z"/><path d="M9.6 19.8h4.8"/>',
+    ask: '<path d="M5 19l.9-3.9L15.8 5.2a2.1 2.1 0 0 1 3 3L8.9 18.1z"/><path d="M13.8 7.2l3 3"/>',
+    name: '<circle cx="12" cy="8.2" r="3.9"/><path d="M4.8 20c.6-3.6 3.5-5.7 7.2-5.7s6.6 2.1 7.2 5.7"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="9.8" r="1.6"/><path d="M4 17l4.6-3.8 3 2.3 4-4 4.7 4.4"/>',
+    video: '<rect x="3.5" y="5" width="17" height="14" rx="3.8"/><path d="M10.3 9.3v5.4l4.4-2.7z"/>',
+    back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', next: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>', check: '<path d="M5.5 12.5l4.3 4.3 8.7-9.3"/>'
+  };
+  ICON.word = ICON.cover;
+  function ic(k) { return '<svg class="ssg-i" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[k] || ICON.talk) + '</svg>'; }
+  function head(s) { return '<p class="ssg-eye"><span class="ssg-ico">' + ic(s.t) + '</span>' + esc(s.k || KIND[s.t] || '') + '</p>'; }
   var X = null, V = null;        // V: 지금 보는 모임(ss_group_view)
   var SEQ = 0, TIMER = 0, CH = null, TOPIC = '', SUB = false, LOOK = 0, DRAFT = {}, MYNAME = '', SURE = false, NOTE = '', BUSY = false, SIG = '';
 
@@ -30,12 +44,11 @@ console.log('[ss-group.js] v20270102g2');
   }
   function kd(s) { var p = String(s).split('-'); return +p[1] + '월 ' + +p[2] + '일'; }
   function hm(s) { var d = new Date(s); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
-  function dc(d) { return d === '고등부' ? ' is-high' : ' is-mid'; }
   function url(u) { u = String(u || ''); return /^(https:\/\/|images\/|video\/)/.test(u) ? esc(u) : ''; }
   function para(s) { return esc(s).replace(/\n/g, '<br>'); }
   // '지우야' · '민준아' — 받침에 맞춰
   function callName(n) { n = String(n || '').trim(); if (!n) return '○○아'; var c = n.charCodeAt(n.length - 1) - 0xAC00; return n + (c >= 0 && c < 11172 && c % 28 ? '아' : '야'); }
-  function crumb(t) { return '<nav class="ssg-crumb" aria-label="위치"><a href="#">강의실</a> › <a href="#group">소그룹 성경공부 모임</a>' + (t ? ' › <span>' + esc(t) + '</span>' : '') + '</nav>'; }
+  function crumb(t) { return '<nav class="ssg-crumb" aria-label="위치"><a href="' + (t ? '#group' : '#') + '">' + ic('back') + (t ? '소그룹 성경공부 모임' : '강의실') + '</a></nav>'; }
   function stop() {
     clearTimeout(TIMER); TIMER = 0; SIG = '';
     if (CH) { try { window.__sb.removeChannel(CH); } catch (e) { } CH = null; }
@@ -56,7 +69,7 @@ console.log('[ss-group.js] v20270102g2');
         slot.innerHTML = '<header class="cr-sect-head"><p class="cr-sect-eye">중등부 · 고등부</p><h2>소그룹 성경공부 모임</h2></header><div class="ssg-home">' +
           r.depts.map(function (d) {
             var l = pick(d.lessons, r.today);
-            return '<a class="ssg-door' + dc(d.dept) + '" href="' + (l ? '#group/m/' + l.id : '#group') + '"><b>' + esc(d.dept) + '</b><span>' + (l ? esc(l.title) : '교재를 준비하고 있습니다') + '</span><small>' +
+            return '<a class="ssg-door' + '" href="' + (l ? '#group/m/' + l.id : '#group') + '"><span class="ssg-ico">' + ic('cover') + '</span><b>' + esc(d.dept) + '</b><span>' + (l ? esc(l.title) : '교재를 준비하고 있습니다') + '</span><small>' +
               (l ? kd(l.date) + ', ' + stateText(l, r.today) : '') + '</small></a>';
           }).join('') + '</div>';
         slot.hidden = false;
@@ -94,8 +107,8 @@ console.log('[ss-group.js] v20270102g2');
   function list(r) {
     if (!r.depts.length) return card('<h2>소그룹 성경공부 모임</h2><p>중등부와 고등부 학생, 담당 선생님이 들어오는 곳입니다.<br>학생인데 이 화면이 보이면 선생님께 말씀해 주세요.</p><div class="cr-acts"><a class="cr-line" href="#">강의실 첫 화면</a></div>');
     put(crumb('') + r.depts.map(function (d) {
-      return '<section class="ssg-dept' + dc(d.dept) + '"><h2>' + esc(d.dept) + '</h2>' + (d.lessons.length ? '<ol>' + d.lessons.map(function (l) {
-        return '<li><a href="#group/m/' + l.id + '"><span><b>' + esc(l.title) + '</b><small>' + kd(l.date) + ', ' + esc(l.scripture) + '</small></span><em class="' + (l.state === 'live' ? 'is-live' : '') + '">' + stateText(l, r.today) + '</em></a></li>';
+      return '<section class="ssg-dept"><h2>' + esc(d.dept) + '</h2>' + (d.lessons.length ? '<ol>' + d.lessons.map(function (l) {
+        return '<li><a href="#group/m/' + l.id + '"><span><b>' + esc(l.title) + '</b><small>' + kd(l.date) + ', ' + esc(l.scripture) + '</small></span><em class="' + (l.state === 'live' ? 'is-live' : '') + '">' + stateText(l, r.today) + '</em>' + ic('next') + '</a></li>';
       }).join('') + '</ol>' : '<p class="ssg-none">아직 올라온 교재가 없습니다.</p>') + '</section>';
     }).join(''));
   }
@@ -159,11 +172,11 @@ console.log('[ss-group.js] v20270102g2');
   /* ═════════════ 장면 ═════════════ */
   function slideHTML(s, shown) {
     if (!s) return '';
-    if (shown) return '<div class="ssg-slide"><p class="ssg-eye">함께 보는 답</p><h2>“' + para(shown) + '”</h2></div>';
+    if (shown) return '<div class="ssg-slide"><p class="ssg-eye"><span class="ssg-ico">' + ic('choice') + '</span>함께 보는 답</p><h2>“' + para(shown) + '”</h2></div>';
     var img = url(s.img), vid = url(s.video);
     return '<div class="ssg-slide is-' + esc(s.t) + '">' + (img ? '<img src="' + img + '" alt="' + esc(s.alt || '') + '">' : '') +
       (vid ? '<video src="' + vid + '" controls playsinline preload="metadata"></video>' : '') +
-      '<p class="ssg-eye">' + esc(s.k || KIND[s.t] || '') + '</p><h2>' + para(s.h) + '</h2>' + (s.body ? '<p class="ssg-body">' + para(s.body) + '</p>' : '') + (s.r ? '<p class="ssg-ref">' + esc(s.r) + '</p>' : '') + '</div>';
+      (s.t === 'cover' ? '<span class="ssg-ico">' + ic('cover') + '</span>' : head(s)) + '<h2>' + para(s.h) + '</h2>' + (s.body ? '<p class="ssg-body">' + para(s.body) + '</p>' : '') + (s.r ? '<p class="ssg-ref">' + esc(s.r) + '</p>' : '') + '</div>';
   }
   function draw() {
     var h = V.teacher ? teacher() : student();
@@ -172,7 +185,7 @@ console.log('[ss-group.js] v20270102g2');
     var old = X.root.querySelector('.ssg-view'), was = SIG;
     SIG = h;
     var oldView = old && old.innerHTML, vid = old && old.querySelector('video');
-    put(crumb(V.dept + ' ' + kd(V.date)) + '<div class="ssg-room' + dc(V.dept) + (V.teacher ? ' is-teacher' : ' is-student') + '">' + h + '</div>');
+    put(crumb(V.dept + ' ' + kd(V.date)) + '<div class="ssg-room' + (V.teacher ? ' is-teacher' : ' is-student') + '">' + h + '</div>');
     var now = $('.ssg-view');
     if (vid && now && oldView === now.innerHTML) now.parentNode.replaceChild(old, now);      // 보던 영상은 그대로
     bind();
@@ -224,7 +237,7 @@ console.log('[ss-group.js] v20270102g2');
     if (!V.entered) return '<div class="cr-card"><h2>' + (V.state === 'live' ? '교재의 QR을 찍어 들어오세요' : '아직 소그룹 성경공부 모임이 시작되지 않았습니다') + '</h2><p>' + esc(V.title) + ', ' + esc(V.scripture) + '<br>' +
       (V.state === 'live' ? '종이 교재 오른쪽 위에 QR이 있습니다. 카메라가 안 되면 선생님께 말씀해 주세요.' : kd(V.date) + ' 모임에서 선생님이 시작하면 QR로 들어옵니다.') + '</p></div>';
     var c = V.slide, mine = V.mine[V.cur], h = '<div class="ssg-view">' + slideHTML(c, V.shown) + '</div>';
-    if (!V.shown && c && c.t === 'choice') h += '<div class="ssg-in-box ssg-opts">' + (c.options || []).map(function (o, i) { return '<button type="button" data-pick="' + i + '" aria-pressed="' + !!(mine && mine.choice === i) + '">' + esc(o) + '</button>'; }).join('') + priv() + '</div>';
+    if (!V.shown && c && c.t === 'choice') h += '<div class="ssg-in-box ssg-opts">' + (c.options || []).map(function (o, i) { return '<button type="button" data-pick="' + i + '" aria-pressed="' + !!(mine && mine.choice === i) + '"><span>' + esc(o) + '</span>' + ic('check') + '</button>'; }).join('') + priv() + '</div>';
     if (!V.shown && c && c.t === 'ask') h += '<div class="ssg-in-box"><label for="ssgTxt">내 생각</label><textarea id="ssgTxt" rows="4" maxlength="1000"></textarea><button type="button" class="cr-btn" data-send>' + (mine ? '고쳐 보내기' : '선생님께 보내기') + '</button>' + (mine ? '<p class="ssg-ok">보냈습니다.</p>' : '') + priv() + '</div>';
     if (!V.shown) h += nameBox(c);
     return h + (NOTE ? '<p class="cr-warn" role="alert">' + esc(NOTE) + '</p>' : '') + '<p class="ssg-foot">' + (V.practice ? '연습 모임입니다' : '출석했습니다') + '. 선생님 화면과 함께 넘어갑니다. ' + (V.cur + 1) + ' / ' + V.total + '</p>';
@@ -282,13 +295,13 @@ console.log('[ss-group.js] v20270102g2');
     var line = '<i class="ssg-ln"></i>';
     put(crumb('인쇄용 교재') + '<div class="ssg-acts ssg-noprint"><button type="button" class="cr-btn" data-print disabled>인쇄</button><a class="cr-line" href="#group/m/' + V.id + '">모임 화면</a></div>' +
       (V.status === '초안' ? '<p class="cr-warn ssg-noprint">초안입니다. 공개해야 QR이 열립니다.</p>' : '') +
-      '<article class="ssg-paper' + dc(V.dept) + '"><header><div><p>운평장로교회 ' + esc(V.dept) + ', ' + String(V.date).split('-')[0] + '년 ' + kd(V.date) + '</p><h1>' + esc(V.title) + '</h1><p>' + esc(V.scripture) + '</p><p class="nm">이름</p></div><div class="qr"><div data-qr></div><small>찍으면 입장과 출석</small></div></header>' +
+      '<article class="ssg-paper"><header><div><p>운평장로교회 ' + esc(V.dept) + ', ' + String(V.date).split('-')[0] + '년 ' + kd(V.date) + '</p><h1>' + esc(V.title) + '</h1><p>' + esc(V.scripture) + '</p><p class="nm">이름</p></div><div class="qr"><div data-qr></div><small>찍으면 입장과 출석</small></div></header>' +
       V.slides.map(function (s) {
         if (s.t === 'cover' || s.t === 'video') return '';
         var img = url(s.img);
-        return '<section><h2>' + esc(s.k || KIND[s.t] || '') + '</h2>' + (img ? '<img src="' + img + '" alt="">' : '') + '<p class="' + (s.t === 'word' ? 'wd' : '') + '">' + para(s.h) + '</p>' + (s.body ? '<p>' + para(s.body) + '</p>' : '') + (s.r ? '<small>' + esc(s.r) + '</small>' : '') +
+        return '<section class="is-' + esc(s.t) + '"><h2><span class="ssg-ico">' + ic(s.t) + '</span>' + esc(s.k || KIND[s.t] || '') + '</h2><div>' + (img ? '<img src="' + img + '" alt="">' : '') + '<p class="' + (s.t === 'word' ? 'wd' : '') + '">' + para(s.h) + '</p>' + (s.body ? '<p>' + para(s.body) + '</p>' : '') + (s.r ? '<small>' + esc(s.r) + '</small>' : '') +
           (s.t === 'choice' ? '<ul>' + (s.options || []).map(function (o) { return '<li>' + esc(o) + '</li>'; }).join('') + '</ul>' : '') +
-          (s.t === 'ask' ? line + line + line : '') + (s.t === 'name' ? '<p class="wd">' + esc(String(s.tpl || '').replace(/\{이름\}/g, '____________')) + '</p>' : '') + '</section>';
+          (s.t === 'ask' ? line + line + line : '') + (s.t === 'name' ? '<p class="wd">' + esc(String(s.tpl || '').replace(/\{이름\}/g, '____________')) + '</p>' : '') + '</div></section>';
       }).join('') + '</article>');
     load().then(function (q) {
       var e = $('[data-qr]'); if (!e) return;
