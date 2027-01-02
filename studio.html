@@ -1332,6 +1332,11 @@ function putDawnTimes(d){
  const t=dawnTimes(b.text,!!d.mode);if(t===b.text)return false
  b.text=t;keepWords(b);return true
 }
+// 예배 순서에서 이름만 있고 내용이 빈 줄을 새 자료로 채운 글 (2027-01-02 — 저장한 뒤 설교 매니저에 곡을 넣었는데 주보에는 비어 있던 일)
+function fillOrderBlanks(cur,src,only){
+ const S=new Map(splitItems('order',src).map(x=>[x.k,x.v])),empty=v=>!v.split('　').slice(1).join('').trim()
+ return joinItems('order',splitItems('order',cur).map(x=>x.k[0]==='n'&&empty(x.v)&&S.has(x.k)&&!empty(S.get(x.k))&&(!only||only===x.k)?{...x,v:S.get(x.k)}:x))
+}
 const ROLE_NAMES={order:'예배 순서',wed:'수요기도회',dawn:'새벽기도회',offering:'헌금',service:'봉사자',news:'한 주의 소식',info:'예배 및 교육 안내',team:'섬기는 사람',partners:'후원 선교지'}
 // 빈 칸을 눌러 바로 쓴 글은 text 가 아니라 words 에 있다 — 그것도 쓴 글로 본다 (2027-01-02 「말씀과 실천」이 책 소개로 바뀌던 일)
 const typedIn=(b,title)=>Object.entries(b?.words||{}).some(([k,w])=>w.date===doc.date&&(title||!/\|(running|folio|sectionName)/.test(k))&&(w.runs||[]).some(r=>r.t?.trim())&&(w.runs||[]).map(r=>r.break?'\n':r.t).join('')!==w.orig)
@@ -1491,7 +1496,7 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
    doc.date=date
    putDawnTimes(result.dawn)
    // 이번에 받은 자료를 적어 둔다 — 저장한 뒤 다시 자동생성할 때 무엇이 바뀌었는지 견준다
-   if(moved||!doc.auto)doc.auto={}
+   if(moved||!doc.auto)doc.auto={v:2}
    for(const b of doc.pages.flat()){const k=b.role||b.key;if(src[k]&&!b.pic&&(b.text===src[k]||k==='offering'&&orderedGifts(b.text)===src[k]||fillAll))doc.auto[k]=src[k]}
    show(1)
    const ord=page().findIndex(b=>b.key==='order')
@@ -1517,6 +1522,15 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
     const X=splitItems(k,b.text),Y=X.filter(x=>!/^주일\s*헌금\|/.test(x.k));if(X.length!==Y.length){b.text=joinItems(k,Y);keepWords(b);put.push('주일헌금 뺌')}
    }
    const now=src[k],was=doc.auto[k];if(!now)continue
+   // 받은 자료 기록이 없거나 그 기록을 처음 적던 때(1판)의 주보는, 비어 있는 순서 내용을 한 번 채운다. 그 뒤로는 기록과 견주어 바뀐 것만
+   if(k==='order'&&!(doc.auto.v>=2)&&!blankBox(b)){
+    const t0=b.text,had=live(b)
+    for(const {k:one} of splitItems(k,now)){
+     const t=b.text,w=b.words,f=fillOrderBlanks(t,now,one);if(f===t||f===joinItems(k,splitItems(k,t)))continue
+     b.text=f;keepWords(b);if(live(b)<had){b.text=t;if(w)b.words=w;else delete b.words}
+    }
+    if(b.text!==t0)put.push('예배 순서의 빈 내용')
+   }
    if(blankBox(b)){if(b.text!==now){b.text=now;delete b.words;put.push(ROLE_NAMES[k])}doc.auto[k]=now;continue}
    if(was===undefined){   // 예전에 저장한 주보에는 받은 자료 기록이 없다 — 저장한 글을 그대로 두고 지금부터 견준다
     if(joinItems(k,splitItems(k,b.text))!==joinItems(k,splitItems(k,now)))differ.push(ROLE_NAMES[k])
@@ -1541,11 +1555,16 @@ function connectSermons(read,readDirectory,saveDawn,saveSpecial,readSpecial,publ
    if(m.clash.length)mine.push(ROLE_NAMES[k]+'('+m.clash.join(', ')+')')
    doc.auto[k]=now
   }
+  doc.auto.v=2
   if(result.notes)doc.notes=result.notes.id;else delete doc.notes
   const week=specialSet?.week,bk=doc.pages[0].find(x=>x.role==='book')
   if(week&&doc.special!==date){if(bk?.title!==week)putSpecial(week,false);doc.special=date;put.push(week+' 순서')}
   const took=week?takeSpecial():'';if(took)put.push(took)
   doc.date=date;show(1)
+  if(put.some(x=>x.startsWith('예배 순서'))){   // 늘어난 내용이 칸을 넘치면 글자를 줄인다
+   const at=page().findIndex(b=>(b.role||b.key)==='order')
+   if(at>=0){index=at;render();const b=current();while(b.size>7&&$('stage').querySelector('.selected.overflow')){b.size-=.5;render()}}
+  }
   result.wedNote=wedNote;result.kept=[put.length?'바뀐 자료를 넣은 칸: '+put.join(', '):'저장한 뒤 바뀐 자료 없음',
    mine.length?'자료가 바뀌었지만 손으로 고치신 대로 둔 곳: '+mine.join(', '):'',differ.length?'저장한 글이 지금 자료와 달라 그대로 둔 칸: '+differ.join(', '):''].filter(Boolean)
   return result

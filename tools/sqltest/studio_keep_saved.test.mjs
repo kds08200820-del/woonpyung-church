@@ -28,5 +28,9 @@ const blank = (b) => new Function('doc', cut('const typedIn=', '\nlet publishHom
 const w = (date, t) => ({ text: '', words: { 'normal|plain|1': { orig: '', date, runs: [{ t }] } } });
 ok('빈 칸에 바로 쓴 글은 쓴 글로 봄', !blank(w('2027-01-03', '너는 내 것이라')));
 ok('지난 주에 쓴 글 · 지운 글 · 빈 칸은 빈 칸', blank(w('2026-12-27', '지난 글')) && blank(w('2027-01-03', ' ')) && blank({ text: '' }) && blank(undefined));
+// 이름만 있고 내용이 빈 순서는 새 자료로 채우고, 적어 둔 내용은 그대로
+const fill = new Function(order + '\n' + cut('function orderedGifts(', '\nfunction orderBulletinGifts') + '\n' + cut('function splitItems(', '\nfunction mergeItems') + '\n' + cut('function fillOrderBlanks(', '\nconst ROLE_NAMES') + '\nreturn fillOrderBlanks')();
+const got = fill('제목\n \n01　송영\n02　찬송　손찬송\n03　목회 기도\n04　찬송', '제목\n \n01　송영　1장\n02　찬송　90장\n03　목회 기도\n04　찬송　53장');
+ok('빈 곡 이름만 채움', got.endsWith('01　송영　1장\n02　찬송　손찬송\n03　목회 기도\n04　찬송　53장'), got);
 console.log(`통과 ${pass} · 실패 ${fail}`);
 process.exit(fail ? 1 : 0);
