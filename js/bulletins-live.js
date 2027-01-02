@@ -29,6 +29,7 @@
       wedSeries: d.wed_series || '', wedTitle: d.wed_title || '', wedLine: d.wed_dateline || '',   /* 나뉜 칸 그대로 — '처음 오셨나요'(welcome.html) 예배 안내가 제목 줄·본문 줄로 나눠 보여 준다 */
       dawn: d.dawn || '', qt: d.qt || '',
       news: news,
+      schedule: d.studio ? d.service_schedule || null : null,   /* 예배 및 교육 안내 — js/service-times.js 가 읽는다. 편집실에서 올린 것만(한글 파일에서 읽은 옛 시간표는 모양이 들쭉날쭉하다) */
       offering: Object.keys(off).filter(function (k) { return off[k]; }).map(function (k) { return { cat: k, names: off[k] }; }),
       live: true
     };

@@ -448,15 +448,16 @@
       <div class="community-grid">
         <div class="community-card">
           <h3>주일학교 · 유년부</h3>
-          <p class="cc-meta">주일 오전 11시 · 교육관 2층 / 오후 1시 · 본당</p>
+          <p class="cc-meta" data-school="유초등부">주일 오전 11:00 · 교육관 2층</p>
           <ul>
             <li>성경 이야기와 찬양, 눈높이 공과</li>
             <li>담당: 주일학교부장 김보라</li>
           </ul>
         </div>
         <div class="community-card">
-          <h3>중등부</h3>
-          <p class="cc-meta">주일 오후 1시 · 교육관 2층</p>
+          <h3>중등부 · 고등부</h3>
+          <p class="cc-meta" data-school="중등부">중등부 주일 오후 1:00 · 교육관 1층</p>
+          <p class="cc-meta" data-school="고등부">고등부 주일 오후 1:00 · 교육관 2층</p>
           <ul>
             <li>또래와 함께하는 성경공부·교제</li>
             <li>담당: 중고등부부장 김애자 · 교사 한만형</li>
@@ -472,7 +473,7 @@
         </div>
         <div class="community-card">
           <h3>제자훈련 양육반</h3>
-          <p class="cc-meta">주일 14:30 · 목 10:00 · 토 18:00</p>
+          <p class="cc-meta" id="stClass" data-open="주일 14:30 · 목 10:00 · 토 18:00">종강</p>
           <ul>
             <li>말씀 안에서 함께 자라는 양육·훈련</li>
           </ul>
@@ -516,7 +517,18 @@
   <script src="js/config.js?v=20261211jwt1"></script>
   <script src="js/layout.js?v=20270102ssg1"></script>
   <script src="js/bulletins.js?v=20261227pub1"></script>
-  <script src="js/bulletins-live.js?v=20261227pub1"></script>
+  <script src="js/bulletins-live.js?v=20270102st1"></script>
+  <script src="js/service-times.js?v=20270102st1"></script>
+  <script>
+  /* 공동체 칸의 시간과 장소: 이번 주 주보의 시간표를 따른다 (js/service-times.js) */
+  WPCTimes.ready(function (T) {
+    (T.school || []).forEach(function (r) {
+      var el = document.querySelector('[data-school="' + r.name + '"]');
+      if (el) el.textContent = (r.name === "유초등부" ? "" : r.name + " ") + "주일 " + r.time + (r.place ? " · " + r.place : "");
+    });
+    var c = document.getElementById("stClass"); if (c && T.classEnd !== null) c.textContent = T.classEnd ? "종강" : c.getAttribute("data-open");
+  });
+  </script>
   <script src="js/counsel.js?v=20260906fix"></script>
   <script src="js/main.js?v=20261228back1"></script>
   <script src="js/upload.js?v=20261125p1"></script>
