@@ -1886,7 +1886,7 @@ console.log('[dashboard.js] v20270102sd1 (교사 담당 부서별 학생 명단 
       '<div class="form-card" style="padding:16px 18px;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
       '<h3 style="margin:0;font-size:1rem;color:var(--accent,#111111);">주일학교 현황</h3>' +
-      '<span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a href="ss-bulletin.html" target="_blank" rel="noopener" style="font-size:.8rem;font-weight:700;color:#6C6B68;text-decoration:none;border:1px solid #D1D0CD;border-radius:999px;padding:3px 11px;background:#fff">🧒 주보 만들기</a>' +
+      '<span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a href="talent-market.html' + (ctx.isEditor ? '#manage' : '') + '" style="font-size:.8rem;font-weight:700;color:#6C6B68;text-decoration:none;border:1px solid #D1D0CD;border-radius:999px;padding:3px 11px;background:#fff">달란트 마켓</a><a href="ss-bulletin.html" target="_blank" rel="noopener" style="font-size:.8rem;font-weight:700;color:#6C6B68;text-decoration:none;border:1px solid #D1D0CD;border-radius:999px;padding:3px 11px;background:#fff">🧒 주보 만들기</a>' +
       '<span style="font-size:.78rem;background:#F9F8F5;color:#62615E;border-radius:999px;padding:3px 11px;">내 직분: ' + esc(roleLabel + (ctx.dept ? ' · ' + String(ctx.dept).split(',').join('·') + ' 담당' : '')) + '</span></span></div>' +
       '<div id="ssStats" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;"></div>' +
       '<div id="ssMissionBox" style="margin-bottom:14px;"></div>' +
@@ -3051,7 +3051,7 @@ console.log('[dashboard.js] v20270102sd1 (교사 담당 부서별 학생 명단 
       brFetch('ss_talents?select=amount,reason,talent_date,created_by&member_key=eq.' + encodeURIComponent(kid.member_key) + '&order=talent_date.desc,id.desc&limit=500').then(function (rows) {
         rows = rows || [];
         var total = rows.reduce(function (x, r) { return x + (Number(r.amount) || 0); }, 0);
-        el.querySelector('#kbTal').innerHTML = sec('달란트') +
+        el.querySelector('#kbTal').innerHTML = sec('달란트') + '<a href="talent-market.html" style="font-size:.82rem;text-decoration:underline;text-underline-offset:3px">달란트 마켓</a>' +
           '<span style="margin-left:auto;white-space:nowrap"><span style="font-size:.78rem;color:#8A8A86">모은 달란트 </span><span style="font-size:1.5rem;font-weight:800;color:#777673">' + won(total) + '</span></span></div>' +
           talentGraph(rows);
         el.querySelector('#kbTalTable').innerHTML = talentTable(rows);
